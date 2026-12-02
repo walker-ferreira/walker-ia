@@ -29,6 +29,7 @@ import { AgentPool } from '../core/agent_pool.js';
 import { validateProject } from '../roblox/project_validator.js';
 import { auditLogger } from '../core/audit_logger.js';
 import { decomposeCommand, resolveDependencies } from '../core/task_decomposer.js';
+import { interpretCommand } from '../core/command_interpreter.js';
 import { failureRecovery } from '../core/failure_recovery.js';
 import { selectBestModel } from '../core/smart_model_selector.js';
 import { metricsCollector } from '../core/metrics_collector.js';
@@ -94,9 +95,10 @@ export class MasterAgent extends BaseAgent {
       throw new Error(securityCheck.reason);
     }
 
-    const resolvedMode = (options.intent && options.intent.mode) ? options.intent.mode : modelRouter.resolveMode(options.mode || 'AUTO', commandText);
+    // FASE 5.0: interpretação de linguagem natural (classificador + refinamento por IA)
+    const intent = options.intent || await interpretCommand(commandText, aiConnector);
+    const resolvedMode = (intent && intent.mode) ? intent.mode : modelRouter.resolveMode(options.mode || 'AUTO', commandText);
     const preferredModel = options.model || 'auto';
-    const intent = options.intent || null;
     const taskCtx = resilienceManager.createTaskContext(taskId, shortTitle, options.timeoutMs || 180_000);
 
     // FASE 4.5: Decomposição de comandos complexos em subtarefas

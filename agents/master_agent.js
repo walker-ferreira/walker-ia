@@ -80,7 +80,10 @@ export class MasterAgent extends BaseAgent {
     const shortTitle = commandText.length > 90 ? `${commandText.slice(0, 90)}...` : commandText;
     const taskId = `task_${Date.now()}`;
     const workspaceRoot = resolveWorkspaceRoot(options.workspaceRoot);
-    const taskQueue = new TaskQueue(workspaceRoot, { maxConcurrency: options.maxConcurrency || 3 });
+    // FASE 5.0: concorrência adaptativa conforme RAM/CPU disponíveis
+    const adaptiveConcurrency = options.maxConcurrency
+      || resilienceManager.computeAdaptiveConcurrency(3);
+    const taskQueue = new TaskQueue(workspaceRoot, { maxConcurrency: adaptiveConcurrency });
     const sharedMemory = new SharedMemory(workspaceRoot);
     this.taskQueue = taskQueue;
     this.sharedMemory = sharedMemory;
@@ -641,6 +644,9 @@ export class MasterAgent extends BaseAgent {
         report.memoryUsed = { provenSolutions: provenSolutions.length };
         metricsCollector.recordExecution(report);
         failureRecovery.recordSuccess({ agent: 'MASTER_AGENT', action: 'pipeline' });
+
+        // FASE 5.0: limpeza de memória após conclusão da tarefa
+        resilienceManager.requestMemoryCleanup();
 
         eventBus.emitEvent('pipeline:completed', report);
         return report;

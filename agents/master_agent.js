@@ -77,6 +77,44 @@ export class MasterAgent extends BaseAgent {
     return list;
   }
 
+  /**
+   * FASE 5.0: Avaliação crítica dos resultados produzidos.
+   * Combina evidências determinísticas (testes, achados, arquivos) com uma
+   * estratégia de replanejamento quando a abordagem inicial não bastou.
+   */
+  evaluateCritically(report, contextBus) {
+    const failed = report.testSummary?.failed || 0;
+    const passed = report.testSummary?.passed || 0;
+    const total = report.testSummary?.total || 0;
+    const files = contextBus.getAllFiles().length;
+    const blocking = contextBus.findings.filter(
+      f => !f.resolved && (f.severity === 'critical' || f.severity === 'error')
+    ).length;
+
+    let verdict = 'solid';
+    let replanNeeded = false;
+    let replanStrategy = null;
+
+    if (report.finalStatus === 'failed' || failed > 0 || blocking > 0) {
+      verdict = 'insufficient';
+      replanNeeded = true;
+      if (failed > 0 && files === 0) {
+        replanStrategy = 'Nenhuma geração aplicada e há testes falhando: simplificar o escopo e regenerar com modelo mais capaz (PRO/ULTRA).';
+      } else if (blocking > 0) {
+        replanStrategy = 'Achados bloqueantes persistem: revisar o código gerado com foco nos erros críticos antes de retestar.';
+      } else {
+        replanStrategy = 'Testes falhando após correções: decompor o comando em subtarefas menores e corrigir incrementalmente.';
+      }
+    } else if (report.finalStatus === 'partial' || report.pendingWarnings > 0) {
+      verdict = 'acceptable_with_warnings';
+      replanStrategy = 'Resultado parcial: preencher avisos pendentes em uma próxima passada.';
+    } else if (total > 0 && passed === total && files > 0) {
+      verdict = 'solid';
+    }
+
+    return { verdict, replanNeeded, replanStrategy, evidence: { failed, passed, total, files, blocking } };
+  }
+
   async executeCommand(commandText, contextBus, options = {}) {
     const shortTitle = commandText.length > 90 ? `${commandText.slice(0, 90)}...` : commandText;
     const taskId = `task_${Date.now()}`;
@@ -596,6 +634,19 @@ export class MasterAgent extends BaseAgent {
         report.finalStatus = verdict.finalStatus;
         report.failureReason = verdict.failureReason;
         report.note = verdict.note;
+
+        // FASE 5.0: avaliação crítica dos resultados + replanejamento (limitado)
+        // Não depende só de heurística: gera veredito crítico e, se falhou,
+        // registra um plano de replanejamento na memória para a próxima tentativa.
+        const critical = this.evaluateCritically(report, contextBus);
+        report.criticalEvaluation = critical;
+        if (report.finalStatus !== 'success' && critical.replanNeeded) {
+          projectMemory.recordDecision(
+            `Replanejamento ${taskId}`,
+            critical.replanStrategy
+          );
+          auditLogger.log('MASTER_AGENT', 'replan_suggested', 'warning', { taskId, strategy: critical.replanStrategy });
+        }
 
         const fixCount = report.fixesSummary?.appliedFixesCount || 0;
         const passTotal = `${report.testSummary?.passed || 0}/${report.testSummary?.total || 0}`;

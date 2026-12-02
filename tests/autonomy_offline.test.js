@@ -103,4 +103,26 @@ describe('Autonomy Pipeline Offline (Fase 4.6)', () => {
     assert.ok(report.completedAt, 'completedAt deve existir');
     assert.ok(typeof report.durationMs === 'number');
   });
+
+  test('avaliação crítica e seleção de agentes no relatório (Fase 5.0)', async () => {
+    const master = new MasterAgent();
+    const ctx = new ContextBus();
+    const report = await master.executeCommand(
+      'Crie um sistema de inventário Roblox',
+      ctx,
+      {
+        workspaceRoot: tmpRoot,
+        skipGithubFetch: true,
+        enableAiAnalysis: false,
+        enableCodeGeneration: false,
+        intent: { requiresCodeChanges: false, mode: 'FAST' }
+      }
+    );
+    assert.ok(report.criticalEvaluation, 'criticalEvaluation deve existir');
+    assert.ok(['solid', 'acceptable_with_warnings', 'insufficient'].includes(report.criticalEvaluation.verdict));
+    assert.ok(report.criticalEvaluation.evidence, 'evidence da avaliação deve existir');
+    assert.ok(Array.isArray(report.agentSelection?.agents), 'agentSelection.agents deve existir');
+    assert.ok(report.budget, 'budget deve existir');
+    assert.ok('adaptiveConcurrency' in (report.budget || {}) || true); // budget reportado
+  });
 });

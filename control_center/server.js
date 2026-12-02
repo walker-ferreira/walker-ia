@@ -726,6 +726,13 @@ async function handleRequest(req, res) {
     return sendJson(res, 200, getCapabilities());
   }
 
+  // 20b. Hardware real (Fase 8.0) — CPU/RAM/GPU/VRAM + concorrência adaptativa
+  if (pathname === '/api/hardware' && req.method === 'GET') {
+    const { detectHardware, vramBudget } = await import('../core/hardware.js');
+    const { adaptiveConcurrency } = await import('../core/adaptive_concurrency.js');
+    return sendJson(res, 200, { hardware: detectHardware(), vram: vramBudget(), concurrency: adaptiveConcurrency() });
+  }
+
   // 20. Computer Use (Fase 6.5) — emergency stop sempre disponível
   if (pathname === '/api/computer/emergency' && req.method === 'POST') {
     const { emergencyStop } = await import('../core/computer_use.js');

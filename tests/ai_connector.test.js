@@ -5,6 +5,10 @@ import { MODEL_CATALOG } from '../core/model_router.js';
 
 const ORIG_FETCH = globalThis.fetch;
 
+// FASE 5.0: cache de IA usa disco e prompts compartilhados; desativa neste
+// arquivo (que mocka fetch) para garantir isolamento determinístico.
+aiConnector.cacheEnabled = false;
+
 function mockFetch(handler) {
   globalThis.fetch = async (url, options = {}) => handler(String(url), options);
 }

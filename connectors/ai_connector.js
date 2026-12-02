@@ -1,6 +1,7 @@
 import { eventBus } from '../core/events.js';
 import { securityGuard } from '../core/security_guard.js';
 import { modelRouter } from '../core/model_router.js';
+import { aiCache } from '../core/ai_cache.js';
 
 const DEFAULT_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS) || 180_000;
 const DEFAULT_MAX_RETRIES = Number(process.env.AI_MAX_RETRIES) || 2;
@@ -120,6 +121,8 @@ export class AiConnector {
   constructor() {
     this.timeoutMs = DEFAULT_TIMEOUT_MS;
     this.maxRetries = DEFAULT_MAX_RETRIES;
+    // FASE 5.0: cache de respostas (pode ser desativado em testes/mocks)
+    this.cacheEnabled = process.env.WALKER_DISABLE_AI_CACHE !== '1';
     this.callHistory = [];
     this.callHistoryMax = 200;
     this.lastCall = null;
@@ -565,6 +568,16 @@ export class AiConnector {
     // Remove local heuristic candidate (no longer exists, but be safe)
     const realCandidates = candidates.filter(c => c.provider !== 'local');
 
+    // FASE 5.0: Cache de respostas (hit = sem chamada de rede, sem custo)
+    const cacheModel = realCandidates[0]?.id || preferredModel || 'auto';
+    const cached = this.cacheEnabled ? aiCache.get(prompt, systemPrompt, cacheModel, resolvedMode) : null;
+    if (cached !== null) {
+      this.lastModelUsed = cacheModel;
+      this.lastProviderUsed = 'cache';
+      eventBus.emitEvent('ai:cache_hit', { model: cacheModel, mode: resolvedMode, promptLength: prompt.length });
+      return cached;
+    }
+
     eventBus.emitEvent('ai:request_start', {
       mode: resolvedMode,
       specialty,
@@ -627,6 +640,8 @@ export class AiConnector {
           at: this.lastCall.at
         });
         eventBus.emitEvent('ai:request_success', { provider: candidate.provider, model: result.model, outputLength: result.text.length, latencyMs });
+        // FASE 5.0: armazena no cache (resposta real recebida)
+        if (this.cacheEnabled) aiCache.set(prompt, systemPrompt, cacheModel, resolvedMode, result.text);
         return result.text;
       } catch (err) {
         this.usage.failuresCount += 1;

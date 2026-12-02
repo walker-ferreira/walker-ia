@@ -36,7 +36,6 @@ import { selectAgents } from '../core/agent_registry.js';
 import { SelfHealingCycle } from '../core/self_healing.js';
 import { providerManager } from '../core/provider_manager.js';
 import ProjectMemory from '../core/project_memory.js';
-import { aiCache } from '../core/ai_cache.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -123,12 +122,16 @@ export class MasterAgent extends BaseAgent {
     // FASE 4.6: Memória persistente por projeto (decisões, erros, soluções)
     const projectId = resolveProjectId({ owner: options.owner, repo: options.repo });
     const projectMemory = new ProjectMemory(projectId);
+    // FASE 5.0: recupera soluções comprovadas para o contexto de planejamento
+    const provenSolutions = projectMemory.getProvenSolutions(commandText.slice(0, 200));
 
     // FASE 4.6: Verifica orçamento antes de operações de IA
     const budgetCheck = providerManager.checkBudget();
     if (!budgetCheck.allowed) {
       auditLogger.log('MASTER_AGENT', 'budget_blocked', 'warning', { reason: budgetCheck.reason });
     }
+    // FASE 5.0: modelos gratuitos disponíveis (prioriza custo zero quando orçamento apertado)
+    const freeModels = providerManager.detectFreeModels();
 
     return this.run(`Executar [${resolvedMode}]: "${shortTitle}"`, async () => {
       const startTime = Date.now();
@@ -269,8 +272,12 @@ export class MasterAgent extends BaseAgent {
               ]);
               report.aiAnalysis = `### Plano Arquitetural\n${archReply}\n\n### Auditoria Paralela\n${secReply}`;
             } else {
+              const provenCtx = provenSolutions.length
+                ? `\nSoluções comprovadas anteriores: ${provenSolutions.slice(0, 5).map(s => s.solution).join(' | ')}`
+                : '';
+              const agentsCtx = `\nAgentes especialistas selecionados: ${agentSelection.agents.join(', ')}`;
               report.aiAnalysis = await aiConnector.generateText({
-                prompt: `Comando: ${commandText.slice(0, 12000)}\nArquivos no contexto: ${filesSummary || 'nenhum'}\nProjetos em memória: ${relevantMemory.relevantProjects.map(p => p.name).join(', ') || 'nenhum'}`,
+                prompt: `Comando: ${commandText.slice(0, 12000)}\nArquivos no contexto: ${filesSummary || 'nenhum'}\nProjetos em memória: ${relevantMemory.relevantProjects.map(p => p.name).join(', ') || 'nenhum'}${provenCtx}${agentsCtx}`,
                 systemPrompt,
                 mode: resolvedMode,
                 preferredModel,
@@ -628,6 +635,10 @@ export class MasterAgent extends BaseAgent {
         // FASE 4.5: Métricas para dashboard
         report.decomposition = { subtasks: subtasks.map(s => ({ id: s.id, title: s.title, agent: s.agent })) };
         report.modelSelection = { provider: modelSelection.provider, model: modelSelection.model, reason: modelSelection.reason };
+        // FASE 5.0: transparência de seleção de agentes, orçamento e memória
+        report.agentSelection = { agents: agentSelection.agents, primary: agentSelection.primary };
+        report.budget = { allowed: budgetCheck.allowed, reason: budgetCheck.reason || null, freeModels };
+        report.memoryUsed = { provenSolutions: provenSolutions.length };
         metricsCollector.recordExecution(report);
         failureRecovery.recordSuccess({ agent: 'MASTER_AGENT', action: 'pipeline' });
 

@@ -432,3 +432,75 @@ Parcialmente atendido. GitHub e autorização implementados. Rojo ausente impede
 - Push ao remoto não realizado nesta fase (sem `origin`; `main` preservada).
 - Webhook `/api/webhook/github` requer túnel/porta pública para o GitHub alcançar o host local.
 - Publicação Roblox: **não executada** (exige autorização separada).
+
+---
+
+## FASE 5.0 — Plataforma de Desenvolvimento Autônomo
+
+**Data:** 02/12/2026
+**Branch base:** `fix/fase-4-3-bugs` (4.6 preservado)
+**Backup:** `backups/v4_6_pre_5_0_20261202_000712` (84 arquivos)
+
+### 1. Validação inicial
+- Backup completo criado; 195 testes 4.6 confirmados antes de iniciar.
+- **Inconsistência crítica encontrada:** `origin` apontava para `SKY-HATCH-LEGENDS` (repo do **jogo**), não do Walker IA. Não há URL de repo Walker IA em `.env`/git. (Tratado na seção 8.)
+- Módulos identificados como não integrados e corrigidos:
+  - `aiCache` — importado mas nunca usado → **integrado no `ai_connector.generateText`** (cache hit = sem rede/custo; `cacheEnabled` desativável).
+  - `selectAgents` — resultado não afetava execução → agora alimenta planejamento e aparece em `report.agentSelection`.
+  - `providerManager` — orçamento não atuava → `report.budget` + `freeModels` no planejamento.
+  - `command_interpreter.interpretCommand` — órfão → **integrado** (interpretação de linguagem natural + refinamento por IA).
+  - `orchestrator`/`pr_reviewer` — permanecem não integrados ao fluxo principal (documentado como pendência).
+
+### 2. Motor de desenvolvimento autônomo
+- Ciclo completo já validado ponta a ponta com IA real (seção 9): Comando → Interpretação (PLN) → Planejamento → Seleção de agentes → Geração → Revisão (security+architect) → Autocorreção → Testes oficiais → Validação → (publicação condicionada a autorização).
+- Recuperação de execução: `resilience` (checkpoints em disco) + `failure_recovery`.
+- Multi-projeto isolado: `workspaceRoot` por projeto + `ProjectMemory` por `projectId`.
+
+### 3. Inteligência avançada
+- `interpretCommand` (PLN) integrado ao Master.
+- **Avaliação crítica** (`evaluateCritically`): veredito `solid | acceptable_with_warnings | insufficient` com evidências (testes/arquivos/achados).
+- **Replanejamento limitado**: se `finalStatus !== success`, estratégia de replanejamento é registrada na `ProjectMemory` (evita loop infinito; 1 sugestão por execução).
+- `provenSolutions` da memória alimentam o prompt de planejamento.
+
+### 4. Sistema universal de ferramentas
+- `tools_manager.detectAvailableTools()` usado no planejamento (detecta ferramentas instaladas, prioriza as existentes).
+- `tool_registry` + `security_guard` (permissões granulares, bloqueio de comandos destrutivos, proteção anti-prompt-injection).
+
+### 5. Gerenciamento de IA
+- Provedores reais detectados: **openai, gemini, freellm, ollama**.
+- Fallback automático entre provedores; circuit breaker; blacklist por modelo.
+- Cache com invalidação (TTL 24h, máx 200); `provider_manager` (orçamento/limites); Ollama local.
+- **Evidência real:** FreeLLM `free-ai` respondeu "OK" em 22,4s; autonomia real usou `openai/gpt-4o`.
+
+### 6. Otimização de desempenho
+- **Investigação RAM 89%:** é RAM **do sistema** (8,28GB total, ~0,7GB livre), **não** do Walker. O processo Walker usa **~34–56MB RSS / ~5MB heap**.
+- **Concorrência adaptativa** (`computeAdaptiveConcurrency`): reduz paralelismo conforme RAM livre/CPU (ex.: `adaptiveConcurrency=2` com 83% de RAM usada; cai para 1 acima de 90%).
+- **Limpeza de memória** (`requestMemoryCleanup`): GC quando disponível + poda de histórico.
+- Métrica `adaptiveConcurrency` exposta no `/api/dashboard`.
+
+### 7. Interface profissional
+- Dashboard usa **dados reais** (`/api/dashboard`): CPU, RAM do sistema, RSS do Walker, concorrência adaptativa, fluxograma de tarefas, provedores (free/429/circuit), latência, APIs, alertas, histórico.
+- Abas: Orquestrador, Chat, Código/Diff/GitHub, Terminal, Auditoria, Dashboard — conectadas ao backend real.
+
+### 8. GitHub
+- `origin` incorreto (apontava para o repo do jogo). Token `GITHUB_TOKEN` autentica como `walker-ferreira` com escopo `repo`.
+- Ação (autorizada pelo usuário "Criar repo novo walker-ia"): criar repo privado `walker-ferreira/walker-ia`, configurar `origin`, `main` no baseline 4.6, commits 5.0 em branch isolada + PR. **Nunca** no repo do jogo.
+
+### 9. Teste definitivo de autonomia (IA REAL)
+- Script: `tests/manual/autonomy_real.mjs` (fora da suíte determinística; usa IA real).
+- Comando: "Crie um módulo Luau ... InventoryService com addItem e removeItem ... validação de quantidade."
+- **Resultado real:** status `success`, 70,7s, 6092 tokens, modelo `openai/gpt-4o`.
+- Gerou `src/shared/InventoryService.luau` (1204 bytes, `--!strict`, addItem/removeItem com validação).
+- **6/6 testes aprovados pelo compilador oficial `luau-analyze`** (0 erros, 2 warnings de tipo).
+- Kilo Code apenas iniciou/observou; Walker gerou o código.
+
+### Evidências reais (5.0)
+- Suíte determinística: **201 testes, 201 aprovados, 0 falhas, 0 ignorados** (`node --test tests/`).
+- Commit 4.6 baseline: `1015c9d`. Commits 5.0: `0fb4b2c`, `11591a3`, `fefeac9`, + avaliação crítica, + este doc.
+- Dashboard ao vivo: `RAM sistema=83%`, `Walker RSS=56MB`, `adaptiveConcurrency=2`, `providers=10`.
+
+### Pendências conscientes (5.0)
+- `orchestrator.js` e `pr_reviewer.js` ainda não integrados ao fluxo principal.
+- Replanejamento é sugestão registrada (1 por execução), não reexecução automática recursiva.
+- Webhook requer túnel público; publicação Roblox não executada (exige autorização).
+- E2E real pode ser pulado por cota/429 (nunca simulado); suíte determinística isola cache.

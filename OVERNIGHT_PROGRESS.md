@@ -9,6 +9,14 @@
 
 ### (próxima entrada)
 
+### 02/12/2026 03:10 — Desafios de autonomia + SKY HATCH
+- Desafio A (IA real): Walker gerou app full-stack (10 arquivos: server.js 1028b, public/*, db.js, src/db/connection.js, tests). Status partial, 153s.
+- Desafio D: bug introduzido (Players:connect) → Self-Healing corrigiu (healed=true, 1 tentativa, arquivo alterado).
+- SKY HATCH: análise real (11 arquivos Rojo). Combate/inventário sólidos; economia só prints; faltam dragões/ovos/voo/missões/save/mobile. Roadmap em SKY_HATCH_ANALYSIS.md. Repo do jogo NÃO tocado.
+
+### Pendências para relatório final
+- Criar PR #2 (overnight) e auditoria final.
+
 ### 02/12/2026 02:40 — Fase 6.0 (Multimodal Assistant) CONCLUÍDA
 - Instalado pypdf 7.2.0 + openpyxl 3.1.5 (pip oficial). wave (builtin) para áudio.
 - `tools/multimodal.py`: read_pdf/read_xlsx/read_text/wav_info reais; transcribe=stub honesto.

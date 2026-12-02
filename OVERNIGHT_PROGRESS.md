@@ -9,6 +9,12 @@
 
 ### (próxima entrada)
 
+### 02/12/2026 02:20 — Fase 5.5 (Super Intelligence Core) CONCLUÍDA
+- Verificado: orchestrator.js JÁ é o entrypoint do server (wrap masterAgent + prReviewer) — não estava órfão; a checagem anterior só olhava master_agent.js.
+- `core/code_index.js`: indexação TF-IDF leve + busca contextual + buildIndexFromDir (ignora node_modules/.git/data/backups). RAG-lite sem embeddings pesados.
+- Replanejamento REAL em `orchestrator.runCommand`: reexecuta quando criticalEvaluation.replanNeeded, limitado por maxReplans (default 1) e orçamento de tokens; eventos `orchestrator:replan`.
+- `tests/code_index.test.js` (4) + `tests/orchestrator_replan.test.js` (2). Suíte: 231/231.
+
 ### 02/12/2026 02:00 — Fase 5.4 (Full-Stack Engineering) CONCLUÍDA
 - `core/fullstack_engine.js`: 4 templates reais (node_api, static_site, react_app, sqlite_crud), scaffoldProject (grava arquivos reais), scanVulnerabilities (5 regras: eval/segredo/SQLi/innerHTML/http).
 - `tests/fullstack_engine.test.js` (7) com validação real `node --check`. Suíte: 225/225.

@@ -9,6 +9,10 @@
 
 ### (próxima entrada)
 
+### 02/12/2026 02:00 — Fase 5.4 (Full-Stack Engineering) CONCLUÍDA
+- `core/fullstack_engine.js`: 4 templates reais (node_api, static_site, react_app, sqlite_crud), scaffoldProject (grava arquivos reais), scanVulnerabilities (5 regras: eval/segredo/SQLi/innerHTML/http).
+- `tests/fullstack_engine.test.js` (7) com validação real `node --check`. Suíte: 225/225.
+
 ### 02/12/2026 01:45 — Fase 5.3 (Browser/Computer Use) CONCLUÍDA
 - Playwright + Chromium verificados (launch real OK).
 - `core/browser_agent.js`: browse (extrai texto+title), screenshot, fillTestForm (allowlist de domínio), sanitizePageText (anti prompt-injection, 6 padrões).

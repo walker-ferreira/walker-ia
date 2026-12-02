@@ -347,6 +347,16 @@ textarea.command-input:focus{outline:none;border-color:var(--primary);box-shadow
           <div class="view-card" style="padding:14px;"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;">Latência Média</div><div id="dash-avg-latency" style="font-size:20px;font-weight:700;color:var(--amber);">—</div></div>
           <div class="view-card" style="padding:14px;"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;">Tokens</div><div id="dash-tokens" style="font-size:20px;font-weight:700;color:var(--purple);">—</div></div>
           <div class="view-card" style="padding:14px;"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;">Custo Estimado</div><div id="dash-cost" style="font-size:20px;font-weight:700;color:var(--rose);">—</div></div>
+          <div class="view-card" style="padding:14px;"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;">CPU</div><div id="dash-cpu" style="font-size:20px;font-weight:700;color:var(--blue);">—</div></div>
+          <div class="view-card" style="padding:14px;"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;">RAM</div><div id="dash-ram" style="font-size:20px;font-weight:700;color:var(--purple);">—</div></div>
+        </div>
+        <div class="view-card">
+          <div class="card-header"><div class="card-title">🔀 Fluxo de Tarefas</div></div>
+          <div id="dash-flow" style="max-height:200px;overflow-y:auto;"></div>
+        </div>
+        <div class="view-card">
+          <div class="card-header"><div class="card-title">🔌 Provedores (capacidade/custo)</div></div>
+          <div id="dash-providers" style="max-height:180px;overflow-y:auto;"></div>
         </div>
         <div class="view-card">
           <div class="card-header"><div class="card-title">📊 Status das APIs</div><button class="btn btn-sm" onclick="loadDashboard()">Atualizar</button></div>
@@ -1089,6 +1099,34 @@ textarea.command-input:focus{outline:none;border-color:var(--primary);box-shadow
         document.getElementById('dash-avg-latency').textContent = (d.system?.avgDurationMs || 0) + 'ms';
         document.getElementById('dash-tokens').textContent = (d.tokens?.total || 0).toLocaleString();
         document.getElementById('dash-cost').textContent = '$' + (d.costs?.totalCostUsd || 0).toFixed(4);
+
+        // Recursos CPU/RAM (dados reais)
+        const cpuEl = document.getElementById('dash-cpu');
+        const ramEl = document.getElementById('dash-ram');
+        if (cpuEl) cpuEl.textContent = (d.resources?.cpuPercent || 0) + '%';
+        if (ramEl) ramEl.textContent = (d.resources?.systemUsedPct || 0) + '%';
+
+        // Fluxograma de tarefas
+        const flowEl = document.getElementById('dash-flow');
+        if (flowEl) {
+          const nodes = d.taskFlow?.nodes || [];
+          flowEl.innerHTML = nodes.length === 0
+            ? '<div style="color:var(--text-dim);padding:10px;">Nenhuma tarefa em execução.</div>'
+            : nodes.map(n => {
+                const c = n.status === 'success' ? 'var(--emerald)' : n.status === 'partial' ? 'var(--amber)' : 'var(--rose)';
+                return '<div style="padding:6px 10px;margin:4px 0;border-left:3px solid ' + c + ';background:var(--bg-card-2);border-radius:4px;font-size:12px;"><strong style="color:' + c + ';">' + n.status.toUpperCase() + '</strong> ' + escapeHtml(n.label) + '</div>';
+              }).join('');
+        }
+
+        // Provedores independentes
+        const provEl = document.getElementById('dash-providers');
+        if (provEl) {
+          const provs = d.providers || {};
+          provEl.innerHTML = Object.entries(provs).map(([id, p]) => {
+            const ok = p.available;
+            return '<div style="padding:4px 8px;border-bottom:1px solid var(--border-soft);font-size:11px;"><span style="color:' + (ok ? 'var(--emerald)' : 'var(--text-dim)') + ';">●</span> ' + id + (p.isFree ? ' (free)' : '') + (p.rateLimited ? ' [429]' : '') + (p.circuitOpen ? ' [circuit]' : '') + '</div>';
+          }).join('');
+        }
 
         // APIs
         const apisEl = document.getElementById('dash-apis');

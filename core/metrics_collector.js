@@ -12,6 +12,8 @@ import { robloxCloud } from '../connectors/roblox_open_cloud.js';
 import { auditLogger } from './audit_logger.js';
 import { failureRecovery } from './failure_recovery.js';
 import { estimateSessionCost } from './smart_model_selector.js';
+import { resilienceManager } from './resilience.js';
+import { providerManager } from './provider_manager.js';
 
 const MAX_HISTORY = 50;
 const MAX_ALERTS = 30;
@@ -118,8 +120,33 @@ export class MetricsCollector {
       alerts: this.alerts.slice(-15),
       recovery: failureRecovery.getStatus(),
       auditEntries: auditLogger.readRecent(10),
+      resources: resilienceManager.getResourceMetrics(),
+      providers: providerManager.detectProviders(),
+      freeModels: providerManager.detectFreeModels(),
+      budget: providerManager.budget,
+      latencyHistory: this._getLatencyHistory(),
+      taskFlow: this._getTaskFlow(),
       timestamp: new Date().toISOString()
     };
+  }
+
+  _getLatencyHistory() {
+    // Histórico de latência dos provedores (últimas execuções)
+    return this.executionHistory.slice(-15).map(e => ({
+      taskId: e.taskId,
+      durationMs: e.durationMs,
+      timestamp: e.timestamp
+    }));
+  }
+
+  _getTaskFlow() {
+    // Fluxograma: converte histórico em nós/arestas
+    const nodes = this.executionHistory.slice(-10).map(e => ({
+      id: e.taskId,
+      label: (e.command || '').slice(0, 30),
+      status: e.finalStatus
+    }));
+    return { nodes, edges: nodes.slice(1).map((n, i) => ({ from: nodes[i].id, to: n.id })) };
   }
 
   _getAgentsStatus() {

@@ -733,6 +733,16 @@ async function handleRequest(req, res) {
     return sendJson(res, 200, { hardware: detectHardware(), vram: vramBudget(), concurrency: adaptiveConcurrency() });
   }
 
+  // 20c. Session recovery (Fase 8.1) — recuperar/limpar sessao
+  if (pathname === '/api/session' && req.method === 'GET') {
+    const m = await import('../core/session_recovery.js');
+    return sendJson(res, 200, { current: m.loadSession(), sessions: m.listSessions() });
+  }
+  if (pathname === '/api/session/clear' && req.method === 'POST') {
+    const { clearSession } = await import('../core/session_recovery.js');
+    return sendJson(res, 200, clearSession());
+  }
+
   // 20. Computer Use (Fase 6.5) — emergency stop sempre disponível
   if (pathname === '/api/computer/emergency' && req.method === 'POST') {
     const { emergencyStop } = await import('../core/computer_use.js');

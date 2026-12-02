@@ -207,6 +207,12 @@ export class NexusOrchestrator {
     const usedModel = this.ai.usage.lastModelUsed;
     this.memory.recordConversation({ role: 'assistant', text: reply, mode: resolvedMode, model: usedModel });
 
+    // FASE 8.1: persiste sessao para recuperacao apos fechar o Kilo
+    try {
+      const { saveSession } = await import('./session_recovery.js');
+      saveSession({ mode: resolvedMode, model: usedModel, lastMessage: message.slice(0, 200), tool: toolResult?.tool || null });
+    } catch { /* best-effort */ }
+
     return {
       reply,
       mode: resolvedMode,

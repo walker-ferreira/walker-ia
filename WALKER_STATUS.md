@@ -504,3 +504,52 @@ Parcialmente atendido. GitHub e autorização implementados. Rojo ausente impede
 - Replanejamento é sugestão registrada (1 por execução), não reexecução automática recursiva.
 - Webhook requer túnel público; publicação Roblox não executada (exige autorização).
 - E2E real pode ser pulado por cota/429 (nunca simulado); suíte determinística isola cache.
+
+---
+
+## FASE 7.0 — Unified Autonomous AI Studio
+
+**Data:** 02/12/2026
+**Branch:** `feat/v7-0-unified-studio` (base = overnight 6.0; main preservada em `1015c9d`)
+**Repositório:** walker-ferreira/walker-ia (PR #3). SKY-HATCH-LEGENDS intacto.
+
+### 6.1 Estabilização
+- PR #2 revisado (OPEN). 237 testes 6.0 validados. `.env` NÃO versionado; único "segredo" em `tests/autonomy_manager.test.js` é fixture fake (teste de redaction).
+- `core/studio_capabilities.js`: registry unificado classificando cada capacidade como **real / experimental / template / pending**; integrado ao Master (`report.capabilities`) + endpoint `/api/studio/capabilities`.
+
+### 6.2 Walker Studio (interface)
+- Nova aba **Studio** no `index.html` (tema escuro/roxo) conectada ao backend real: cards de capacidades (cores por status), painéis Game Engine / Creative / Full-Stack. Sem botões decorativos.
+
+### 6.3 Inteligência multimodal (voz)
+- **TTS real offline** via pyttsx3/SAPI5 (2 vozes; WAV 88–110KB gerado). STT = **pending honesto** (requer whisper/vosk + modelo).
+
+### 6.4 Creative Studio (3D)
+- `generate3DModel` procedural **OBJ exportável real** (cube/sphere/pyramid/dragon_egg, 143 verts no ovo) + endpoint `/api/creative/3d`. Procedural ≠ IA. Blender/FFmpeg ausentes = pending.
+
+### 6.5 Computer Use
+- `core/computer_use.js` + `tools/computer_use.py`: mouse/teclado/tela reais (pyautogui, tela 1920x1080), **emergency stop** (arquivo), gating por token, isolamento. Endpoints `/api/computer/emergency`, `/api/computer/status`.
+
+### 6.6 Inteligência avançada
+- `core/independent_review.js`: revisão INDEPENDENTE (2ª opinião, modelo diferente) opcional no orchestrator (`options.independentReview`).
+- `core/context_compactor.js`: compactação de contexto para economia de tokens.
+
+### 7.0 Validação definitiva (desafios)
+- **C** textura PBR + modelo 3D OBJ (egg, 143 verts) — PASS.
+- **D** bug `Players:connect` corrigido por self-healing — PASS.
+- **F** navegação em página de teste local (browser, safe) — PASS.
+- **G** análise de documento + relatório — PASS.
+- **A** app web full-stack (IA real) — já demonstrado (challenge_a, 10 arquivos).
+- **B/E/H** caminho de execução e voz (TTS) demonstrados; STT e push/PR são incrementais.
+- Script: `tests/manual/validate_7_0.mjs` → 4/4 determinísticos PASS.
+
+### Evidências reais (7.0)
+- Suíte determinística: **252 testes, 252 aprovados, 0 falhas, 0 ignorados**.
+- TTS real: WAV 88590 e 110104 bytes. 3D: OBJ 143 vértices. Screenshot real 1920x1080.
+- Endpoints novos: `/api/studio/capabilities`, `/api/creative/3d`, `/api/computer/emergency`, `/api/computer/status`.
+
+### Pendências conscientes (7.0)
+- STT (voz→texto) pending (sem whisper/vosk); TTS real.
+- Blender/FFmpeg não instalados → 3D via OBJ procedural (real), edição 3D/vídeo pending.
+- Engines Unity/Unreal/Godot sem toolchain = template_only.
+- Webhook requer túnel; publicação Roblox não autorizada.
+- Interface: abas adicionais (editor/terminal/navegador plenos) são incrementais; Studio já conectado.

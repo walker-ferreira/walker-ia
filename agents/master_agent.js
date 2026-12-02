@@ -28,6 +28,10 @@ import { resolveWorkspaceRoot } from '../core/workspace.js';
 import { AgentPool } from '../core/agent_pool.js';
 import { validateProject } from '../roblox/project_validator.js';
 import { auditLogger } from '../core/audit_logger.js';
+import { decomposeCommand, resolveDependencies } from '../core/task_decomposer.js';
+import { failureRecovery } from '../core/failure_recovery.js';
+import { selectBestModel } from '../core/smart_model_selector.js';
+import { metricsCollector } from '../core/metrics_collector.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -87,6 +91,25 @@ export class MasterAgent extends BaseAgent {
     const preferredModel = options.model || 'auto';
     const intent = options.intent || null;
     const taskCtx = resilienceManager.createTaskContext(taskId, shortTitle, options.timeoutMs || 180_000);
+
+    // FASE 4.5: Decomposição de comandos complexos em subtarefas
+    const existingFiles = contextBus.getAllFiles().map(f => f.path);
+    const decomposition = decomposeCommand(commandText, { existingFiles });
+    const subtasks = resolveDependencies(decomposition.subtasks);
+    if (subtasks.length > 1) {
+      auditLogger.log('MASTER_AGENT', 'decompose', 'info', { subtaskCount: subtasks.length, ids: subtasks.map(s => s.id) });
+    }
+
+    // FASE 4.5: Seleção inteligente de modelo
+    const taskHint = subtasks[0]?.agent === 'gamedev' ? 'gamedev' : 'code';
+    const modelSelection = selectBestModel(taskHint);
+    const effectiveModel = preferredModel !== 'auto' ? preferredModel : (modelSelection.model || 'auto');
+    if (modelSelection.model) {
+      auditLogger.log('MASTER_AGENT', 'model_selected', 'info', { model: modelSelection.provider + '/' + modelSelection.model, reason: modelSelection.reason });
+    }
+
+    // Reset do recovery manager para novo pipeline
+    failureRecovery.reset();
 
     return this.run(`Executar [${resolvedMode}]: "${shortTitle}"`, async () => {
       const startTime = Date.now();
@@ -555,10 +578,19 @@ export class MasterAgent extends BaseAgent {
           finalStatus: report.finalStatus, durationMs, fixCount, filesChanged: contextBus.getAllFiles().length,
           githubPushed: Boolean(report.githubSummary?.commitSha)
         });
+
+        // FASE 4.5: Métricas para dashboard
+        report.decomposition = { subtasks: subtasks.map(s => ({ id: s.id, title: s.title, agent: s.agent })) };
+        report.modelSelection = { provider: modelSelection.provider, model: modelSelection.model, reason: modelSelection.reason };
+        metricsCollector.recordExecution(report);
+        failureRecovery.recordSuccess({ agent: 'MASTER_AGENT', action: 'pipeline' });
+
         eventBus.emitEvent('pipeline:completed', report);
         return report;
       } catch (err) {
-        auditLogger.log('MASTER_AGENT', 'pipeline_error', 'failure', { error: err.message, durationMs: Date.now() - startTime });
+        const recovery = failureRecovery.recordFailure({ agent: 'MASTER_AGENT', action: 'pipeline', error: err.message, taskId });
+        auditLogger.log('MASTER_AGENT', 'pipeline_error', 'failure', { error: err.message, durationMs: Date.now() - startTime, recoveryAction: recovery.action });
+        metricsCollector._addAlert('error', `Pipeline ${taskId}: ${err.message} (${recovery.action})`);
         resilienceManager.finishTask(taskId, 'failed', err.message);
         memoryManager.recordCommand({
           command: shortTitle,

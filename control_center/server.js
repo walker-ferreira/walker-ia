@@ -188,6 +188,20 @@ async function handleRequest(req, res) {
     return sendJson(res, 403, { error: 'Host não autorizado. Acesse por http://localhost ou http://127.0.0.1.' });
   }
 
+  // 0b. GitHub Webhook (Fase 4.5) — validação por HMAC, sem token local
+  if (pathname === '/api/webhook/github' && req.method === 'POST') {
+    try {
+      const raw = await parseJsonBody(req, { limit: 4 * 1024 * 1024 });
+      const payloadStr = JSON.stringify(raw);
+      const { handleWebhook } = await import('../core/webhook_handler.js');
+      const secret = process.env.GITHUB_WEBHOOK_SECRET || '';
+      const result = handleWebhook({ headers: req.headers, payload: payloadStr, secret });
+      return sendJson(res, result.ok ? 200 : 401, result);
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, reason: err.message });
+    }
+  }
+
   if (pathname.startsWith('/api/') && !isAuthorizedRequest(req, parsedUrl)) {
     return sendJson(res, 401, {
       error: 'Não autorizado. Envie o token local no header X-Walker-Token.'
@@ -599,6 +613,24 @@ async function handleRequest(req, res) {
     const limit = Number(parsedUrl.searchParams.get('limit') || 50);
     const { auditLogger } = await import('../core/audit_logger.js');
     return sendJson(res, 200, { entries: auditLogger.readRecent(limit), correlationId: auditLogger.getCorrelationId() });
+  }
+
+  // 14c. Dashboard de métricas (Fase 4.5)
+  if (pathname === '/api/dashboard' && req.method === 'GET') {
+    const { metricsCollector } = await import('../core/metrics_collector.js');
+    return sendJson(res, 200, metricsCollector.getDashboard());
+  }
+
+  // 14d. Seleção inteligente de modelo (Fase 4.5)
+  if (pathname === '/api/models/select' && req.method === 'POST') {
+    try {
+      const { taskHint, maxCostPer1M, excludeProviders } = await parseJsonBody(req);
+      const { selectBestModel } = await import('../core/smart_model_selector.js');
+      const result = selectBestModel(taskHint || 'code', { maxCostPer1M, excludeProviders });
+      return sendJson(res, 200, { success: true, ...result });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
   }
 
   // Rota de API desconhecida: nunca cai no HTML estático

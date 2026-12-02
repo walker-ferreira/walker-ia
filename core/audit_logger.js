@@ -12,6 +12,29 @@ import { resolveWorkspaceRoot } from './workspace.js';
 
 const AUDIT_DIR = () => path.join(resolveWorkspaceRoot(), 'data', 'audit');
 const AUDIT_FILE = () => path.join(AUDIT_DIR(), `audit_${new Date().toISOString().slice(0, 10)}.jsonl`);
+const MAX_LOG_AGE_DAYS = 30;
+const MAX_LOG_SIZE_MB = 50;
+
+/** Remove logs com mais de MAX_LOG_AGE_DAYS dias ou arquivos > MAX_LOG_SIZE_MB. */
+function rotateLogs() {
+  try {
+    const dir = AUDIT_DIR();
+    if (!fs.existsSync(dir)) return;
+    const now = Date.now();
+    const maxAge = MAX_LOG_AGE_DAYS * 24 * 60 * 60 * 1000;
+    const maxSize = MAX_LOG_SIZE_MB * 1024 * 1024;
+    for (const file of fs.readdirSync(dir)) {
+      if (!file.endsWith('.jsonl')) continue;
+      const fp = path.join(dir, file);
+      try {
+        const stat = fs.statSync(fp);
+        if (now - stat.mtimeMs > maxAge || stat.size > maxSize) {
+          fs.unlinkSync(fp);
+        }
+      } catch {}
+    }
+  } catch {}
+}
 
 function ensureDir() {
   const dir = AUDIT_DIR();
@@ -44,6 +67,7 @@ export class AuditLogger {
   log(agent, action, result = 'info', details = {}) {
     try {
       ensureDir();
+      rotateLogs();
       const entry = {
         correlationId: this.correlationId,
         timestamp: new Date().toISOString(),

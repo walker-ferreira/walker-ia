@@ -178,6 +178,7 @@ textarea.command-input:focus{outline:none;border-color:var(--primary);box-shadow
       <button class="nav-item tab-btn" data-tab="projects" onclick="switchTab('projects', this)"><svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg> GitHub</button>
       <button class="nav-item tab-btn" data-tab="tools" onclick="switchTab('tools', this)"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> Ferramentas</button>
       <button class="nav-item tab-btn" data-tab="audit" onclick="switchTab('audit', this)"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg> Auditoria</button>
+      <button class="nav-item tab-btn" data-tab="dashboard" onclick="switchTab('dashboard', this)"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg> Dashboard</button>
       <button class="nav-item" onclick="openSettingsModal()"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></svg> Configurações</button>
     </nav>
     <div class="sidebar-footer">
@@ -334,6 +335,30 @@ textarea.command-input:focus{outline:none;border-color:var(--primary);box-shadow
           <div id="audit-entries" style="max-height:500px;overflow-y:auto;font-family:'JetBrains Mono',monospace;font-size:12px;line-height:1.6;">
             <div style="color:var(--text-dim);padding:20px;text-align:center;">Clique em "Atualizar" para carregar os logs.</div>
           </div>
+        </div>
+      </div>
+
+      <!-- VIEW: DASHBOARD -->
+      <div id="tab-dashboard" class="tab-panel">
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-bottom:12px;">
+          <div class="view-card" style="padding:14px;"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;">Uptime</div><div id="dash-uptime" style="font-size:20px;font-weight:700;color:var(--emerald);">—</div></div>
+          <div class="view-card" style="padding:14px;"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;">Execuções</div><div id="dash-executions" style="font-size:20px;font-weight:700;color:var(--blue);">—</div></div>
+          <div class="view-card" style="padding:14px;"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;">Taxa Sucesso</div><div id="dash-success-rate" style="font-size:20px;font-weight:700;color:var(--emerald);">—</div></div>
+          <div class="view-card" style="padding:14px;"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;">Latência Média</div><div id="dash-avg-latency" style="font-size:20px;font-weight:700;color:var(--amber);">—</div></div>
+          <div class="view-card" style="padding:14px;"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;">Tokens</div><div id="dash-tokens" style="font-size:20px;font-weight:700;color:var(--purple);">—</div></div>
+          <div class="view-card" style="padding:14px;"><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;">Custo Estimado</div><div id="dash-cost" style="font-size:20px;font-weight:700;color:var(--rose);">—</div></div>
+        </div>
+        <div class="view-card">
+          <div class="card-header"><div class="card-title">📊 Status das APIs</div><button class="btn btn-sm" onclick="loadDashboard()">Atualizar</button></div>
+          <div id="dash-apis" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;"></div>
+        </div>
+        <div class="view-card">
+          <div class="card-header"><div class="card-title">🔔 Alertas</div></div>
+          <div id="dash-alerts" style="max-height:200px;overflow-y:auto;"></div>
+        </div>
+        <div class="view-card">
+          <div class="card-header"><div class="card-title">📈 Histórico de Execuções</div></div>
+          <div id="dash-history" style="max-height:250px;overflow-y:auto;font-size:12px;"></div>
         </div>
       </div>
 
@@ -1051,6 +1076,52 @@ textarea.command-input:focus{outline:none;border-color:var(--primary);box-shadow
         }).join('');
       } catch (e) {
         addLog('AUDIT', 'Falha ao carregar logs: ' + e.message, 'err');
+      }
+    }
+
+    async function loadDashboard() {
+      try {
+        const res = await apiFetch('/api/dashboard');
+        const d = await res.json();
+        document.getElementById('dash-uptime').textContent = d.uptimeFormatted || '—';
+        document.getElementById('dash-executions').textContent = d.system?.totalExecutions || 0;
+        document.getElementById('dash-success-rate').textContent = (d.system?.successRate || 0) + '%';
+        document.getElementById('dash-avg-latency').textContent = (d.system?.avgDurationMs || 0) + 'ms';
+        document.getElementById('dash-tokens').textContent = (d.tokens?.total || 0).toLocaleString();
+        document.getElementById('dash-cost').textContent = '$' + (d.costs?.totalCostUsd || 0).toFixed(4);
+
+        // APIs
+        const apisEl = document.getElementById('dash-apis');
+        apisEl.innerHTML = '';
+        const apiEntries = [
+          ['GitHub', d.apis?.github?.configured ? 'OK' : 'Desconectado', d.apis?.github?.configured],
+          ['Roblox Cloud', d.apis?.robloxCloud?.configured ? 'OK' : 'Desconectado', d.apis?.robloxCloud?.configured],
+        ];
+        for (const [id, info] of Object.entries(d.apis?.aiProviders || {})) {
+          apiEntries.push([id, info.ok ? 'OK (' + (info.latencyMs || '?') + 'ms)' : (info.configured ? 'Erro' : 'Não config.'), info.ok]);
+        }
+        for (const [name, status, ok] of apiEntries) {
+          const div = document.createElement('div');
+          div.className = 'agent-card';
+          div.innerHTML = '<div class="agent-top"><span class="agent-name">' + name + '</span><span class="agent-badge ' + (ok ? 'st-completed' : 'st-idle') + '">' + status + '</span></div>';
+          apisEl.appendChild(div);
+        }
+
+        // Alertas
+        const alertsEl = document.getElementById('dash-alerts');
+        alertsEl.innerHTML = (d.alerts || []).map(a => {
+          const c = a.level === 'error' ? 'var(--rose)' : a.level === 'warning' ? 'var(--amber)' : 'var(--text-muted)';
+          return '<div style="padding:4px 0;border-bottom:1px solid var(--border-soft);"><span style="color:' + c + ';">[' + a.level.toUpperCase() + ']</span> <span style="color:var(--text);">' + escapeHtml(a.message) + '</span> <span style="color:var(--text-dim);font-size:10px;">' + new Date(a.timestamp).toLocaleTimeString('pt-BR') + '</span></div>';
+        }).join('') || '<div style="color:var(--text-dim);padding:10px;">Nenhum alerta.</div>';
+
+        // Histórico
+        const histEl = document.getElementById('dash-history');
+        histEl.innerHTML = (d.history || []).map(h => {
+          const c = h.finalStatus === 'success' ? 'var(--emerald)' : h.finalStatus === 'partial' ? 'var(--amber)' : 'var(--rose)';
+          return '<div style="padding:4px 0;border-bottom:1px solid var(--border-soft);"><span style="color:' + c + ';font-weight:600;">[' + h.finalStatus.toUpperCase() + ']</span> <span style="color:var(--text);">' + escapeHtml(h.command || '') + '</span> <span style="color:var(--text-muted);">' + (h.durationMs || 0) + 'ms • ' + (h.fixCount || 0) + ' fixes • ' + (h.testPassed || 0) + '/' + (h.testTotal || 0) + ' tests</span></div>';
+        }).join('') || '<div style="color:var(--text-dim);padding:10px;">Nenhuma execução registrada.</div>';
+      } catch (e) {
+        addLog('DASH', 'Falha ao carregar dashboard: ' + e.message, 'err');
       }
     }
 

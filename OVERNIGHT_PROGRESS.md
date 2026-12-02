@@ -9,6 +9,12 @@
 
 ### (próxima entrada)
 
+### 02/12/2026 02:40 — Fase 6.0 (Multimodal Assistant) CONCLUÍDA
+- Instalado pypdf 7.2.0 + openpyxl 3.1.5 (pip oficial). wave (builtin) para áudio.
+- `tools/multimodal.py`: read_pdf/read_xlsx/read_text/wav_info reais; transcribe=stub honesto.
+- `core/multimodal.js`: readDocument (pdf/xlsx/txt), audioInfo, transcribe (limitação honesta), synthesizeSpeech (stub), analyzeImage (aiConnector), MediaControls (mic/screen só com autorização).
+- `tests/multimodal.test.js` (6, cria xlsx/wav reais). Suíte: 237/237.
+
 ### 02/12/2026 02:20 — Fase 5.5 (Super Intelligence Core) CONCLUÍDA
 - Verificado: orchestrator.js JÁ é o entrypoint do server (wrap masterAgent + prReviewer) — não estava órfão; a checagem anterior só olhava master_agent.js.
 - `core/code_index.js`: indexação TF-IDF leve + busca contextual + buildIndexFromDir (ignora node_modules/.git/data/backups). RAG-lite sem embeddings pesados.

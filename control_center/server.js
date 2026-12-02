@@ -726,6 +726,16 @@ async function handleRequest(req, res) {
     return sendJson(res, 200, getCapabilities());
   }
 
+  // 20. Computer Use (Fase 6.5) — emergency stop sempre disponível
+  if (pathname === '/api/computer/emergency' && req.method === 'POST') {
+    const { emergencyStop } = await import('../core/computer_use.js');
+    return sendJson(res, 200, emergencyStop());
+  }
+  if (pathname === '/api/computer/status' && req.method === 'GET') {
+    const m = await import('../core/computer_use.js');
+    return sendJson(res, 200, { available: m.computerUseAvailable(), emergency: m.isEmergencyActive() });
+  }
+
   // Rota de API desconhecida: nunca cai no HTML estático
   if (pathname.startsWith('/api/')) {
     return sendJson(res, 404, { error: `Rota de API não encontrada: ${req.method} ${pathname}` });

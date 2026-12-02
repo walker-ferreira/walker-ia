@@ -1,0 +1,695 @@
+// Carrega .env antes de qualquer conector (que lê process.env no topo).
+import '../core/config.js';
+
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { orchestrator } from '../core/orchestrator.js';
+import { resolveProjectId } from '../core/authorization.js';
+import { resolveWorkspaceRoot } from '../core/workspace.js';
+import { eventBus } from '../core/events.js';
+import { getAuthToken, getTokenPath, isAuthorizedRequest, isAllowedHost } from '../core/auth.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const ENV_PATH = path.join(__dirname, '..', '.env');
+
+// Carregamento nativo de .env
+function loadEnvFile() {
+  if (fs.existsSync(ENV_PATH)) {
+    const lines = fs.readFileSync(ENV_PATH, 'utf-8').split('\n');
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('#')) continue;
+      const idx = line.indexOf('=');
+      if (idx > 0) {
+        const key = line.slice(0, idx).trim();
+        const val = line.slice(idx + 1).trim();
+        if (val) process.env[key] = val;
+      }
+    }
+    if (process.env.GITHUB_TOKEN) orchestrator.github.setToken(process.env.GITHUB_TOKEN, process.env.GITHUB_OWNER || '');
+    if (process.env.GEMINI_API_KEY) orchestrator.ai.setApiKey('gemini', process.env.GEMINI_API_KEY);
+    if (process.env.OPENAI_API_KEY) orchestrator.ai.setApiKey('openai', process.env.OPENAI_API_KEY);
+    if (process.env.ANTHROPIC_API_KEY) orchestrator.ai.setApiKey('anthropic', process.env.ANTHROPIC_API_KEY);
+    if (process.env.FREEELLM_API_KEY) orchestrator.ai.setApiKey('freellm', process.env.FREEELLM_API_KEY);
+    if (process.env.ROBLOX_OPEN_CLOUD_KEY || process.env.ROBLOX_UNIVERSE_ID || process.env.ROBLOX_PLACE_ID) {
+      orchestrator.roblox.setCredentials({
+        apiKey: process.env.ROBLOX_OPEN_CLOUD_KEY,
+        universeId: process.env.ROBLOX_UNIVERSE_ID,
+        placeId: process.env.ROBLOX_PLACE_ID
+      });
+    }
+  }
+}
+loadEnvFile();
+
+function saveEnvFile(updates) {
+  let content = '';
+  if (fs.existsSync(ENV_PATH)) {
+    content = fs.readFileSync(ENV_PATH, 'utf-8');
+  } else {
+    const examplePath = path.join(__dirname, '..', '.env.example');
+    content = fs.existsSync(examplePath) ? fs.readFileSync(examplePath, 'utf-8') : '';
+  }
+
+  const map = {
+    githubToken: 'GITHUB_TOKEN',
+    githubRepo: 'GITHUB_DEFAULT_REPO',
+    githubOwner: 'GITHUB_OWNER',
+    geminiKey: 'GEMINI_API_KEY',
+    openaiKey: 'OPENAI_API_KEY',
+    anthropicKey: 'ANTHROPIC_API_KEY',
+    freellmKey: 'FREEELLM_API_KEY',
+    robloxKey: 'ROBLOX_OPEN_CLOUD_KEY',
+    universeId: 'ROBLOX_UNIVERSE_ID',
+    placeId: 'ROBLOX_PLACE_ID'
+  };
+
+  for (const [key, envVar] of Object.entries(map)) {
+    if (updates[key] === undefined || updates[key] === null) continue;
+
+    // Nunca permite quebra de linha ou conteúdo não textual no .env
+    // (evita injeção de novas variáveis por um valor malicioso).
+    const rawValue = String(updates[key]);
+    if (/[\r\n]/.test(rawValue)) {
+      throw new Error(`Valor inválido para ${envVar}: quebra de linha não é permitida.`);
+    }
+    const value = rawValue.trim();
+    if (value.length > 4096) {
+      throw new Error(`Valor inválido para ${envVar}: excede 4096 caracteres.`);
+    }
+
+    const regex = new RegExp(`^${envVar}=.*$`, 'm');
+    if (regex.test(content)) {
+      // Usa função de substituição para não interpretar "$&", "$1" etc. no valor.
+      content = content.replace(regex, () => `${envVar}=${value}`);
+    } else {
+      content += `\n${envVar}=${value}`;
+    }
+    process.env[envVar] = value;
+  }
+  fs.writeFileSync(ENV_PATH, content, 'utf-8');
+}
+
+function parseRepoInput(input) {
+  if (!input) return { owner: null, repo: null };
+  let clean = input.trim();
+  clean = clean.replace(/\.git$/, '');
+  clean = clean.replace(/^https?:\/\//i, '');
+  clean = clean.replace(/^git@github\.com:/i, '');
+  clean = clean.replace(/^github\.com\//i, '');
+  clean = clean.replace(/^\/+|\/+$/g, '');
+
+  const parts = clean.split('/');
+  if (parts.length >= 2) {
+    return { owner: parts[0], repo: parts[1] };
+  }
+  return { owner: null, repo: parts[0] };
+}
+
+const PORT = process.env.PORT || 3750;
+const HOST = process.env.HOST || '127.0.0.1';
+
+// Opções aceitas pela API de execução. Campos sensíveis são validados
+// explicitamente — nunca são extraídos do texto do comando.
+const SAFE_OPTION_KEYS = new Set([
+  'mode', 'model', 'owner', 'repo', 'branch', 'timeoutMs',
+  'skipGithubFetch', 'enableAiAnalysis', 'enableCodeGeneration', 'pushToGithub'
+]);
+
+function sanitizeCommandOptions(rawOptions = {}) {
+  const safe = {};
+  for (const [key, value] of Object.entries(rawOptions || {})) {
+    if (!SAFE_OPTION_KEYS.has(key)) continue;
+    safe[key] = value;
+  }
+
+  if (safe.owner !== undefined && !/^[A-Za-z0-9._-]{1,100}$/.test(String(safe.owner))) {
+    throw new Error('Campo "owner" inválido.');
+  }
+  if (safe.repo !== undefined && !/^[A-Za-z0-9._-]{1,100}$/.test(String(safe.repo))) {
+    throw new Error('Campo "repo" inválido.');
+  }
+  if (safe.branch !== undefined && !/^[A-Za-z0-9._\/-]{1,120}$/.test(String(safe.branch))) {
+    throw new Error('Campo "branch" inválido.');
+  }
+
+  // Push no GitHub só acontece com autorização explícita (boolean true).
+  safe.pushToGithub = safe.pushToGithub === true;
+  return safe;
+}
+
+// Aceita até 16 MB de payload para suportar comandos de até 1.000.000+ caracteres
+function parseJsonBody(req, { limit = 16 * 1024 * 1024 } = {}) {
+  return new Promise((resolve, reject) => {
+    let body = '';
+    let received = 0;
+    req.on('data', chunk => {
+      received += chunk.length;
+      if (received > limit) return reject(new Error('Payload too large (max 16 MB)'));
+      body += chunk;
+    });
+    req.on('end', () => {
+      try {
+        resolve(body ? JSON.parse(body) : {});
+      } catch (err) {
+        reject(err);
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function sendJson(res, statusCode, data) {
+  res.writeHead(statusCode, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer'
+  });
+  res.end(JSON.stringify(data));
+}
+
+async function handleRequest(req, res) {
+  if (req.method === 'OPTIONS') {
+    // Sem cabeçalhos CORS: a interface é servida pela mesma origem.
+    res.writeHead(204, { 'Allow': 'GET, POST, OPTIONS' });
+    return res.end();
+  }
+
+  const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  const pathname = parsedUrl.pathname;
+
+  // 0. Proteção contra DNS rebinding e acesso remoto não autorizado
+  if (!isAllowedHost(req.headers.host)) {
+    return sendJson(res, 403, { error: 'Host não autorizado. Acesse por http://localhost ou http://127.0.0.1.' });
+  }
+
+  if (pathname.startsWith('/api/') && !isAuthorizedRequest(req, parsedUrl)) {
+    return sendJson(res, 401, {
+      error: 'Não autorizado. Envie o token local no header X-Walker-Token.'
+    });
+  }
+
+  // 1. SSE: Eventos em tempo real
+  if (pathname === '/api/events/stream') {
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      'Connection': 'keep-alive',
+      'X-Accel-Buffering': 'no'
+    });
+    res.write('retry: 2000\n\n');
+
+    const listener = (event) => {
+      res.write(`data: ${JSON.stringify(event)}\n\n`);
+    };
+    eventBus.on('*', listener);
+    req.on('close', () => eventBus.off('*', listener));
+    return;
+  }
+
+  // 2. Status completo do sistema
+  if (pathname === '/api/status' && req.method === 'GET') {
+    return sendJson(res, 200, orchestrator.getSystemStatus());
+  }
+
+  // 3. Executar comando/pipeline autônomo
+  if (pathname === '/api/command' && req.method === 'POST') {
+    try {
+      const { command, options = {} } = await parseJsonBody(req);
+      if (!command) return sendJson(res, 400, { error: 'Comando em português obrigatório.' });
+
+      // Nenhuma credencial/repositório é extraída automaticamente do texto.
+      // Repositório e IDs só são usados quando enviados explicitamente em options.
+      const safeOptions = sanitizeCommandOptions(options);
+      const result = await orchestrator.runCommand(command, safeOptions);
+      return sendJson(res, 200, { success: true, result });
+    } catch (err) {
+      return sendJson(res, 500, { error: err.message });
+    }
+  }
+
+  // 4. Chat inteligente com memória e roteador multimodelos
+  if (pathname === '/api/chat' && req.method === 'POST') {
+    try {
+      const { message, mode, model } = await parseJsonBody(req);
+      if (!message) return sendJson(res, 400, { error: 'Mensagem obrigatória.' });
+      const result = await orchestrator.chat({ message, mode, model });
+      return sendJson(res, 200, { success: true, ...result });
+    } catch (err) {
+      return sendJson(res, 500, { error: err.message });
+    }
+  }
+
+  // 5. Modos e Modelos
+  if (pathname === '/api/modes' && req.method === 'GET') {
+    return sendJson(res, 200, { modes: orchestrator.router.getModes(), activeMode: orchestrator.activeMode });
+  }
+
+  if (pathname === '/api/models' && req.method === 'GET') {
+    return sendJson(res, 200, {
+      models: orchestrator.router.getCatalog(orchestrator.ai.getProviderStatus()),
+      activeModel: orchestrator.activeModel
+    });
+  }
+
+  // Provedores de IA: status, saúde e modelos disponíveis
+  if (pathname === '/api/providers' && req.method === 'GET') {
+    return sendJson(res, 200, {
+      providers: orchestrator.getProviderStatus(),
+      health: orchestrator.ai.health,
+      lastCall: orchestrator.ai.lastCall,
+      lastError: orchestrator.ai.lastError,
+      lastFallback: orchestrator.ai.lastFallback
+    });
+  }
+
+  if (pathname === '/api/providers/test' && req.method === 'POST') {
+    try {
+      const { provider } = await parseJsonBody(req);
+      const results = await orchestrator.testProviders(provider || null);
+      return sendJson(res, 200, { success: true, results });
+    } catch (err) {
+      return sendJson(res, 500, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname === '/api/ai/models' && req.method === 'GET') {
+    return sendJson(res, 200, { models: orchestrator.getAvailableModels() });
+  }
+
+  if (pathname === '/api/ai/history' && req.method === 'GET') {
+    const limit = Number(parsedUrl.searchParams.get('limit') || 50);
+    return sendJson(res, 200, { history: orchestrator.getAiHistory(limit) });
+  }
+
+  if (pathname === '/api/interpret' && req.method === 'POST') {
+    try {
+      const { command } = await parseJsonBody(req);
+      if (!command) return sendJson(res, 400, { error: 'Comando obrigatório.' });
+      const intent = await orchestrator.interpretCommandAsync(command);
+      return sendJson(res, 200, { success: true, intent });
+    } catch (err) {
+      return sendJson(res, 500, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname === '/api/plan' && req.method === 'POST') {
+    try {
+      const { command, contextFiles } = await parseJsonBody(req);
+      if (!command) return sendJson(res, 400, { error: 'Comando obrigatório.' });
+      const result = await orchestrator.buildPlan({ command, contextFiles });
+      return sendJson(res, 200, { success: true, ...result });
+    } catch (err) {
+      return sendJson(res, 500, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname === '/api/mode' && req.method === 'POST') {
+    try {
+      const { mode, model } = await parseJsonBody(req);
+      const updated = orchestrator.setModeAndModel({ mode, model });
+      return sendJson(res, 200, { success: true, ...updated });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  // 6. Controles Antitravamento: Pausar, Retomar, Cancelar
+  if (pathname === '/api/tasks/pause' && req.method === 'POST') {
+    return sendJson(res, 200, orchestrator.pauseExecution());
+  }
+
+  if (pathname === '/api/tasks/resume' && req.method === 'POST') {
+    return sendJson(res, 200, orchestrator.resumeExecution());
+  }
+
+  // Fase 4.4 — retomada real de tarefas interrompidas por reinício
+  if (pathname === '/api/tasks/recover' && req.method === 'POST') {
+    try {
+      return sendJson(res, 200, await orchestrator.recoverTasks());
+    } catch (err) {
+      return sendJson(res, 500, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname === '/api/tasks/recovery' && req.method === 'GET') {
+    return sendJson(res, 200, {
+      report: orchestrator.resilience.getRecoveryReport(),
+      queue: orchestrator.taskQueue ? orchestrator.taskQueue.all() : []
+    });
+  }
+
+  if (pathname === '/api/stop' && req.method === 'POST') {
+    return sendJson(res, 200, orchestrator.stopExecution());
+  }
+
+  // 7. Autonomia e Configurações
+  if (pathname === '/api/autonomy' && req.method === 'POST') {
+    const { level } = await parseJsonBody(req);
+    orchestrator.autonomyManager.setLevel(level);
+    return sendJson(res, 200, { success: true, level: orchestrator.autonomyManager.level });
+  }
+
+  if (pathname === '/api/settings' && req.method === 'POST') {
+    try {
+      const { maxTokensPerSession, maxRequestsPerMinute } = await parseJsonBody(req);
+      if (maxTokensPerSession) orchestrator.security.maxTokensPerSession = Number(maxTokensPerSession);
+      if (maxRequestsPerMinute) orchestrator.security.maxRequestsPerMinute = Number(maxRequestsPerMinute);
+      return sendJson(res, 200, {
+        success: true,
+        maxTokensPerSession: orchestrator.security.maxTokensPerSession,
+        maxRequestsPerMinute: orchestrator.security.maxRequestsPerMinute
+      });
+    } catch (err) {
+      return sendJson(res, 500, { error: err.message });
+    }
+  }
+
+  // Preferências persistentes do projeto (Auto GitHub Sync etc.)
+  if (pathname === '/api/project/prefs' && req.method === 'GET') {
+    const projectId = parsedUrl.searchParams.get('project') || resolveProjectId();
+    // Fase 4.3: o servidor recém-iniciado não tinha instância de SharedMemory
+    // (só era criada no primeiro comando), então a UI mostrava "Desligado"
+    // mesmo com a preferência persistida. Carrega o estado real do disco.
+    let m = orchestrator.sharedMemory || (orchestrator.masterAgent.sharedMemory);
+    if (!m) {
+      const { SharedMemory } = await import('../core/shared_memory.js');
+      m = new SharedMemory(resolveWorkspaceRoot());
+      orchestrator.sharedMemory = m;
+    }
+    return sendJson(res, 200, { projectId, prefs: m.getPref('autoGithubSync') === true, all: m.data.prefs });
+  }
+
+  if (pathname === '/api/project/prefs' && req.method === 'POST') {
+    try {
+      const { project, key, value } = await parseJsonBody(req);
+      const projectId = project || resolveProjectId();
+      let m = orchestrator.sharedMemory || (orchestrator.masterAgent.sharedMemory);
+      if (!m) {
+        const { SharedMemory } = await import('../core/shared_memory.js');
+        m = new SharedMemory(resolveWorkspaceRoot());
+        orchestrator.sharedMemory = m;
+      }
+      m.setPref(key, value);
+      return sendJson(res, 200, { success: true, project: projectId, key, value });
+    } catch (err) {
+      return sendJson(res, 500, { success: false, error: err.message });
+    }
+  }
+
+  // Autorização persistente
+  if (pathname === '/api/authorization' && req.method === 'GET') {
+    const projectId = parsedUrl.searchParams.get('project') || resolveProjectId();
+    return sendJson(res, 200, orchestrator.authorization.list(projectId));
+  }
+
+  if (pathname === '/api/authorization/grant' && req.method === 'POST') {
+    try {
+      const { project, permission, granted } = await parseJsonBody(req);
+      const projectId = project || resolveProjectId();
+      const r = orchestrator.authorization.grant(projectId, permission, granted !== false);
+      return sendJson(res, 200, { success: true, ...r });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  // 8. Atualizar Chaves de Integração
+  if (pathname === '/api/integrations' && req.method === 'POST') {
+    const body = await parseJsonBody(req);
+    let { githubToken, githubRepo, githubOwner, geminiKey, openaiKey, anthropicKey, freellmKey, robloxKey, universeId, placeId } = body;
+
+    if (githubRepo) {
+      const parsed = parseRepoInput(githubRepo);
+      githubRepo = parsed.repo;
+      if (parsed.owner && !githubOwner) githubOwner = parsed.owner;
+      body.githubRepo = githubRepo;
+      if (githubOwner) body.githubOwner = githubOwner;
+    }
+
+    if (githubToken !== undefined) orchestrator.github.setToken(githubToken, githubOwner);
+    if (geminiKey !== undefined) orchestrator.ai.setApiKey('gemini', geminiKey);
+    if (openaiKey !== undefined) orchestrator.ai.setApiKey('openai', openaiKey);
+    if (anthropicKey !== undefined) orchestrator.ai.setApiKey('anthropic', anthropicKey);
+    if (freellmKey !== undefined) orchestrator.ai.setApiKey('freellm', freellmKey);
+    if (robloxKey !== undefined || universeId !== undefined || placeId !== undefined) {
+      orchestrator.roblox.setCredentials({ apiKey: robloxKey, universeId, placeId });
+    }
+    saveEnvFile(body);
+    return sendJson(res, 200, { success: true, integrations: orchestrator.getSystemStatus().integrations });
+  }
+
+  // Tarefas e memória compartilhada (multiagente)
+  if (pathname === '/api/tasks' && req.method === 'GET') {
+    const q = orchestrator.taskQueue;
+    return sendJson(res, 200, { tasks: q ? q.all() : [] });
+  }
+
+  if (pathname === '/api/shared-memory' && req.method === 'GET') {
+    const m = orchestrator.sharedMemory;
+    return sendJson(res, 200, { memory: m ? m.getSummary() : null });
+  }
+
+  if (pathname === '/api/agents/pool' && req.method === 'GET') {
+    const pool = orchestrator.masterAgent.agentPool;
+    return sendJson(res, 200, { agents: pool ? pool.list() : [] });
+  }
+
+  // 9. GitHub: Repos, Branches, Commits, Workflows
+  if (pathname === '/api/repos' && req.method === 'GET') {
+    const repos = await orchestrator.github.listUserRepos();
+    return sendJson(res, 200, { repos });
+  }
+
+  if (pathname === '/api/github/details' && req.method === 'GET') {
+    try {
+      const owner = parsedUrl.searchParams.get('owner') || process.env.GITHUB_OWNER || 'walker-ferreira';
+      const repo = parsedUrl.searchParams.get('repo') || process.env.GITHUB_DEFAULT_REPO || 'SKY-HATCH-LEGENDS';
+      const [branches, commits, workflows] = await Promise.all([
+        orchestrator.github.listBranches(owner, repo).catch(() => []),
+        orchestrator.github.listCommits(owner, repo, 'main', 10).catch(() => []),
+        orchestrator.github.listWorkflows(owner, repo).catch(() => [])
+      ]);
+      return sendJson(res, 200, { owner, repo, branches, commits, workflows });
+    } catch (err) {
+      return sendJson(res, 500, { error: err.message });
+    }
+  }
+
+  // Fase 4.4 — GitHub inteligente: revisão e merge de PRs
+  if (pathname === '/api/github/prs' && req.method === 'GET') {
+    try {
+      const owner = parsedUrl.searchParams.get('owner') || process.env.GITHUB_OWNER || 'walker-ferreira';
+      const repo = parsedUrl.searchParams.get('repo') || process.env.GITHUB_DEFAULT_REPO || 'SKY-HATCH-LEGENDS';
+      const state = parsedUrl.searchParams.get('state') || 'open';
+      const prs = await orchestrator.github.listPullRequests(owner, repo, state);
+      return sendJson(res, 200, { owner, repo, prs });
+    } catch (err) {
+      return sendJson(res, 500, { error: err.message });
+    }
+  }
+
+  if (pathname === '/api/github/pr/review' && req.method === 'POST') {
+    try {
+      const body = await parseJsonBody(req);
+      const owner = body.owner || process.env.GITHUB_OWNER || 'walker-ferreira';
+      const repo = body.repo || process.env.GITHUB_DEFAULT_REPO || 'SKY-HATCH-LEGENDS';
+      const review = await orchestrator.reviewPullRequest({
+        owner, repo, number: Number(body.number), requiredApprovals: Number(body.requiredApprovals ?? 1)
+      });
+      return sendJson(res, 200, review);
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  if (pathname === '/api/github/pr/merge' && req.method === 'POST') {
+    try {
+      const body = await parseJsonBody(req);
+      const owner = body.owner || process.env.GITHUB_OWNER || 'walker-ferreira';
+      const repo = body.repo || process.env.GITHUB_DEFAULT_REPO || 'SKY-HATCH-LEGENDS';
+      const result = await orchestrator.autoMergePullRequest({
+        owner,
+        repo,
+        number: Number(body.number),
+        method: body.method || 'squash',
+        requiredApprovals: Number(body.requiredApprovals ?? 1),
+        resolveConflicts: body.resolveConflicts === true,
+        dryRun: body.dryRun === true
+      });
+      return sendJson(res, result.merged ? 200 : 409, result);
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  // 10. Arquivos do Projeto (com conteúdo original + atual para Diff/Preview)
+  if (pathname === '/api/files' && req.method === 'GET') {
+    const files = [];
+    for (const [filePath, data] of orchestrator.contextBus.files.entries()) {
+      files.push({
+        path: filePath,
+        content: data.content,
+        originalContent: data.originalContent,
+        modified: data.modified
+      });
+    }
+    return sendJson(res, 200, { files });
+  }
+
+  // 11. Memória Inteligente
+  if (pathname === '/api/memory' && req.method === 'GET') {
+    return sendJson(res, 200, orchestrator.memory.getSummary());
+  }
+
+  // 12. Ferramentas Avançadas & Terminal Integrado
+  if (pathname === '/api/tools' && req.method === 'GET') {
+    const tools = await orchestrator.tools.detectAvailableTools();
+    const mcpServers = orchestrator.tools.getConfiguredMcpServers();
+    return sendJson(res, 200, { tools, mcpServers });
+  }
+
+  if (pathname === '/api/tools/exec' && req.method === 'POST') {
+    try {
+      const { command, shell = 'powershell' } = await parseJsonBody(req);
+      const result = await orchestrator.tools.executeCommand(command, { shell });
+      return sendJson(res, 200, result);
+    } catch (err) {
+      return sendJson(res, 403, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname === '/api/tools/search' && req.method === 'POST') {
+    try {
+      const { query } = await parseJsonBody(req);
+      const result = await orchestrator.tools.searchWeb(query);
+      return sendJson(res, 200, { success: true, result });
+    } catch (err) {
+      return sendJson(res, 500, { success: false, error: err.message });
+    }
+  }
+
+  // 13. Checkpoints em Disco
+  if (pathname === '/api/checkpoints' && req.method === 'GET') {
+    return sendJson(res, 200, { checkpoints: orchestrator.resilience.listDiskCheckpoints() });
+  }
+
+  if (pathname === '/api/checkpoints/restore' && req.method === 'POST') {
+    try {
+      const { name } = await parseJsonBody(req);
+      const restored = orchestrator.resilience.loadDiskCheckpoint(name, orchestrator.contextBus);
+      return sendJson(res, 200, { success: true, restored: { name: restored.name, fileCount: restored.files?.length || 0 } });
+    } catch (err) {
+      return sendJson(res, 404, { success: false, error: err.message });
+    }
+  }
+
+  // 14. Eventos
+  if (pathname === '/api/events' && req.method === 'GET') {
+    return sendJson(res, 200, { events: eventBus.getRecentEvents(100) });
+  }
+
+  // 14b. Logs de auditoria estruturados
+  if (pathname === '/api/audit' && req.method === 'GET') {
+    const limit = Number(parsedUrl.searchParams.get('limit') || 50);
+    const { auditLogger } = await import('../core/audit_logger.js');
+    return sendJson(res, 200, { entries: auditLogger.readRecent(limit), correlationId: auditLogger.getCorrelationId() });
+  }
+
+  // Rota de API desconhecida: nunca cai no HTML estático
+  if (pathname.startsWith('/api/')) {
+    return sendJson(res, 404, { error: `Rota de API não encontrada: ${req.method} ${pathname}` });
+  }
+
+  // Arquivos Estáticos (Frontend)
+  const requestedPath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+  let filePath = path.resolve(PUBLIC_DIR, requestedPath);
+  const publicRoot = path.resolve(PUBLIC_DIR);
+
+  // Impede qualquer escape do diretório público
+  if (!filePath.startsWith(publicRoot + path.sep) && filePath !== publicRoot) {
+    filePath = path.join(publicRoot, 'index.html');
+  }
+  if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
+    filePath = path.join(publicRoot, 'index.html');
+  }
+
+  const ext = path.extname(filePath).toLowerCase();
+  const mimeTypes = {
+    '.html': 'text/html; charset=utf-8',
+    '.js': 'application/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.svg': 'image/svg+xml'
+  };
+
+  const contentType = mimeTypes[ext] || 'text/plain';
+  fs.readFile(filePath, (err, rawContent) => {
+    if (err) {
+      res.writeHead(500);
+      return res.end('Erro ao carregar recurso estático.');
+    }
+
+    let content = rawContent;
+    if (ext === '.html') {
+      // Injeta o token local apenas no HTML servido por esta origem.
+      // Um site externo não consegue ler este conteúdo (sem CORS).
+      content = rawContent.toString('utf-8').replaceAll('__WALKER_TOKEN__', getAuthToken());
+    }
+
+    res.writeHead(200, {
+      'Content-Type': contentType,
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Referrer-Policy': 'no-referrer'
+    });
+    res.end(content);
+  });
+}
+
+const server = http.createServer((req, res) => {
+  handleRequest(req, res).catch((err) => {
+    console.error('[WALKER IA REQUEST ERROR]', err.message);
+    if (!res.headersSent) {
+      sendJson(res, 500, { error: err.message });
+    } else {
+      res.end();
+    }
+  });
+});
+
+export function startControlCenter(port = PORT, host = HOST) {
+  server.on('error', (err) => {
+    console.error('[WALKER IA SERVER ERROR]', err.message);
+  });
+
+  process.on('uncaughtException', (err) => {
+    console.error('[WALKER IA UNCAUGHT EXCEPTION]', err.message);
+  });
+
+  process.on('unhandledRejection', (reason) => {
+    console.error('[WALKER IA UNHANDLED REJECTION]', reason);
+  });
+
+  return new Promise((resolve) => {
+    server.listen(port, host, () => {
+      const address = server.address();
+      const actualPort = typeof address === 'object' && address ? address.port : port;
+      console.log(`[WALKER IA] Central de Controle ativa em: http://${host}:${actualPort}`);
+      console.log(`[WALKER IA] Acesso local protegido. Token em: ${getTokenPath()}`);
+      resolve(server);
+    });
+  });
+}
+
+// Inicia automaticamente se executado diretamente via node control_center/server.js
+const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename);
+if (isDirectRun) {
+  startControlCenter();
+}

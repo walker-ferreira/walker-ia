@@ -1,0 +1,19 @@
+# Segredos — nunca versionar
+.env
+.env.*
+!.env.example
+
+# Dados locais (memória, checkpoints, auditoria, token de acesso)
+data/
+
+# Backups locais
+backups/
+
+# Dependências e artefatos
+node_modules/
+dist/
+build/
+coverage/
+
+# Logs
+*.log

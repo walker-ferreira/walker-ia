@@ -1,0 +1,23 @@
+{
+  "name": "walker-ia",
+  "version": "2.0.1",
+  "description": "WALKER IA - Agente Autônomo de Desenvolvimento Multiagente",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "control-center": "node control_center/server.js",
+    "test": "node --test tests/"
+  },
+  "keywords": [
+    "walker-ia",
+    "multi-agent",
+    "roblox",
+    "luau",
+    "rojo",
+    "github",
+    "automation"
+  ],
+  "author": "Antigravity & User",
+  "license": "MIT"
+}

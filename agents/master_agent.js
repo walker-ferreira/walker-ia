@@ -1,0 +1,571 @@
+import { BaseAgent } from './base_agent.js';
+import { codeAgent } from './code_agent.js';
+import { robloxAgent } from './roblox_agent.js';
+import { gameDevAgent } from './gamedev_agent.js';
+import { apiAgent } from './api_agent.js';
+import { reviewAgent } from './review_agent.js';
+import { testAgent } from './test_agent.js';
+import { fixAgent } from './fix_agent.js';
+import { githubAgent } from './github_agent.js';
+import { deployAgent } from './deploy_agent.js';
+import { eventBus } from '../core/events.js';
+import { githubConnector } from '../connectors/github_connector.js';
+import { aiConnector } from '../connectors/ai_connector.js';
+import { modelRouter } from '../core/model_router.js';
+import { resilienceManager } from '../core/resilience.js';
+import { memoryManager } from '../core/memory_manager.js';
+import { securityGuard } from '../core/security_guard.js';
+import { toolsManager } from '../core/tools_manager.js';
+import { authorizationManager, resolveProjectId, evaluateAutoSyncGate } from '../core/authorization.js';
+import { deriveFinalStatus } from '../core/pipeline_verdict.js';
+import { autonomyManager } from '../core/autonomy_manager.js';
+import { buildPlan } from '../core/planner.js';
+import { ToolRegistry } from '../core/tool_registry.js';
+import { generateCodeChanges } from '../core/code_generator.js';
+import { TaskQueue } from '../core/task_queue.js';
+import { SharedMemory } from '../core/shared_memory.js';
+import { resolveWorkspaceRoot } from '../core/workspace.js';
+import { AgentPool } from '../core/agent_pool.js';
+import { validateProject } from '../roblox/project_validator.js';
+import { auditLogger } from '../core/audit_logger.js';
+import fs from 'node:fs';
+import path from 'node:path';
+
+export class MasterAgent extends BaseAgent {
+  constructor() {
+    super('MASTER_AGENT', 'Coordenador Geral e Orquestrador Multiagente');
+    this.agents = {
+      code: codeAgent,
+      roblox: robloxAgent,
+      gamedev: gameDevAgent,
+      api: apiAgent,
+      review: reviewAgent,
+      test: testAgent,
+      fix: fixAgent,
+      github: githubAgent,
+      deploy: deployAgent
+    };
+    this.agentPool = new AgentPool({
+      agents: [
+        { name: 'code', provider: 'multi', model: 'auto', skills: ['code', 'refactor', 'edit'], capacity: 2, priority: 8 },
+        { name: 'roblox', provider: 'multi', model: 'auto', skills: ['roblox', 'luau', 'rojo'], capacity: 2, priority: 8 },
+        { name: 'gamedev', provider: 'multi', model: 'auto', skills: ['gamedev', 'combat', 'npc', 'inventory'], capacity: 2, priority: 7 },
+        { name: 'security', provider: 'multi', model: 'auto', skills: ['security', 'review', 'audit'], capacity: 2, priority: 7 },
+        { name: 'architect', provider: 'multi', model: 'auto', skills: ['architect', 'planning', 'compatibility'], capacity: 2, priority: 6 },
+        { name: 'fix', provider: 'multi', model: 'auto', skills: ['fix', 'patch'], capacity: 2, priority: 7 },
+        { name: 'qa', provider: 'local', model: 'luau-analyze', skills: ['qa', 'test'], capacity: 2, priority: 6 },
+        { name: 'github', provider: 'github-api', model: 'rest', skills: ['github', 'pr', 'git'], capacity: 1, priority: 5 },
+        { name: 'deploy', provider: 'open-cloud', model: 'rojo', skills: ['deploy', 'publish'], capacity: 1, priority: 5 }
+      ]
+    });
+  }
+
+  getAgentsStatus() {
+    const list = [{ name: this.name, role: this.role, status: this.status }];
+    for (const ag of Object.values(this.agents)) {
+      list.push({ name: ag.name, role: ag.role, status: ag.status });
+    }
+    return list;
+  }
+
+  async executeCommand(commandText, contextBus, options = {}) {
+    const shortTitle = commandText.length > 90 ? `${commandText.slice(0, 90)}...` : commandText;
+    const taskId = `task_${Date.now()}`;
+    const workspaceRoot = resolveWorkspaceRoot(options.workspaceRoot);
+    const taskQueue = new TaskQueue(workspaceRoot, { maxConcurrency: options.maxConcurrency || 2 });
+    const sharedMemory = new SharedMemory(workspaceRoot);
+    this.taskQueue = taskQueue;
+    this.sharedMemory = sharedMemory;
+
+    // FASE 7: Inspeção de segurança contra prompt injection / exfiltração / Roblox Studio
+    const securityCheck = securityGuard.inspectPrompt(commandText);
+    if (!securityCheck.safe) {
+      throw new Error(securityCheck.reason);
+    }
+
+    const resolvedMode = (options.intent && options.intent.mode) ? options.intent.mode : modelRouter.resolveMode(options.mode || 'AUTO', commandText);
+    const preferredModel = options.model || 'auto';
+    const intent = options.intent || null;
+    const taskCtx = resilienceManager.createTaskContext(taskId, shortTitle, options.timeoutMs || 180_000);
+
+    return this.run(`Executar [${resolvedMode}]: "${shortTitle}"`, async () => {
+      const startTime = Date.now();
+      auditLogger.startCorrelation(taskId);
+      auditLogger.log('MASTER_AGENT', 'pipeline_start', 'info', { mode: resolvedMode, model: preferredModel, command: shortTitle });
+      eventBus.emitEvent('pipeline:start', {
+        taskId,
+        mode: resolvedMode,
+        model: preferredModel,
+        commandPreview: shortTitle,
+        timestamp: new Date().toISOString()
+      });
+
+      const commandLower = commandText.toLowerCase();
+      const report = {
+        taskId,
+        mode: resolvedMode,
+        command: commandText,
+        commandPreview: shortTitle,
+        startedAt: new Date().toISOString(),
+        steps: [],
+        intent: intent,
+        plan: null,
+        codeGeneration: null,
+        taskQueue: null,
+        sharedMemory: null,
+        aiAnalysis: null,
+        reviewSummary: null,
+        fixesSummary: null,
+        testSummary: null,
+        githubSummary: null,
+        deploySummary: null,
+        // Status final é calculado com base em evidências reais ao final do pipeline.
+        finalStatus: 'running'
+      };
+
+      const totalSteps = 7;
+      let stepIndex = 0;
+
+      const recordStep = (name, agentName, details) => {
+        stepIndex += 1;
+        const progress = Math.min(95, Math.round((stepIndex / totalSteps) * 100));
+        resilienceManager.updateTaskProgress(taskId, {
+          progress,
+          currentStep: name,
+          stepsCompleted: stepIndex,
+          totalSteps
+        });
+        const step = { name, agent: agentName, details, timestamp: new Date().toISOString() };
+        report.steps.push(step);
+        eventBus.emitEvent('pipeline:step', step);
+      };
+
+      try {
+        // Recuperar memória relevante (economiza tokens carregando só o necessário)
+        const relevantMemory = memoryManager.retrieveRelevantContext(commandText);
+
+        // 1. Carregamento de projeto (CORREÇÃO: setProject antes de setFile para não apagar os arquivos!)
+        await resilienceManager.checkpointGuard(taskId, 'carregar_projeto');
+        if (contextBus.getAllFiles().length === 0) {
+          const owner = options.owner || process.env.GITHUB_OWNER || 'walker-ferreira';
+          const repo = options.repo || process.env.GITHUB_DEFAULT_REPO || 'SKY-HATCH-LEGENDS';
+
+          if (githubConnector.isConfigured() && !options.skipGithubFetch) {
+            recordStep(`Carregar Repositório GitHub ${owner}/${repo}`, 'GITHUB_AGENT', 'Buscando árvore de arquivos');
+            const fetchRes = await this.agents.github.fetchRepoTree(owner, repo);
+            if (fetchRes.files && fetchRes.files.length > 0) {
+              contextBus.setProject(`github://${owner}/${repo}`, repo, 'roblox');
+              for (const f of fetchRes.files) {
+                contextBus.setFile(f.path, f.content);
+              }
+            }
+          }
+
+          if (contextBus.getAllFiles().length === 0 && (resolvedMode === 'GAME_DEV' || /\b(roblox|luau|jogo|combate|invent[aá]rio|npc)\b/.test(commandLower))) {
+            recordStep('Inicializar Estrutura Roblox Rojo', 'ROBLOX_AGENT', 'Criando estrutura compatível com Rojo');
+            await this.agents.roblox.scaffoldRojoProject('WalkerRobloxExperience', contextBus);
+            await this.agents.roblox.createServerService('Economy', contextBus);
+            await this.agents.roblox.createClientController('UI', contextBus);
+          }
+        }
+
+        // Checkpoint automático pré-alterações
+        contextBus.createCheckpoint('pre_pipeline');
+        resilienceManager.saveDiskCheckpoint(`pre_${Date.now()}`, contextBus, { taskId, mode: resolvedMode });
+
+        // 2. Recursos especializados de Game Dev quando solicitados
+        await resilienceManager.checkpointGuard(taskId, 'gamedev');
+        if (resolvedMode === 'GAME_DEV' || /\b(combate|combat)\b/.test(commandLower)) {
+          if (/\b(combate|combat|ataque|dano)\b/.test(commandLower)) {
+            recordStep('Gerar Sistema de Combate Server-Side', 'GAMEDEV_AGENT', 'Criando CombatService.server.luau');
+            await this.agents.gamedev.generateCombatSystem(contextBus);
+          }
+          if (/\b(invent[aá]rio|inventory|itens)\b/.test(commandLower)) {
+            recordStep('Gerar Sistema de Inventário', 'GAMEDEV_AGENT', 'Criando InventoryModule.luau');
+            await this.agents.gamedev.generateInventorySystem(contextBus);
+          }
+          if (/\b(npc|inimigo|ia do inimigo)\b/.test(commandLower)) {
+            recordStep('Gerar NPC Inteligente (FSM)', 'GAMEDEV_AGENT', 'Criando SmartNpcController.luau');
+            await this.agents.gamedev.generateSmartNpcSystem(contextBus);
+          }
+        }
+
+        // 3. Análise / Planejamento Multimodelos (ou paralela em MULTI_AGENT)
+        await resilienceManager.checkpointGuard(taskId, 'ai_planning');
+        if (options.enableAiAnalysis !== false) {
+          try {
+            recordStep(`Planejamento Inteligente (${resolvedMode})`, 'MASTER_AGENT', `Consultando roteador multimodelos (${preferredModel})`);
+            const filesSummary = contextBus.getAllFiles().slice(0, 15).map(f => `${f.path} (${f.content.length} chars)`).join(', ');
+            const systemPrompt = `Você é o WALKER IA (${resolvedMode}), agente autônomo especialista em engenharia de software e desenvolvimento de jogos Roblox/Luau. Nunca sugira abrir o Roblox Studio. Responda de forma objetiva em pt-BR.`;
+
+            if (resolvedMode === 'MULTI_AGENT') {
+              const [archReply, secReply] = await Promise.all([
+                aiConnector.generateText({
+                  prompt: `Objetivo: ${commandText.slice(0, 6000)}\nArquivos no contexto: ${filesSummary || 'nenhum'}\nCrie um plano técnico objetivo.`,
+                  systemPrompt,
+                  mode: 'PRO',
+                  preferredModel,
+                  taskHint: 'planejamento arquitetura',
+                  signal: taskCtx.controller.signal
+                }),
+                aiConnector.generateText({
+                  prompt: `Analise riscos de segurança e performance para: ${commandText.slice(0, 4000)}\nArquivos: ${filesSummary || 'nenhum'}`,
+                  systemPrompt,
+                  mode: 'ULTRA',
+                  preferredModel,
+                  taskHint: 'seguranca revisao',
+                  signal: taskCtx.controller.signal
+                })
+              ]);
+              report.aiAnalysis = `### Plano Arquitetural\n${archReply}\n\n### Auditoria Paralela\n${secReply}`;
+            } else {
+              report.aiAnalysis = await aiConnector.generateText({
+                prompt: `Comando: ${commandText.slice(0, 12000)}\nArquivos no contexto: ${filesSummary || 'nenhum'}\nProjetos em memória: ${relevantMemory.relevantProjects.map(p => p.name).join(', ') || 'nenhum'}`,
+                systemPrompt,
+                mode: resolvedMode,
+                preferredModel,
+                taskHint: commandText.slice(0, 300),
+                signal: taskCtx.controller.signal
+              });
+            }
+
+            // Planejamento estruturado (validado)
+            try {
+              const availableTools = await toolsManager.detectAvailableTools();
+              report.plan = await buildPlan({
+                command: commandText,
+                intent,
+                contextFiles: contextBus.getAllFiles().slice(0, 30),
+                availableTools,
+                ai: aiConnector
+              });
+            } catch (planErr) {
+              report.plan = { error: planErr.message, source: 'ai_failed' };
+              eventBus.emitEvent('planning:failed', { taskId, error: planErr.message });
+            }
+          } catch (aiErr) {
+            report.aiAnalysis = { error: aiErr.message };
+            report.plan = { error: aiErr.message, source: 'ai_failed' };
+            eventBus.emitEvent('ai:planning_failed', { taskId, error: aiErr.message });
+          }
+        }
+
+        // 3b. Geração real de código (quando IA disponível e intent exige alterações)
+        report.codeGeneration = null;
+        const hasAiProvider = Object.values(aiConnector.getProviderStatus()).some(p => p.configured);
+        if (hasAiProvider && intent?.requiresCodeChanges && options.enableCodeGeneration !== false) {
+          await resilienceManager.checkpointGuard(taskId, 'code_generation');
+          recordStep('Geração Real de Código', 'MASTER_AGENT', 'Gerando e aplicando alterações via IA');
+          const workspaceRoot = resolveWorkspaceRoot(options.workspaceRoot);
+          const toolRegistry = new ToolRegistry(workspaceRoot);
+          try {
+            const codeResult = await generateCodeChanges({
+              command: commandText,
+              intent,
+              plan: report.plan && !report.plan.error ? report.plan : null,
+              contextFiles: contextBus.getAllFiles(),
+              ai: aiConnector,
+              toolRegistry
+            });
+            report.codeGeneration = codeResult;
+            if (codeResult.applied) {
+              for (const c of codeResult.applied) {
+                const r = await toolRegistry.execute('read_file', { path: c.path });
+                if (r.ok) contextBus.setFile(c.path, r.result.content);
+              }
+            }
+            if (!codeResult.ok) {
+              eventBus.emitEvent('code_generation:failed', { taskId, error: codeResult.error });
+            }
+          } catch (cgErr) {
+            report.codeGeneration = { ok: false, error: cgErr.message };
+            eventBus.emitEvent('code_generation:failed', { taskId, error: cgErr.message });
+          }
+        }
+
+        // 4-7. Execução multiagente via TaskQueue (dependências + paralelismo)
+        await resilienceManager.checkpointGuard(taskId, 'review');
+        const codeTaskIds = (report.codeGeneration?.applied || []).map((_, i) => `code_${i}`);
+        // Create a synthetic code task if code gen ran
+        const hasCodeTask = Boolean(report.codeGeneration?.ok);
+        const codeTaskId = hasCodeTask ? 'code_generation' : null;
+        if (codeTaskId) {
+          taskQueue.create({ id: codeTaskId, title: 'Geração de Código', agent: 'code', priority: 8, files: (report.codeGeneration.applied || []).map(a => a.path) });
+          const ct = taskQueue.get(codeTaskId);
+          ct.status = 'completed';
+          ct.result = report.codeGeneration;
+          ct.completedAt = new Date().toISOString();
+          taskQueue._save();
+        }
+
+        // Review tasks (parallel): Security, Architect
+        const reviewTasks = [];
+        {
+          const secId = 'review_security';
+          taskQueue.create({ id: secId, title: 'Security: Auditoria de Vulnerabilidades', agent: 'security', priority: 6, dependencies: codeTaskId ? [codeTaskId] : [], files: [] });
+          reviewTasks.push(secId);
+        }
+        {
+          const archId = 'review_architect';
+          taskQueue.create({ id: archId, title: 'Architect: Compatibilidade e Arquitetura', agent: 'architect', priority: 5, dependencies: codeTaskId ? [codeTaskId] : [], files: [] });
+          reviewTasks.push(archId);
+        }
+
+        // Fix task (depends on security review)
+        taskQueue.create({ id: 'fix_issues', title: 'Fix: Correção Automática', agent: 'fix', priority: 7, dependencies: ['review_security'], files: [] });
+
+        // QA task (depends on fix)
+        taskQueue.create({ id: 'qa_tests', title: 'QA: Executar Testes', agent: 'qa', priority: 6, dependencies: ['fix_issues'], files: [] });
+
+        // Distribuição inteligente via AgentPool (especialidade + carga)
+        const distribution = this.agentPool.distribute(
+          taskQueue.all().filter(t => t.status === 'pending').map(t => ({ id: t.id, skill: t.agent, priority: t.priority }))
+        );
+        report.agentPoolDistribution = distribution;
+        eventBus.emitEvent('agent_pool:distributed', { taskId, assignments: distribution.assignments.length });
+
+        const executor = async (t) => {
+          if (t.agent === 'qa') {
+            recordStep('Validação Estática e Testes de Integridade', 'TEST_AGENT', 'Verificando se arquivos atendem aos critérios de qualidade');
+            const testResult = await this.agents.test.runTests(contextBus);
+            report.testSummary = testResult;
+            return { tests: testResult };
+          }
+          if (t.agent === 'security') {
+            recordStep('Análise Estática e Auditoria de Segurança', 'REVIEW_AGENT', 'Escaneando arquivos por bugs e vulnerabilidades');
+            const reviewResult = await this.agents.review.reviewProject(contextBus);
+            report.reviewSummary = reviewResult;
+            return { review: reviewResult };
+          }
+          if (t.agent === 'architect') {
+            recordStep('Arquitetura e Compatibilidade', 'ARCHITECT_AGENT', 'Verificando organização e dependências');
+            const archResult = await this.agents.review.reviewProject(contextBus);
+            report.architectSummary = archResult;
+            return { architect: archResult };
+          }
+          if (t.agent === 'fix') {
+            const reviewResult = report.reviewSummary;
+            if (reviewResult && reviewResult.totalFindings > 0) {
+              recordStep('Correção Automática de Falhas', 'FIX_AGENT', `Aplicando correções para ${reviewResult.totalFindings} apontamentos`);
+              const fixResult = await this.agents.fix.fixFindings(contextBus);
+              report.fixesSummary = fixResult;
+              memoryManager.recordErrorSolution({
+                error: `${reviewResult.totalFindings} apontamentos detectados em ${contextBus.projectName}`,
+                solution: `${fixResult.appliedFixesCount} correções determinísticas aplicadas`,
+                file: contextBus.projectName
+              });
+            } else {
+              report.fixesSummary = { summary: 'Nenhum erro encontrado; nenhuma correção necessária.', appliedFixesCount: 0 };
+            }
+            return { fixes: report.fixesSummary };
+          }
+          return { skipped: true };
+        };
+
+        // Run all tasks (dependencies respected, max 2 concurrent)
+        try {
+          await taskQueue.run(executor, { onProgress: (t, status) => {
+            eventBus.emitEvent('task:progress', { taskId: t.id, status, agent: t.agent });
+          } });
+        } finally {
+          for (const a of distribution.assignments) {
+            this.agentPool.release(a.agent);
+          }
+        }
+
+        // Validação estrutural Rojo/Roblox quando houver default.project.json no workspace
+        report.robloxValidation = null;
+        if (contextBus.projectType === 'roblox' && fs.existsSync(path.join(workspaceRoot, 'default.project.json'))) {
+          try {
+            report.robloxValidation = await validateProject({ root: workspaceRoot });
+            eventBus.emitEvent('roblox:project_validated', {
+              taskId,
+              ok: report.robloxValidation.ok,
+              errors: report.robloxValidation.summary?.errors || 0,
+              warnings: report.robloxValidation.summary?.warnings || 0
+            });
+          } catch (rvErr) {
+            report.robloxValidation = { ok: false, error: rvErr.message };
+          }
+        }
+
+        // CI/CD step
+        await resilienceManager.checkpointGuard(taskId, 'ci_github');
+        recordStep('Configuração de Integração Contínua (CI)', 'DEPLOY_AGENT', 'Verificando CI existente (não sobrescreve workflow já presente)');
+        await this.agents.deploy.setupCIWorkflow(contextBus);
+
+        // ── Verificação de integridade antes de qualquer envio ──────────────
+        // Um push só pode ocorrer se a validação real (compilador oficial Luau)
+        // aprovou. Evita enviar código que não compila ao repositório.
+        const syntaxErrors = (report.testSummary?.results || [])
+          .filter(r => !r.passed)
+          .map(r => `${r.testName}: ${r.details}`);
+        const unresolvedCritical = contextBus.findings
+          .filter(f => !f.resolved && (f.severity === 'critical' || f.severity === 'error'));
+        const validationOk = syntaxErrors.length === 0 && unresolvedCritical.length === 0;
+        report.validation = {
+          ok: validationOk,
+          syntaxErrors,
+          unresolvedCritical: unresolvedCritical.map(f => `${f.file}:${f.line} ${f.message}`),
+          tool: report.testSummary?.results?.[0]?.source || 'n/a'
+        };
+
+        // ── Autorização do Auto GitHub Sync (Fase 4.3) ──────────────────────
+        // O projectId é canônico (owner/repo), estável entre UI, API e
+        // pipeline — antes dependia de contextBus.projectName, que mudava
+        // ("Untitled Project" -> nome do repo) e fazia o gate nunca achar as
+        // permissões concedidas. O push automático exige preferência
+        // persistida + autonomia + as 5 permissões; o push manual continua
+        // sendo uma autorização explícita do usuário.
+        const pushOwner = options.owner || process.env.GITHUB_OWNER || 'walker-ferreira';
+        const pushRepo = options.repo || process.env.GITHUB_DEFAULT_REPO || 'SKY-HATCH-LEGENDS';
+        const projectId = resolveProjectId({ owner: pushOwner, repo: pushRepo });
+        const gate = evaluateAutoSyncGate({
+          autoSyncPref: sharedMemory.getPref('autoGithubSync') === true,
+          autonomyLevel: autonomyManager.level,
+          projectId,
+          manualPush: options.pushToGithub === true,
+          githubConfigured: this.agents.github.isConfigured(),
+          check: (pid, perm) => authorizationManager.check(pid, perm)
+        });
+        const { autoPush, manualPush, pushRequested, permsOk, missing: missingPermissions } = gate;
+        report.projectId = projectId;
+        report.autoSyncGate = gate;
+
+        if (pushRequested && !validationOk) {
+          // Bloqueio por validação: NÃO envia código com erro de sintaxe.
+          eventBus.emitEvent('github:push_blocked', {
+            taskId,
+            reason: 'Validação Luau falhou; envio bloqueado para não introduzir código quebrado.',
+            syntaxErrors: syntaxErrors.slice(0, 10)
+          });
+          report.githubSummary = {
+            blocked: true,
+            reason: 'Envio bloqueado: validação oficial de Luau falhou.',
+            details: report.validation
+          };
+        } else if (manualPush || autoPush) {
+          recordStep('Versionamento e Envio ao GitHub', 'GITHUB_AGENT', autoPush ? 'Auto GitHub Sync autorizado' : 'Envio manual autorizado');
+          const githubResult = await this.agents.github.syncAndPush({
+            owner: pushOwner,
+            repo: pushRepo,
+            branch: options.branch || 'main',
+            message: `chore(walker-ia): revisão e correção autônoma (${report.fixesSummary?.appliedFixesCount || 0} correções aplicadas)`,
+            contextBus,
+            taskId
+          });
+          report.githubSummary = githubResult;
+          auditLogger.log('GITHUB_AGENT', 'push', githubResult?.changed ? 'success' : 'info', {
+            branch: githubResult?.branch, commitSha: githubResult?.commitSha,
+            filesPushed: githubResult?.filesPushed?.length || 0, autoPush
+          });
+          if (githubResult && githubResult.changed) {
+            eventBus.emitEvent('github:auto_synced', { taskId, branch: githubResult.branch, commitSha: githubResult.commitSha, prUrl: githubResult.pullRequest?.url, filesChanged: githubResult.filesPushed?.length || 0 });
+          }
+        } else if (gate.autoSyncPref && !permsOk) {
+          auditLogger.log('GITHUB_AGENT', 'push_blocked', 'blocked', { reason: 'Permissões insuficientes.', projectId, missing: missingPermissions });
+          eventBus.emitEvent('github:auto_sync_blocked', { taskId, reason: 'Permissões insuficientes para Auto GitHub Sync.', projectId, missing: missingPermissions });
+          report.githubSummary = { blocked: true, reason: 'Auto GitHub Sync bloqueado por autorização.', projectId, missing: missingPermissions };
+        } else if (gate.autoSyncPref && !gate.githubConfigured) {
+          eventBus.emitEvent('github:auto_sync_blocked', { taskId, reason: 'GitHub Token não configurado.', projectId });
+          report.githubSummary = { blocked: true, reason: 'Auto GitHub Sync bloqueado: GitHub Token não configurado.', projectId };
+        } else if (/\b(github|publique|commit|push)\b/.test(commandLower)) {
+          eventBus.emitEvent('github:push_blocked', {
+            taskId,
+            reason: 'Comando menciona GitHub, mas o envio não foi autorizado explicitamente (pushToGithub=false).'
+          });
+        }
+
+        const deployResult = (contextBus.projectType === 'roblox' && options.publishToRoblox === true)
+          ? await this.agents.deploy.buildAndPublish(contextBus, workspaceRoot)
+          : await this.agents.deploy.publishIfAuthorized(contextBus);
+        report.deploySummary = deployResult;
+
+        report.taskQueue = taskQueue.all();
+        report.sharedMemory = sharedMemory.getSummary();
+
+        // ── Status final honesto (Fase 4.3) ─────────────────────────────────
+        // Antes: finalStatus era fixado como 'success' no início, mesmo com
+        // testes falhando ou pendências não resolvidas — o pipeline "declarava
+        // concluído" sem integração funcional. Agora deriva das evidências.
+        const failedTests = report.testSummary?.failed || 0;
+        const unresolvedBlocking = contextBus.findings.filter(
+          f => !f.resolved && (f.severity === 'critical' || f.severity === 'error')
+        );
+        const unresolvedWarnings = contextBus.findings.filter(
+          f => !f.resolved && f.severity !== 'critical' && f.severity !== 'error'
+        ).length;
+        const pushBlockedByValidation = Boolean(report.githubSummary?.blocked);
+
+        const verdict = deriveFinalStatus({
+          failedTests,
+          unresolvedBlocking,
+          codeGeneration: report.codeGeneration,
+          pushBlocked: pushBlockedByValidation,
+          pushBlockReason: report.githubSummary?.reason,
+          unresolvedWarnings
+        });
+
+        report.pendingWarnings = unresolvedWarnings;
+        report.finalStatus = verdict.finalStatus;
+        report.failureReason = verdict.failureReason;
+        report.note = verdict.note;
+
+        const fixCount = report.fixesSummary?.appliedFixesCount || 0;
+        const passTotal = `${report.testSummary?.passed || 0}/${report.testSummary?.total || 0}`;
+        const summaryText = report.finalStatus === 'success'
+          ? `${fixCount} correções, ${passTotal} testes`
+          : `${report.finalStatus.toUpperCase()}: ${report.failureReason}`;
+
+        if (report.finalStatus === 'success') {
+          sharedMemory.completeTask(taskId, summaryText);
+        } else {
+          sharedMemory.addPendingTask(taskId, summaryText);
+          sharedMemory.addBug(`Pipeline ${taskId}: ${report.failureReason}`);
+        }
+        sharedMemory.addChange(`Pipeline concluído [${report.finalStatus}]: ${fixCount} correções, ${contextBus.getAllFiles().length} arquivos`);
+
+        const durationMs = Date.now() - startTime;
+        report.durationMs = durationMs;
+        report.completedAt = new Date().toISOString();
+
+        resilienceManager.saveDiskCheckpoint(`post_${Date.now()}`, contextBus, { taskId, durationMs });
+        resilienceManager.finishTask(taskId, report.finalStatus === 'success' ? 'completed' : 'failed', summaryText);
+
+        memoryManager.upsertProject({
+          name: contextBus.projectName,
+          repo: process.env.GITHUB_DEFAULT_REPO || 'SKY-HATCH-LEGENDS',
+          type: contextBus.projectType,
+          progress: `Última execução em ${durationMs}ms (${contextBus.getAllFiles().length} arquivos)`
+        });
+        memoryManager.recordCommand({
+          command: shortTitle,
+          mode: resolvedMode,
+          status: report.finalStatus === 'success' ? 'success' : report.finalStatus,
+          durationMs,
+          projectName: contextBus.projectName
+        });
+
+        auditLogger.log('MASTER_AGENT', 'pipeline_complete', report.finalStatus === 'success' ? 'success' : 'failure', {
+          finalStatus: report.finalStatus, durationMs, fixCount, filesChanged: contextBus.getAllFiles().length,
+          githubPushed: Boolean(report.githubSummary?.commitSha)
+        });
+        eventBus.emitEvent('pipeline:completed', report);
+        return report;
+      } catch (err) {
+        auditLogger.log('MASTER_AGENT', 'pipeline_error', 'failure', { error: err.message, durationMs: Date.now() - startTime });
+        resilienceManager.finishTask(taskId, 'failed', err.message);
+        memoryManager.recordCommand({
+          command: shortTitle,
+          mode: resolvedMode,
+          status: 'failed',
+          durationMs: Date.now() - startTime,
+          projectName: contextBus.projectName
+        });
+        throw err;
+      }
+    }, contextBus);
+  }
+}
+
+export const masterAgent = new MasterAgent();

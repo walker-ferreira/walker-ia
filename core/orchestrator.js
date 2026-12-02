@@ -167,6 +167,17 @@ export class NexusOrchestrator {
       throw new Error(sec.reason);
     }
 
+    // FASE 8.0: Walker Intelligence Core — roteia ferramentas por linguagem natural
+    let toolResult = null;
+    try {
+      const { detectToolIntent } = await import('./tool_router.js');
+      const intent = detectToolIntent(message);
+      if (intent) {
+        const { executeTool } = await import('./tool_executor.js');
+        toolResult = await executeTool(intent, process.cwd());
+      }
+    } catch { /* roteamento de ferramenta é best-effort */ }
+
     const resolvedMode = this.router.resolveMode(mode, message);
     const context = this.memory.retrieveRelevantContext(message);
 
@@ -200,7 +211,8 @@ export class NexusOrchestrator {
       reply,
       mode: resolvedMode,
       model: usedModel,
-      usage: this.ai.getUsageStats()
+      usage: this.ai.getUsageStats(),
+      ...(toolResult ? { tool: toolResult } : {})
     };
   }
 

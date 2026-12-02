@@ -372,3 +372,63 @@ Parcialmente atendido. GitHub e autorização implementados. Rojo ausente impede
 ### Pendências conscientes
 - Avisos oficiais de tipo para globais Roblox (`game`, `Instance`, `Player`, ...) continuam aparecendo porque não há definições de tipos Roblox no ambiente — são `warning`, não `SyntaxError`, e não bloqueiam.
 - A branch do PR #8 mantém seus 2 erros de sintaxe reais; corrigi-la exige autorização de push naquela branch.
+
+---
+
+## FASE 4.6 — Autocorreção, Agentes Especializados, Memória e Provedores
+
+**Data:** 02/12/2026
+**Branch:** `fix/fase-4-3-bugs` (preservando `main`)
+**Backup:** `backups/v3_pre_4_6` (criado antes das alterações)
+
+### 1. Cadeia de dependências corrigida (review → fix → qa)
+- `fix_issues` agora depende de **TODAS** as revisões obrigatórias (`[...reviewTasks]` = security **e** architect), não de apenas uma. Evita corrigir sobre código ainda não revisado.
+- `qa_tests` depende de `fix_issues` — QA só executa após as correções.
+- `recordStep` grava `startTimestamp` e `endTimestamp` completos por etapa (antes só havia `timestamp`).
+
+### 2. Separação honesta de testes (`agents/test_agent.js`)
+- `runTests` classifica resultados em **passed / ignored / failed** (nunca declara ignorado como aprovado). `report.testSummary` expõe `passed`, `ignored`, `failed`, `total`.
+
+### 3. Sistema de autocorreção com rollback (`core/self_healing.js` — novo)
+- Ciclo `SelfHealingCycle.heal(failures)`: aplica correções determinísticas, revalida e faz **rollback** se não curar. `MAX_HEAL_ATTEMPTS` limita tentativas (sem loop infinito).
+- Integrado ao executor de QA em `master_agent.js`: se `testSummary.failed > 0`, dispara o ciclo, registra em `report.selfHealing` e reexecuta testes. Correções malsucedidas vão para a memória (`recordFailedFix`).
+
+### 4. Agentes especializados + seleção dinâmica (`core/agent_registry.js` — novo)
+- `SPECIALIZED_AGENTS`: **11 agentes** (code, roblox, gamedev, security, architect, performance, database, api, ui, qa, devops).
+- `selectAgents(command)` retorna apenas os relevantes + base (architect, qa). Integrado em `master_agent.js` (`report` + log `agents_selected`).
+- Novos endpoints: `GET /api/agents/registry`, `POST /api/agents/select`.
+
+### 5. Memória persistente por projeto (`core/project_memory.js` — novo)
+- Registra decisões, erros, soluções comprovadas e `failedFixes` por `projectId`. `getProvenSolutions`, `hasFailedFix`, `getSummary`.
+- Endpoint: `GET /api/project/memory?project=...`.
+
+### 6. Cache de respostas de IA (`core/ai_cache.js` — novo)
+- Cache por hash SHA-256 (prompt+system+model+mode), TTL 24h, máx 200 entradas, `invalidate()`.
+
+### 7. Independência de provedores + orçamento (`core/provider_manager.js` — novo)
+- `detectProviders()` (10 provedores), `detectFreeModels()`, detecção Ollama, `checkBudget()`/`setBudget()` com `maxTokensPerSession`.
+- `FREE_MODELS` (ex.: `free-ai`, `gemini-flash-latest`).
+- Endpoints: `GET /api/providers/manager`, `POST /api/providers/budget`.
+
+### 8. Interface premium (`control_center/public/index.html` + `core/metrics_collector.js`)
+- Dashboard com medidores **CPU** e **RAM** reais, **fluxograma de tarefas**, painel de **provedores** (capacidade/custo/free/429/circuit), **histórico de latência** e status de APIs/alertas/histórico.
+- `/api/dashboard` agora inclui `resources`, `providers`, `freeModels`, `budget`, `latencyHistory`, `taskFlow`.
+
+### 9. GitHub automático + webhooks
+- Auto GitHub Sync com `evaluateAutoSyncGate` (preferência + autonomia + 5 permissões + token). `syncAndPush` com criação de branch/PR.
+- Webhook `POST /api/webhook/github` validado por HMAC (`tests/webhook.test.js`: 6/6).
+
+### Evidências reais
+- Suíte completa: **195 testes, 195 aprovados, 0 falhas, 0 ignorados** (`node --test tests/`).
+- Novos testes: `tests/fase_4_6.test.js` (18) + `tests/autonomy_offline.test.js` (3, stub determinístico em workspace isolado).
+- Endpoints validados ao vivo (control center em `127.0.0.1:3750`, header `X-Walker-Token`):
+  - `/api/dashboard` → `ram=89%`, `providers=10`, `freeModels=3`.
+  - `/api/agents/registry` → `11 agentes`; `/api/agents/select` ("crie sistema de combate roblox") → `architect,qa,roblox,gamedev`.
+  - `/api/providers/manager` → `10 provedores`; `/api/project/memory` → `walker-ferreira/SKY-HATCH-LEGENDS`.
+- Commits: `8795db8` (módulos 4.6 + cadeia de dependências), `cf8a188` (dashboard premium), `3fe8ac8` (teste autonomia offline). Base 4.5 = `e55250b`.
+
+### Pendências conscientes (4.6)
+- E2E com IA real (`tests/e2e_real_ai.test.js`) pode ser pulado honestamente por cota/429/timeout externo — nunca simulado.
+- Push ao remoto não realizado nesta fase (sem `origin`; `main` preservada).
+- Webhook `/api/webhook/github` requer túnel/porta pública para o GitHub alcançar o host local.
+- Publicação Roblox: **não executada** (exige autorização separada).

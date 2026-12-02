@@ -179,6 +179,7 @@ textarea.command-input:focus{outline:none;border-color:var(--primary);box-shadow
       <button class="nav-item tab-btn" data-tab="tools" onclick="switchTab('tools', this)"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> Ferramentas</button>
       <button class="nav-item tab-btn" data-tab="audit" onclick="switchTab('audit', this)"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg> Auditoria</button>
       <button class="nav-item tab-btn" data-tab="dashboard" onclick="switchTab('dashboard', this)"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg> Dashboard</button>
+<button class="nav-item tab-btn" data-tab="studio" onclick="switchTab('studio', this)"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 7.4H22l-6 4.4 2.3 7.2L12 16.6 5.7 21l2.3-7.2-6-4.4h7.6z"/></svg> Studio</button>
       <button class="nav-item" onclick="openSettingsModal()"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></svg> Configurações</button>
     </nav>
     <div class="sidebar-footer">
@@ -391,6 +392,26 @@ textarea.command-input:focus{outline:none;border-color:var(--primary);box-shadow
           <div id="ai-history-box" style="font-size:12px;color:var(--text-muted);max-height:240px;overflow:auto;"></div>
         </div>
       </div>
+
+      <!-- VIEW: STUDIO (Fase 6.2) -->
+      <div id="tab-studio" class="tab-panel">
+        <div class="view-card">
+          <div class="card-header"><div class="card-title">🎛️ WALKER Studio — Capacidades</div><button class="btn btn-sm btn-neon" onclick="loadStudioCapabilities()">Atualizar</button></div>
+          <div id="studio-caps" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;"></div>
+        </div>
+        <div class="view-card">
+          <div class="card-header"><div class="card-title">🎮 Game Engine</div><button class="btn btn-sm" onclick="loadGameEngines()">Detectar engines</button></div>
+          <div id="studio-game" style="font-size:12.5px;color:var(--text-muted);"></div>
+        </div>
+        <div class="view-card">
+          <div class="card-header"><div class="card-title">🎨 Creative Studio</div><button class="btn btn-sm" onclick="loadCreativeTools()">Detectar ferramentas</button></div>
+          <div id="studio-creative" style="font-size:12.5px;color:var(--text-muted);"></div>
+        </div>
+        <div class="view-card">
+          <div class="card-header"><div class="card-title">💻 Full-Stack Templates</div><button class="btn btn-sm" onclick="loadFullstackTemplates()">Listar templates</button></div>
+          <div id="studio-fullstack" style="font-size:12.5px;color:var(--text-muted);"></div>
+        </div>
+      </div>
     </div>
 
     <section class="panel terminal-panel">
@@ -516,6 +537,7 @@ textarea.command-input:focus{outline:none;border-color:var(--primary);box-shadow
       if (tabId === 'chat') { loadMemory(); }
       if (tabId === 'ai') { loadProviders(); loadAiModels(); loadAiHistory(); }
       if (tabId === 'orchestrator') { loadTaskQueue(); }
+      if (tabId === 'studio') { loadStudioCapabilities(); }
     }
 
     function addLog(type, msg, level = 'msg') {
@@ -1037,6 +1059,34 @@ textarea.command-input:focus{outline:none;border-color:var(--primary);box-shadow
     loadStatus();
     connectEvents();
     setInterval(loadStatus, 4000);
+    const STATUS_COLORS = { real: 'var(--emerald)', experimental: 'var(--amber)', template: 'var(--blue)', pending: 'var(--text-dim)' };
+    async function loadStudioCapabilities() {
+      const el = document.getElementById('studio-caps');
+      if (!el) return;
+      try {
+        const res = await apiFetch('/api/studio/capabilities');
+        const caps = await res.json();
+        const flat = [];
+        const walk = (o, p) => { for (const [k, v] of Object.entries(o)) { if (v && typeof v === 'object' && !Array.isArray(v)) walk(v, p ? p + '.' + k : k); else if (typeof v === 'string' && STATUS_COLORS[v]) flat.push({ c: p ? p + '.' + k : k, s: v }); } };
+        walk(caps, '');
+        el.innerHTML = flat.map(f => `<div style="padding:8px 10px;background:var(--bg-card-2);border-radius:8px;font-size:12px;border-left:3px solid ${STATUS_COLORS[f.s]};"><strong style="color:${STATUS_COLORS[f.s]};">${f.s.toUpperCase()}</strong> ${escapeHtml(f.c)}</div>`).join('');
+      } catch (e) { el.textContent = 'Erro: ' + e.message; }
+    }
+    async function loadGameEngines() {
+      const el = document.getElementById('studio-game'); if (!el) return;
+      try { const r = await apiFetch('/api/game/engines'); const d = await r.json(); const e = d.engines || {}; el.innerHTML = Object.entries(e).map(([k, v]) => `${escapeHtml(k)}: <strong style="color:${v.status === 'verified' ? 'var(--emerald)' : 'var(--amber)'}">${v.status}</strong>`).join('<br>'); }
+      catch (e) { el.textContent = 'Erro: ' + e.message; }
+    }
+    async function loadCreativeTools() {
+      const el = document.getElementById('studio-creative'); if (!el) return;
+      try { const r = await apiFetch('/api/creative/tools'); const d = await r.json(); el.innerHTML = Object.entries(d.tools || {}).map(([k, v]) => `${escapeHtml(k)}: <strong style="color:${v ? 'var(--emerald)' : 'var(--text-dim)'}">${v ? 'disponível' : 'ausente'}</strong>`).join('<br>'); }
+      catch (e) { el.textContent = 'Erro: ' + e.message; }
+    }
+    async function loadFullstackTemplates() {
+      const el = document.getElementById('studio-fullstack'); if (!el) return;
+      try { const r = await apiFetch('/api/fullstack/templates'); const d = await r.json(); el.innerHTML = (d.templates || []).map(t => `• ${escapeHtml(t.id)} — ${escapeHtml(t.name)}`).join('<br>'); }
+      catch (e) { el.textContent = 'Erro: ' + e.message; }
+    }
     async function loadProviders() {
       try {
         const res = await apiFetch('/api/providers');

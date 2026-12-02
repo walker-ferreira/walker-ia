@@ -9,6 +9,12 @@
 
 ### (próxima entrada)
 
+### 02/12/2026 01:30 — Fase 5.2 (Creative AI Studio) CONCLUÍDA
+- Pillow 13.0.0 instalado (pip, fonte oficial). ffmpeg/blender NÃO instalados (template_only).
+- `tools/creative_image.py`: operações reais (gradient, pbr_texture, resize, convert, remove_bg, icon).
+- `core/creative_studio.js`: detecção real de ferramentas + processImage + generateImage (aiConnector) + AssetManager (registrar/listar/busca/categorias/licenças/import/export).
+- `tests/creative_studio.test.js` (5). Suíte: 212/212. Geração real de PNG validada.
+
 ### 02/12/2026 01:15 — Fase 5.1 (Game Engine) CONCLUÍDA
 - `core/game_engine.js`: detecção real de ferramentas (rojo/luau-analyze/blender/ffmpeg/godot/unity/dotnet/python/node).
 - Engines: Roblox=verified (rojo+luau-analyze presentes); Unity/Godot/Unreal=template_only (não instaladas).

@@ -9,6 +9,12 @@
 
 ### (próxima entrada)
 
+### 02/12/2026 01:45 — Fase 5.3 (Browser/Computer Use) CONCLUÍDA
+- Playwright + Chromium verificados (launch real OK).
+- `core/browser_agent.js`: browse (extrai texto+title), screenshot, fillTestForm (allowlist de domínio), sanitizePageText (anti prompt-injection, 6 padrões).
+- Guarda http/https; conteúdo de página tratado como não confiável.
+- `tests/browser_agent.test.js` (6, com servidor local real + chromium). Suíte: 218/218.
+
 ### 02/12/2026 01:30 — Fase 5.2 (Creative AI Studio) CONCLUÍDA
 - Pillow 13.0.0 instalado (pip, fonte oficial). ffmpeg/blender NÃO instalados (template_only).
 - `tools/creative_image.py`: operações reais (gradient, pbr_texture, resize, convert, remove_bg, icon).

@@ -711,6 +711,12 @@ async function handleRequest(req, res) {
     return sendJson(res, 200, { modules: ['document_pdf', 'document_xlsx', 'document_text', 'audio_wav', 'image_ai'], stt: 'modular', tts: 'modular' });
   }
 
+  // 19. Studio Capabilities (Fase 6.1 / 7.0)
+  if (pathname === '/api/studio/capabilities' && req.method === 'GET') {
+    const { getCapabilities } = await import('../core/studio_capabilities.js');
+    return sendJson(res, 200, getCapabilities());
+  }
+
   // Rota de API desconhecida: nunca cai no HTML estático
   if (pathname.startsWith('/api/')) {
     return sendJson(res, 404, { error: `Rota de API não encontrada: ${req.method} ${pathname}` });

@@ -48,9 +48,15 @@ export function transcribe(filePath) {
   return runPy('transcribe', filePath);
 }
 
-/** TTS modular — requer lib/hardware; stub honesto. */
+/** TTS real offline via pyttsx3 (SAPI5). Fallback honesto se ausente. */
 export function synthesizeSpeech(text, out) {
-  return { ok: false, reason: 'TTS local requer lib (edge-tts/piper) + modelo; não instalado.', text: String(text).slice(0, 100) };
+  const args = out ? [PY, 'tts', String(text), out] : [PY, 'tts', String(text)];
+  try {
+    const stdout = execFileSync('python', args, { timeout: 30000, encoding: 'utf-8' });
+    return JSON.parse(stdout.trim());
+  } catch (err) {
+    return { ok: false, reason: String(err.message || err).slice(0, 200) };
+  }
 }
 
 /** Análise de imagem real via aiConnector (provedor multimodal) quando disponível. */

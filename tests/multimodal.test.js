@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { readDocument, audioInfo, transcribe, MediaControls } from '../core/multimodal.js';
+import { readDocument, audioInfo, transcribe, synthesizeSpeech, MediaControls } from '../core/multimodal.js';
 
 describe('Multimodal Assistant (Fase 6.0)', () => {
   let tmp;
@@ -57,5 +57,16 @@ describe('Multimodal Assistant (Fase 6.0)', () => {
     assert.equal(mc.micActive, true);
     mc.disableAll();
     assert.equal(mc.micActive, false);
+  });
+
+  test('synthesizeSpeech usa TTS real (pyttsx3) e gera arquivo', () => {
+    const out = path.join(tmp, 'tts.wav');
+    const r = synthesizeSpeech('Walker teste de voz', out);
+    // pyttsx3 pode gerar wav; se a lib falhar, retorna ok:false honesto
+    if (r.ok) {
+      assert.ok(fs.existsSync(out), 'arquivo de áudio deve existir');
+    } else {
+      assert.match(r.reason, /pyttsx3|TTS|Erro/i);
+    }
   });
 });

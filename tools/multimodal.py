@@ -52,16 +52,38 @@ def transcribe_stub(path):
             "reason": "STT local requer whisper/vosk + modelo (não instalado)."}
 
 
+def tts_speak(text, out=None):
+    # TTS real offline via pyttsx3 (SAPI5 no Windows). Sem download de modelo.
+    try:
+        import pyttsx3
+        engine = pyttsx3.init()
+        voices = engine.getProperty("voices")
+        if out:
+            engine.save_to_file(text, out)
+            engine.runAndWait()
+            return {"op": "tts", "ok": True, "engine": "pyttsx3",
+                    "voices": len(voices), "out": out}
+        engine.say(text)
+        engine.runAndWait()
+        return {"op": "tts", "ok": True, "engine": "pyttsx3", "voices": len(voices), "played": True}
+    except Exception as e:
+        return {"op": "tts", "ok": False, "reason": str(e)}
+
+
 OPS = {"read_pdf": read_pdf, "read_xlsx": read_xlsx, "read_text": read_text,
-       "wav_info": wav_info, "transcribe": transcribe_stub}
+       "wav_info": wav_info, "transcribe": transcribe_stub, "tts": tts_speak}
 
 
 def main():
     if len(sys.argv) < 3 or sys.argv[1] not in OPS:
         print(json.dumps({"ok": False, "error": "op/args invalidos", "ops": list(OPS.keys())}))
         sys.exit(2)
+    op = sys.argv[1]
     try:
-        res = OPS[sys.argv[1]](sys.argv[2])
+        if op == "tts":
+            res = tts_speak(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)
+        else:
+            res = OPS[op](sys.argv[2])
         res.setdefault("ok", True)
         print(json.dumps(res))
     except Exception as e:

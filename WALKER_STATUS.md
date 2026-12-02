@@ -553,3 +553,33 @@ Parcialmente atendido. GitHub e autorização implementados. Rojo ausente impede
 - Engines Unity/Unreal/Godot sem toolchain = template_only.
 - Webhook requer túnel; publicação Roblox não autorizada.
 - Interface: abas adicionais (editor/terminal/navegador plenos) são incrementais; Studio já conectado.
+
+## FASE 8.0 — Professional Autonomous AI Platform
+
+**Data:** 02/12/2026
+**Branch:** `feat/v8-0-professional` (base = 7.0 `deb0d44`; main preservada em `1015c9d`)
+**Repositório:** walker-ferreira/walker-ia. SKY-HATCH-LEGENDS intacto.
+
+### 8.1 Hardware real (CPU/RAM/GPU/VRAM)
+- `core/hardware.js`: detecta CPU (i5-13420H, 12 cores), RAM (7.71GB total, 0.94GB livre), GPU (RTX 3050 6GB, 6144MB VRAM) via nvidia-smi + fallback WMI.
+- `core/adaptive_concurrency.js`: workers adaptativos (CPU/2, penaliza RAM<1.5GB→1, VRAM gating para LLM local). `vramBudget`: 3891MB usable, canRunLocalLLM=true.
+- Endpoint `/api/hardware` (auth-gated, 401 sem token). `report.hardware` no Master.
+
+### 8.2 Walker Intelligence Core (ferramentas via chat)
+- `core/tool_router.js`: detecta intenção NL pt-BR (tts/screenshot/click/move/type/model3d/image).
+- `core/tool_executor.js`: executa ferramenta REAL (TTS pyttsx3, screenshot pyautogui, 3D OBJ, imagem). Respeita emergency stop.
+- Integrado ao `orchestrator.chat`: linguagem natural → ferramenta real → resultado no `tool` do response.
+
+### Evidências reais (8.0)
+- Suíte determinística: **265 testes, 265 aprovados, 0 falhas, 0 ignorados** (252→265: +4 hardware, +9 tool_router/executor).
+- Hardware: RTX 3050 6GB VRAM 6144MB, usable 3891MB. RAM livre 0.94GB (88% used) → workers=1.
+- Tool router: 6/6 intenções detectadas; executor 3D OBJ real gerado.
+- 2 commits incrementais em branch isolada; push OK.
+
+### Pendências conscientes (8.0)
+- STT (Vosk/Whisper) **pending**: pip install vosk timeout (rede); TTS real mantido.
+- Blender/FFmpeg ausentes → 3D OBJ procedural real; GLTF/FBX pending.
+- Engines Unity/Unreal/Godot = template_only.
+- PRs #2/#3 OPEN não mergeados (aguardando autorização/validação); #3 base 7.0.
+- Inicialização 1-clique Windows + recovery: incremental.
+- Validação desafios A-J: A/C/D/F/G demonstrados; B/E/H parciais (STT/push pendentes).

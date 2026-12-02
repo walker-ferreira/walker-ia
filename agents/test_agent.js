@@ -35,16 +35,26 @@ export class TestAgent extends BaseAgent {
       }
 
       const allPassed = results.length > 0 && results.every(r => r.passed);
+      // Fase 4.6: separa explicitamente aprovados, ignorados e reprovados.
+      // Ignorado = ferramenta oficial indisponível e sem erros heurísticos
+      // (não é declarado como aprovado — apenas não verificado oficialmente).
+      const passed = results.filter(r => r.passed && r.officialAvailable);
+      const ignored = results.filter(r => r.passed && !r.officialAvailable);
+      const failed = results.filter(r => !r.passed);
       return {
         summary: results.length === 0
           ? 'Nenhum arquivo Luau para validar.'
           : allPassed
-            ? `Todos os ${results.length} arquivos Luau validados pela ferramenta oficial.`
-            : `Falha em ${results.filter(r => !r.passed).length} de ${results.length} arquivos Luau.`,
+            ? `${passed.length} aprovados, ${ignored.length} ignorados (sem compilador oficial), ${failed.length} reprovados.`
+            : `${failed.length} reprovado(s), ${passed.length} aprovado(s), ${ignored.length} ignorado(s) de ${results.length} arquivos.`,
         allPassed,
         total: results.length,
-        passed: results.filter(r => r.passed).length,
-        failed: results.filter(r => !r.passed).length,
+        passed: passed.length,
+        ignored: ignored.length,
+        failed: failed.length,
+        passedFiles: passed.map(r => r.testName),
+        ignoredFiles: ignored.map(r => r.testName),
+        failedFiles: failed.map(r => r.testName),
         results
       };
     }, contextBus);

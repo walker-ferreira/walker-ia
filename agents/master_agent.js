@@ -32,6 +32,11 @@ import { decomposeCommand, resolveDependencies } from '../core/task_decomposer.j
 import { failureRecovery } from '../core/failure_recovery.js';
 import { selectBestModel } from '../core/smart_model_selector.js';
 import { metricsCollector } from '../core/metrics_collector.js';
+import { selectAgents } from '../core/agent_registry.js';
+import { SelfHealingCycle } from '../core/self_healing.js';
+import { providerManager } from '../core/provider_manager.js';
+import ProjectMemory from '../core/project_memory.js';
+import { aiCache } from '../core/ai_cache.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -111,6 +116,20 @@ export class MasterAgent extends BaseAgent {
     // Reset do recovery manager para novo pipeline
     failureRecovery.reset();
 
+    // FASE 4.6: Seleção dinâmica de agentes especializados (apenas os necessários)
+    const agentSelection = selectAgents(commandText);
+    auditLogger.log('MASTER_AGENT', 'agents_selected', 'info', { agents: agentSelection.agents, primary: agentSelection.primary });
+
+    // FASE 4.6: Memória persistente por projeto (decisões, erros, soluções)
+    const projectId = resolveProjectId({ owner: options.owner, repo: options.repo });
+    const projectMemory = new ProjectMemory(projectId);
+
+    // FASE 4.6: Verifica orçamento antes de operações de IA
+    const budgetCheck = providerManager.checkBudget();
+    if (!budgetCheck.allowed) {
+      auditLogger.log('MASTER_AGENT', 'budget_blocked', 'warning', { reason: budgetCheck.reason });
+    }
+
     return this.run(`Executar [${resolvedMode}]: "${shortTitle}"`, async () => {
       const startTime = Date.now();
       auditLogger.startCorrelation(taskId);
@@ -154,6 +173,9 @@ export class MasterAgent extends BaseAgent {
         stepIndex += 1;
         const now = Date.now();
         const stepDurationMs = now - lastStepTime;
+        // Fase 4.6: timestamps completos de início e término para comprovar paralelismo
+        const stepStart = new Date(lastStepTime).toISOString();
+        const stepEnd = new Date(now).toISOString();
         lastStepTime = now;
         const progress = Math.min(95, Math.round((stepIndex / totalSteps) * 100));
         resilienceManager.updateTaskProgress(taskId, {
@@ -162,9 +184,9 @@ export class MasterAgent extends BaseAgent {
           stepsCompleted: stepIndex,
           totalSteps
         });
-        const step = { name, agent: agentName, details, timestamp: new Date().toISOString(), durationMs: stepDurationMs };
+        const step = { name, agent: agentName, details, startTimestamp: stepStart, endTimestamp: stepEnd, timestamp: stepEnd, durationMs: stepDurationMs };
         report.steps.push(step);
-        auditLogger.log(agentName, 'step', 'info', { step: name, durationMs: stepDurationMs, progress });
+        auditLogger.log(agentName, 'step', 'info', { step: name, startTimestamp: stepStart, endTimestamp: stepEnd, durationMs: stepDurationMs, progress });
         eventBus.emitEvent('pipeline:step', step);
       };
 
@@ -339,10 +361,12 @@ export class MasterAgent extends BaseAgent {
           reviewTasks.push(archId);
         }
 
-        // Fix task (depends on security review)
-        taskQueue.create({ id: 'fix_issues', title: 'Fix: Correção Automática', agent: 'fix', priority: 7, dependencies: ['review_security'], files: [] });
+        // Fix task (depends on ALL mandatory reviews — security AND architect)
+        // Fase 4.6: fix_issues só executa após todas as revisões obrigatórias
+        // concluírem, evitando corrigir sobre código ainda não revisado.
+        taskQueue.create({ id: 'fix_issues', title: 'Fix: Correção Automática', agent: 'fix', priority: 7, dependencies: [...reviewTasks], files: [] });
 
-        // QA task (depends on fix)
+        // QA task (depends on fix completion — Fase 4.6: QA aguarda correções)
         taskQueue.create({ id: 'qa_tests', title: 'QA: Executar Testes', agent: 'qa', priority: 6, dependencies: ['fix_issues'], files: [] });
 
         // Distribuição inteligente via AgentPool (especialidade + carga)
@@ -355,7 +379,29 @@ export class MasterAgent extends BaseAgent {
         const executor = async (t) => {
           if (t.agent === 'qa') {
             recordStep('Validação Estática e Testes de Integridade', 'TEST_AGENT', 'Verificando se arquivos atendem aos critérios de qualidade');
-            const testResult = await this.agents.test.runTests(contextBus);
+            let testResult = await this.agents.test.runTests(contextBus);
+
+            // FASE 4.6: Ciclo de autocorreção — se testes falharam, tenta curar
+            if (testResult.failed > 0) {
+              recordStep('Autocorreção (Self-Healing)', 'FIX_AGENT', `${testResult.failed} teste(s) falharam; iniciando ciclo de cura`);
+              const healCycle = new SelfHealingCycle({ contextBus, maxAttempts: 3 });
+              const healResult = await healCycle.heal(testResult.results.filter(r => !r.passed));
+              report.selfHealing = healResult;
+              auditLogger.log('SELF_HEAL', 'cycle_complete', healResult.healed ? 'success' : 'failure', {
+                attempts: healResult.attempts, remaining: healResult.remaining, rolledBack: healResult.rolledBack
+              });
+              // Reexecuta testes após cura
+              if (healResult.healed || healResult.fixedFiles.length > 0) {
+                testResult = await this.agents.test.runTests(contextBus);
+              }
+              // Registra correção malsucedida na memória (evita repetir)
+              if (!healResult.healed) {
+                for (const f of healResult.fixedFiles) {
+                  projectMemory.recordFailedFix(f, 'SELF_HEAL', healResult.attempts);
+                }
+              }
+            }
+
             report.testSummary = testResult;
             return { tests: testResult };
           }

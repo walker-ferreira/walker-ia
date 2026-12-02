@@ -633,6 +633,52 @@ async function handleRequest(req, res) {
     }
   }
 
+  // 14e. Agentes especializados (Fase 4.6)
+  if (pathname === '/api/agents/registry' && req.method === 'GET') {
+    const { SPECIALIZED_AGENTS } = await import('../core/agent_registry.js');
+    return sendJson(res, 200, { agents: SPECIALIZED_AGENTS });
+  }
+
+  if (pathname === '/api/agents/select' && req.method === 'POST') {
+    try {
+      const { command } = await parseJsonBody(req);
+      const { selectAgents } = await import('../core/agent_registry.js');
+      return sendJson(res, 200, { success: true, ...selectAgents(command || '') });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  // 14f. Provedores independentes + orçamento (Fase 4.6)
+  if (pathname === '/api/providers/manager' && req.method === 'GET') {
+    const { providerManager } = await import('../core/provider_manager.js');
+    const ollama = await providerManager.detectOllama();
+    return sendJson(res, 200, {
+      providers: providerManager.detectProviders(),
+      freeModels: providerManager.detectFreeModels(),
+      ollama,
+      budget: providerManager.budget
+    });
+  }
+
+  if (pathname === '/api/providers/budget' && req.method === 'POST') {
+    try {
+      const body = await parseJsonBody(req);
+      const { providerManager } = await import('../core/provider_manager.js');
+      return sendJson(res, 200, { success: true, budget: providerManager.setBudget(body) });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  // 14g. Memória de projeto (Fase 4.6)
+  if (pathname === '/api/project/memory' && req.method === 'GET') {
+    const projectId = parsedUrl.searchParams.get('project') || resolveProjectId();
+    const ProjectMemory = (await import('../core/project_memory.js')).default;
+    const mem = new ProjectMemory(projectId);
+    return sendJson(res, 200, { projectId, summary: mem.getSummary(), data: mem.data });
+  }
+
   // Rota de API desconhecida: nunca cai no HTML estático
   if (pathname.startsWith('/api/')) {
     return sendJson(res, 404, { error: `Rota de API não encontrada: ${req.method} ${pathname}` });

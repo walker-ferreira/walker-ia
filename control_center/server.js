@@ -699,6 +699,15 @@ async function handleRequest(req, res) {
     const am = new AssetManager();
     return sendJson(res, 200, { assets: am.list() });
   }
+  if (pathname === '/api/creative/3d' && req.method === 'POST') {
+    try {
+      const { shape, out } = await parseJsonBody(req);
+      const { generate3DModel } = await import('../core/creative_studio.js');
+      return sendJson(res, 200, generate3DModel(shape || 'cube', out));
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
+  }
 
   // 17. Full-Stack Engine (Fase 5.4)
   if (pathname === '/api/fullstack/templates' && req.method === 'GET') {

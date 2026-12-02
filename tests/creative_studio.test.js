@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { detectCreativeTools, processImage, AssetManager } from '../core/creative_studio.js';
+import { detectCreativeTools, processImage, generate3DModel, AssetManager } from '../core/creative_studio.js';
 
 const hasPillow = () => detectCreativeTools().pillow;
 
@@ -42,8 +42,6 @@ describe('Creative Studio (Fase 5.2)', () => {
   test('AssetManager registra, lista por categoria e busca', () => {
     const file = path.join(tmp, 'grad.png');
     if (!fs.existsSync(file)) return;
-    // usa diretório de dados isolado via workspaceRoot override não disponível aqui;
-    // testa a lógica em memória diretamente
     const am = new AssetManager();
     const entry = am.register({ path: file, category: 'textura', license: 'CC0', tags: ['wallpaper'] });
     assert.ok(entry.id);
@@ -52,5 +50,23 @@ describe('Creative Studio (Fase 5.2)', () => {
     const q = am.list({ query: 'wallpaper' });
     assert.ok(q.some(a => a.id === entry.id));
     am.remove(entry.id);
+  });
+
+  test('generate3DModel cria OBJ exportável real (procedural)', () => {
+    for (const shape of ['cube', 'sphere', 'pyramid', 'dragon_egg']) {
+      const out = path.join(tmp, shape + '.obj');
+      const r = generate3DModel(shape, out);
+      assert.equal(r.ok, true, JSON.stringify(r));
+      assert.equal(r.method, 'procedural');
+      assert.ok(r.vertices > 0 && r.faces > 0);
+      const content = fs.readFileSync(out, 'utf-8');
+      assert.match(content, /^v /m, 'deve ter vértices');
+      assert.match(content, /^f /m, 'deve ter faces');
+    }
+  });
+
+  test('generate3DModel rejeita shape desconhecido', () => {
+    const r = generate3DModel('xyz', path.join(tmp, 'x.obj'));
+    assert.equal(r.ok, false);
   });
 });

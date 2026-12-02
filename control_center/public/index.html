@@ -177,6 +177,7 @@ textarea.command-input:focus{outline:none;border-color:var(--primary);box-shadow
       <button class="nav-item tab-btn" data-tab="ai" onclick="switchTab('ai', this)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 1v4m0 14v4M4.22 4.22l2.83 2.83m9.9 9.9l2.83 2.83M1 12h4m14 0h4M4.22 19.78l2.83-2.83m9.9-9.9l2.83-2.83"/></svg> Modelos / APIs</button>
       <button class="nav-item tab-btn" data-tab="projects" onclick="switchTab('projects', this)"><svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg> GitHub</button>
       <button class="nav-item tab-btn" data-tab="tools" onclick="switchTab('tools', this)"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg> Ferramentas</button>
+      <button class="nav-item tab-btn" data-tab="audit" onclick="switchTab('audit', this)"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg> Auditoria</button>
       <button class="nav-item" onclick="openSettingsModal()"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></svg> Configurações</button>
     </nav>
     <div class="sidebar-footer">
@@ -317,6 +318,22 @@ textarea.command-input:focus{outline:none;border-color:var(--primary);box-shadow
             <button class="btn btn-neon" onclick="runWebSearch()">Pesquisar</button>
           </div>
           <div id="web-search-output" style="font-size:12.5px;color:var(--text-muted);"></div>
+        </div>
+      </div>
+
+      <!-- VIEW: AUDIT -->
+      <div id="tab-audit" class="tab-panel">
+        <div class="view-card">
+          <div class="card-header">
+            <div class="card-title">📋 Logs de Auditoria</div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <span id="audit-correlation" class="badge-pill" style="font-size:11px;">—</span>
+              <button class="btn btn-sm" onclick="loadAuditLogs()">Atualizar</button>
+            </div>
+          </div>
+          <div id="audit-entries" style="max-height:500px;overflow-y:auto;font-family:'JetBrains Mono',monospace;font-size:12px;line-height:1.6;">
+            <div style="color:var(--text-dim);padding:20px;text-align:center;">Clique em "Atualizar" para carregar os logs.</div>
+          </div>
         </div>
       </div>
 
@@ -1011,6 +1028,29 @@ textarea.command-input:focus{outline:none;border-color:var(--primary);box-shadow
         }
       } catch (e) {
         addLog('IA', 'Falha ao carregar provedores: ' + e.message, 'err');
+      }
+    }
+
+    async function loadAuditLogs() {
+      try {
+        const res = await apiFetch('/api/audit?limit=100');
+        const data = await res.json();
+        const container = document.getElementById('audit-entries');
+        const corrEl = document.getElementById('audit-correlation');
+        corrEl.textContent = data.correlationId || '—';
+        const entries = data.entries || [];
+        if (entries.length === 0) {
+          container.innerHTML = '<div style="color:var(--text-dim);padding:20px;text-align:center;">Nenhum log de auditoria encontrado.</div>';
+          return;
+        }
+        container.innerHTML = entries.map(e => {
+          const color = e.result === 'success' ? 'var(--emerald)' : e.result === 'failure' ? 'var(--rose)' : e.result === 'blocked' ? 'var(--amber)' : 'var(--text-muted)';
+          const time = new Date(e.timestamp).toLocaleTimeString('pt-BR');
+          const details = Object.entries(e.details || {}).map(([k,v]) => k + '=' + JSON.stringify(v)).join(' ');
+          return '<div style="padding:4px 0;border-bottom:1px solid var(--border-soft);"><span style="color:var(--text-dim);">' + time + '</span> <span style="color:' + color + ';font-weight:600;">[' + e.result.toUpperCase() + ']</span> <span style="color:var(--blue);">' + e.agent + '</span> <span style="color:var(--text);">' + e.action + '</span> <span style="color:var(--text-muted);">' + details + '</span></div>';
+        }).join('');
+      } catch (e) {
+        addLog('AUDIT', 'Falha ao carregar logs: ' + e.message, 'err');
       }
     }
 

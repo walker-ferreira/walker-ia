@@ -72,7 +72,7 @@ export class MasterAgent extends BaseAgent {
     const shortTitle = commandText.length > 90 ? `${commandText.slice(0, 90)}...` : commandText;
     const taskId = `task_${Date.now()}`;
     const workspaceRoot = resolveWorkspaceRoot(options.workspaceRoot);
-    const taskQueue = new TaskQueue(workspaceRoot, { maxConcurrency: options.maxConcurrency || 2 });
+    const taskQueue = new TaskQueue(workspaceRoot, { maxConcurrency: options.maxConcurrency || 3 });
     const sharedMemory = new SharedMemory(workspaceRoot);
     this.taskQueue = taskQueue;
     this.sharedMemory = sharedMemory;
@@ -125,9 +125,13 @@ export class MasterAgent extends BaseAgent {
 
       const totalSteps = 7;
       let stepIndex = 0;
+      let lastStepTime = Date.now();
 
       const recordStep = (name, agentName, details) => {
         stepIndex += 1;
+        const now = Date.now();
+        const stepDurationMs = now - lastStepTime;
+        lastStepTime = now;
         const progress = Math.min(95, Math.round((stepIndex / totalSteps) * 100));
         resilienceManager.updateTaskProgress(taskId, {
           progress,
@@ -135,8 +139,9 @@ export class MasterAgent extends BaseAgent {
           stepsCompleted: stepIndex,
           totalSteps
         });
-        const step = { name, agent: agentName, details, timestamp: new Date().toISOString() };
+        const step = { name, agent: agentName, details, timestamp: new Date().toISOString(), durationMs: stepDurationMs };
         report.steps.push(step);
+        auditLogger.log(agentName, 'step', 'info', { step: name, durationMs: stepDurationMs, progress });
         eventBus.emitEvent('pipeline:step', step);
       };
 
@@ -339,7 +344,7 @@ export class MasterAgent extends BaseAgent {
           }
           if (t.agent === 'architect') {
             recordStep('Arquitetura e Compatibilidade', 'ARCHITECT_AGENT', 'Verificando organização e dependências');
-            const archResult = await this.agents.review.reviewProject(contextBus);
+            const archResult = await this.agents.review.reviewArchitecture(contextBus);
             report.architectSummary = archResult;
             return { architect: archResult };
           }

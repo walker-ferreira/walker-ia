@@ -142,6 +142,16 @@ export class NexusOrchestrator {
         if (retry.finalStatus === 'success') { Object.assign(result, retry); result.replans = accumulated; break; }
         if (attempts >= maxReplans) { Object.assign(result, retry); result.replans = accumulated; }
       }
+
+      // FASE 6.6: revisão INDEPENDENTE (segunda opinião) opcional.
+      if (options.independentReview) {
+        try {
+          const { independentReview } = await import('./independent_review.js');
+          result.independentReview = await independentReview(result, { excludeModel: mergedOptions.model });
+        } catch (e) {
+          result.independentReview = { ok: false, reason: String(e.message || e).slice(0, 150) };
+        }
+      }
       return result;
     } finally {
       this.isRunning = false;

@@ -21,7 +21,8 @@ const DEFAULT_MEMORY = {
   technicalDecisions: [], // { ts, project, decision, reason }
   errorsAndSolutions: [], // { ts, error, solution, file }
   pendingTasks: [],    // { id, title, project, status, createdAt }
-  conversations: []    // { id, ts, role, mode, model, text }
+  conversations: [],   // { id, ts, role, mode, model, text, sessionId? }
+  conversationSessions: [] // { id, title, createdAt, updatedAt }
 };
 
 /**
@@ -61,23 +62,75 @@ export class MemoryManager {
     }
   }
 
-  recordConversation({ role, text, mode = 'AUTO', model = 'local' }) {
+  recordConversation({ role, text, mode = 'AUTO', model = 'local', sessionId = null }) {
     const safeText = securityGuard.redactSecrets(String(text || '').slice(0, 8000));
+    const sid = sessionId || this.currentSessionId || this.createSession('Nova conversa');
     const entry = {
       id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       ts: new Date().toISOString(),
       role,
       mode,
       model,
+      sessionId: sid,
       text: safeText
     };
     this.shortTerm.push(entry);
     if (this.shortTerm.length > 30) this.shortTerm.shift();
 
     this.data.conversations.push(entry);
-    if (this.data.conversations.length > 120) this.data.conversations.shift();
+    if (this.data.conversations.length > 400) this.data.conversations.shift();
+    this.touchSession(sid);
     this.save();
     return entry;
+  }
+
+  createSession(title = 'Nova conversa') {
+    if (!this.data.conversationSessions) this.data.conversationSessions = [];
+    const id = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const now = new Date().toISOString();
+    this.data.conversationSessions.push({ id, title: title.slice(0, 80), createdAt: now, updatedAt: now });
+    this.currentSessionId = id;
+    return id;
+  }
+
+  touchSession(sid) {
+    const s = (this.data.conversationSessions || []).find(x => x.id === sid);
+    if (s) s.updatedAt = new Date().toISOString();
+  }
+
+  listSessions() {
+    const sessions = this.data.conversationSessions || [];
+    const counts = {};
+    for (const c of this.data.conversations || []) {
+      if (c.sessionId) counts[c.sessionId] = (counts[c.sessionId] || 0) + 1;
+    }
+    return sessions
+      .map(s => ({ ...s, messages: counts[s.id] || 0 }))
+      .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+  }
+
+  getSessionMessages(sessionId, limit = 100) {
+    return (this.data.conversations || [])
+      .filter(c => c.sessionId === sessionId)
+      .slice(-limit)
+      .map(m => ({ role: m.role, text: m.text, model: m.model, ts: m.ts }));
+  }
+
+  renameSession(sessionId, title) {
+    const s = (this.data.conversationSessions || []).find(x => x.id === sessionId);
+    if (!s) return false;
+    s.title = String(title || '').slice(0, 80) || s.title;
+    this.save();
+    return true;
+  }
+
+  deleteSession(sessionId) {
+    const before = (this.data.conversationSessions || []).length;
+    this.data.conversationSessions = (this.data.conversationSessions || []).filter(x => x.id !== sessionId);
+    this.data.conversations = (this.data.conversations || []).filter(c => c.sessionId !== sessionId);
+    if (this.currentSessionId === sessionId) this.currentSessionId = null;
+    this.save();
+    return (this.data.conversationSessions.length < before);
   }
 
   getConversationHistory(limit = 50) {

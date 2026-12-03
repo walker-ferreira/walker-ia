@@ -20,21 +20,20 @@
 - [x] Playwright 1920x1080: 8/8 views, 0 erros.
 
 ## Em andamento
-- [ ] Editor multi-abas + Fase 2 (núcleo de inteligência).
+- [ ] Fase 2 (núcleo de inteligência) — próximo bloco.
 
 ## Próximos passos
-1. Editor multi-abas.
-2. Fase 2: planejamento/decomposição/seleção de agentes.
-3. Fase 13: screenshots finais + relatório.
+1. Fase 2: planejamento/decomposição/seleção dinâmica de agentes/ferramentas.
+2. Fase 13: screenshots finais + relatório de autonomia.
 
-## Concluído Fase 1 (CP2 c6a4bb9 → CP6 e123277)
+## Concluído Fase 1 (CP2 c6a4bb9 → CP7 267829a)
 - [x] Frontend React+Vite+TS+Tailwind+Lucide (sem CDN essencial).
-- [x] Topbar indicadores reais, sidebar, explorer /api/fs, chat streaming markdown+copy, editor Monaco, terminal xterm, painel agentes/plano, layout redimensionável + persistência (localStorage), welcome+sugestões.
+- [x] Topbar indicadores reais, sidebar, explorer /api/fs, chat streaming markdown+copy, editor Monaco multi-abas + salvar (Ctrl+S), terminal xterm, painel agentes/plano, layout redimensionável + persistência (localStorage), welcome+sugestões.
 - [x] Sessões de conversa (criar/listar/renomear/excluir/mensagens) backend + painel React.
 - [x] Painel inferior funcional (Terminal/Logs/Problemas/Git) + /api/git/status.
-- [x] Editor salva arquivos (Ctrl+S) via /api/fs/write com guard path-traversal.
+- [x] Editor salva via /api/fs/write com guard path-traversal.
 - [x] Build em public/ com fallback index.legacy.html.
-- [x] 288 testes; Playwright 1920/1600/1366 8 views 0 erros; E2E chat streaming + sessão + write/read/traversal OK.
+- [x] 288 testes; Playwright 1920/1600/1366 8 views 0 erros; E2E chat streaming + sessão + write/read/traversal + editor multi-abas OK.
 
 ## Commits noturnos
 - 71e3441 CP1 (streaming/topbar/fs/histórico)
@@ -44,6 +43,8 @@
 - 957173a CP5 (painel inferior + git)
 - 4b2769d chore (gitignore/lock/progress)
 - e123277 CP6 (editor save + layout persistence)
+- b520e40 docs (progress)
+- 267829a CP7 (editor multi-abas)
 
 ## Bloqueios
 - (ver OVERNIGHT_BLOCKERS.md)

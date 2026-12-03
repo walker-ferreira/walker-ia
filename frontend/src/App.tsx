@@ -19,7 +19,10 @@ export default function App() {
   const [model, setModel] = useState('auto');
   const [status, setStatus] = useState<StatusData>({ running: false, paused: false, activeMode: 'AUTOFREE', activeModel: 'auto', agents: [], tasks: [] });
   const editorRef = useRef<EditorHandle | null>(null);
-  const [currentFile, setCurrentFile] = useState<string | null>(null);
+  const [tabs, setTabs] = useState<{ path: string; name: string; language: string }[]>([]);
+  const [activeTab, setActiveTab] = useState<string | null>(null);
+  const tabContent = useRef<Record<string, string>>({});
+  const [tabContents, setTabContents] = useState<Record<string, string>>({});
   const [saveState, setSaveState] = useState<'saved' | 'dirty' | 'saving'>('saved');
   const [explorerW, setExplorerW] = useState(240);
   const [agentsW, setAgentsW] = useState(300);
@@ -46,13 +49,13 @@ export default function App() {
   }, [explorerW, agentsW, bottomH, collapsed]);
 
   const saveFile = useCallback(async () => {
-    if (!currentFile || !editorRef.current) return;
+    if (!activeTab || !editorRef.current) return;
     setSaveState('saving');
     try {
-      await api('/api/fs/write', { method: 'POST', body: JSON.stringify({ path: currentFile, content: editorRef.current.getValue() }) });
+      await api('/api/fs/write', { method: 'POST', body: JSON.stringify({ path: activeTab, content: editorRef.current.getValue() }) });
       setSaveState('saved');
     } catch { setSaveState('dirty'); }
-  }, [currentFile]);
+  }, [activeTab]);
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveFile(); } };
@@ -73,16 +76,28 @@ export default function App() {
   }, []);
 
   const openFile = useCallback((path: string, name: string) => {
-    api<any>('/api/fs/read?path=' + encodeURIComponent(path)).then(d => {
-      const ext = (name.split('.').pop() || '').toLowerCase();
-      const lang: Record<string, string> = { js: 'javascript', ts: 'typescript', py: 'python', lua: 'lua', luau: 'lua', json: 'json', md: 'markdown', html: 'html', css: 'css' };
-      editorRef.current?.setLanguage(lang[ext] || 'plaintext');
-      editorRef.current?.setValue(d.content || '');
-      setCurrentFile(path);
-      setSaveState('saved');
-      setView('editor');
-    }).catch(() => {});
+    const ext = (name.split('.').pop() || '').toLowerCase();
+    const lang: Record<string, string> = { js: 'javascript', ts: 'typescript', py: 'python', lua: 'lua', luau: 'lua', json: 'json', md: 'markdown', html: 'html', css: 'css' };
+    const language = lang[ext] || 'plaintext';
+    setTabs(t => (t.find(x => x.path === path) ? t : [...t, { path, name, language }]));
+    setActiveTab(path);
+    setSaveState('saved');
+    setView('editor');
+    if (tabContent.current[path] === undefined) {
+      api<any>('/api/fs/read?path=' + encodeURIComponent(path)).then(d => {
+        tabContent.current[path] = d.content || '';
+        setTabContents(c => ({ ...c, [path]: d.content || '' }));
+      }).catch(() => { tabContent.current[path] = ''; setTabContents(c => ({ ...c, [path]: '' })); });
+    }
   }, []);
+
+  const closeTab = (path: string) => {
+    setTabs(t => {
+      const next = t.filter(x => x.path !== path);
+      if (activeTab === path) setActiveTab(next.length ? next[next.length - 1].path : null);
+      return next;
+    });
+  };
 
   return (
     <div className="flex flex-col h-full w-full">
@@ -107,12 +122,25 @@ export default function App() {
             {view === 'chat' && <ChatView mode={mode} model={model} loadSessionId={activeSession} loadNonce={sessionNonce} />}
             {view === 'editor' && (
               <div className="flex flex-col h-full">
-                <div className="flex items-center gap-2 px-3 h-9 border-b border-border bg-bg-elev text-[11px] shrink-0">
-                  <span className="text-text-muted truncate">{currentFile || 'sem arquivo'}</span>
-                  <span className={`text-[10px] ${saveState === 'dirty' ? 'text-amber' : saveState === 'saving' ? 'text-purple' : 'text-emerald'}`}>{saveState === 'dirty' ? '● modificado' : saveState === 'saving' ? 'salvando...' : 'salvo'}</span>
-                  <button onClick={saveFile} className="ml-auto px-2 py-0.5 rounded-sm bg-panel border border-border text-text-muted hover:border-purple hover:text-purple">Salvar (Ctrl+S)</button>
+                <div className="flex items-center gap-1 px-2 h-9 border-b border-border bg-bg-elev text-[11px] shrink-0 overflow-x-auto">
+                  {tabs.map(t => (
+                    <div key={t.path} className={`flex items-center gap-1 px-2 py-1 rounded-sm shrink-0 ${activeTab === t.path ? 'bg-purple/10 text-purple' : 'text-text-muted'}`}>
+                      <button onClick={() => { setActiveTab(t.path); setSaveState('saved'); }} className="truncate max-w-[140px]">{t.name}{activeTab === t.path && saveState === 'dirty' ? ' ●' : ''}</button>
+                      <button onClick={() => closeTab(t.path)} className="text-text-dim hover:text-rose">×</button>
+                    </div>
+                  ))}
+                  {activeTab && <button onClick={saveFile} className="ml-auto px-2 py-0.5 rounded-sm bg-panel border border-border text-text-muted hover:border-purple hover:text-purple shrink-0">Salvar</button>}
                 </div>
-                <div className="flex-1 min-h-0"><EditorView onReady={h => (editorRef.current = h)} /></div>
+                <div className="flex-1 min-h-0">
+                  {activeTab ? (
+                    <EditorView
+                      path={activeTab}
+                      language={tabs.find(t => t.path === activeTab)?.language || 'plaintext'}
+                      initialValue={tabContents[activeTab] ?? ''}
+                      onReady={h => (editorRef.current = h)}
+                    />
+                  ) : <div className="h-full flex items-center justify-center text-text-dim text-sm">Abra um arquivo pelo explorador.</div>}
+                </div>
               </div>
             )}
             {view === 'browser' && <BrowserView />}

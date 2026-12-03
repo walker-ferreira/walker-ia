@@ -8,17 +8,21 @@ export interface EditorHandle {
 }
 
 interface Props {
+  path: string | null;
+  language: string;
+  initialValue: string;
   onReady: (h: EditorHandle) => void;
 }
 
-export default function EditorView({ onReady }: Props) {
+export default function EditorView({ path, language, initialValue, onReady }: Props) {
   const ref = useRef<any>(null);
   return (
     <div className="h-full w-full">
       <Editor
+        path={path || 'untitled.txt'}
         height="100%"
-        defaultLanguage="javascript"
-        defaultValue={'// WALKER IA 8.1 - editor integrado\n// Abra um arquivo pelo explorador\n\nfunction hello() {\n  return "WALKER IA";\n}\n'}
+        language={language}
+        defaultValue={initialValue}
         theme="vs-dark"
         options={{ fontSize: 13, minimap: { enabled: false }, automaticLayout: true, scrollBeyondLastLine: false, padding: { top: 12 } }}
         onMount={(ed) => {

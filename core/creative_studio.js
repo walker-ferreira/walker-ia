@@ -28,12 +28,48 @@ export function detectCreativeTools() {
   const python = has('python', ['-c', 'import PIL']) || has('python', ['--version']);
   let pillow = false;
   try { execFileSync('python', ['-c', 'import PIL'], { stdio: 'ignore', timeout: 4000 }); pillow = true; } catch {}
+  // FASE 8.1: ffmpeg via imageio_ffmpeg (binario oficial bundled) ou PATH
+  let ffmpeg = has('ffmpeg', ['-version']);
+  let ffmpegPath = ffmpeg ? 'ffmpeg' : null;
+  if (!ffmpeg) {
+    try {
+      const out = execFileSync('python', ['-c', 'import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())'], { encoding: 'utf-8', timeout: 6000 }).trim();
+      if (out && fs.existsSync(out)) { ffmpeg = true; ffmpegPath = out; }
+    } catch {}
+  }
+  // FASE 8.1: vosk (STT offline pt-BR)
+  let vosk = false;
+  try { execFileSync('python', ['-c', 'import vosk'], { stdio: 'ignore', timeout: 6000 }); vosk = true; } catch {}
   return {
     python: !!python,
     pillow,
-    ffmpeg: has('ffmpeg', ['-version']),
+    ffmpeg,
+    ffmpegPath,
+    vosk,
     blender: has('blender', ['--version'])
   };
+}
+
+/** Processamento de video real via ffmpeg (imageio_ffmpeg ou PATH). */
+export function processVideo(op, input, output, extra = {}) {
+  const tools = detectCreativeTools();
+  if (!tools.ffmpeg) return { ok: false, reason: 'ffmpeg nao encontrado (PATH nem imageio_ffmpeg).', op };
+  const out = output || path.join(ASSET_DIR(), `${crypto.randomUUID()}.${extra.format || 'mp4'}`);
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  let args;
+  switch (op) {
+    case 'convert': args = ['-i', input, out]; break;
+    case 'extract_audio': args = ['-i', input, '-vn', out]; break;
+    case 'resize': args = ['-i', input, '-vf', `scale=${extra.w || 1280}:${extra.h || 720}`, out]; break;
+    default: return { ok: false, reason: `op de video desconhecida: ${op}`, op };
+  }
+  try {
+    execFileSync(tools.ffmpegPath, ['-y', ...args], { stdio: 'ignore', timeout: extra.timeoutMs || 120000 });
+    const bytes = fs.existsSync(out) ? fs.statSync(out).size : 0;
+    return { ok: true, op, out, bytes, ffmpeg: tools.ffmpegPath };
+  } catch (err) {
+    return { ok: false, reason: err.message, op };
+  }
 }
 
 /** Operações de imagem reais via Pillow. Retorna { ok, ... } ou { ok:false, reason }. */

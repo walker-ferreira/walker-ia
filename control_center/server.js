@@ -709,6 +709,17 @@ async function handleRequest(req, res) {
     }
   }
 
+  // 16b. Creative Video (Fase 8.1) — processamento real via ffmpeg/imageio_ffmpeg
+  if (pathname === '/api/creative/video' && req.method === 'POST') {
+    try {
+      const { op, input, output, format, w, h } = await parseJsonBody(req);
+      const { processVideo } = await import('../core/creative_studio.js');
+      return sendJson(res, 200, processVideo(op || 'convert', input, output, { format, w, h }));
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
+  }
+
   // 17. Full-Stack Engine (Fase 5.4)
   if (pathname === '/api/fullstack/templates' && req.method === 'GET') {
     const { TEMPLATES } = await import('../core/fullstack_engine.js');

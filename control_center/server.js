@@ -679,6 +679,38 @@ async function handleRequest(req, res) {
     return sendJson(res, 200, { projectId, summary: mem.getSummary(), data: mem.data });
   }
 
+  // 15. Game Engine (Fase 5.1)
+  if (pathname === '/api/game/engines' && req.method === 'GET') {
+    const { detectEngines, detectGameTools } = await import('../core/game_engine.js');
+    return sendJson(res, 200, { tools: detectGameTools(), engines: detectEngines() });
+  }
+  if (pathname === '/api/game/systems' && req.method === 'GET') {
+    const { GAME_SYSTEMS } = await import('../core/game_engine.js');
+    return sendJson(res, 200, { systems: GAME_SYSTEMS });
+  }
+
+  // 16. Creative Studio (Fase 5.2)
+  if (pathname === '/api/creative/tools' && req.method === 'GET') {
+    const { detectCreativeTools } = await import('../core/creative_studio.js');
+    return sendJson(res, 200, { tools: detectCreativeTools() });
+  }
+  if (pathname === '/api/creative/assets' && req.method === 'GET') {
+    const { AssetManager } = await import('../core/creative_studio.js');
+    const am = new AssetManager();
+    return sendJson(res, 200, { assets: am.list() });
+  }
+
+  // 17. Full-Stack Engine (Fase 5.4)
+  if (pathname === '/api/fullstack/templates' && req.method === 'GET') {
+    const { TEMPLATES } = await import('../core/fullstack_engine.js');
+    return sendJson(res, 200, { templates: Object.keys(TEMPLATES).map(k => ({ id: k, name: TEMPLATES[k].name })) });
+  }
+
+  // 18. Multimodal (Fase 6.0)
+  if (pathname === '/api/multimodal/status' && req.method === 'GET') {
+    return sendJson(res, 200, { modules: ['document_pdf', 'document_xlsx', 'document_text', 'audio_wav', 'image_ai'], stt: 'modular', tts: 'modular' });
+  }
+
   // Rota de API desconhecida: nunca cai no HTML estático
   if (pathname.startsWith('/api/')) {
     return sendJson(res, 404, { error: `Rota de API não encontrada: ${req.method} ${pathname}` });

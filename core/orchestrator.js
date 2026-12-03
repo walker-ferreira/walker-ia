@@ -114,6 +114,34 @@ export class NexusOrchestrator {
       this.taskQueue = this.masterAgent.taskQueue;
       this.sharedMemory = this.masterAgent.sharedMemory;
       if (!result.intent) result.intent = intent;
+
+      // FASE 5.5: replanejamento REAL (limitado por tentativas e orçamento).
+      // Transforma a sugestão crítica em uma nova execução controlada.
+      result.replans = [];
+      let attempts = 0;
+      const maxReplans = Number(options.maxReplans ?? 1);
+      while (
+        result.criticalEvaluation?.replanNeeded &&
+        attempts < maxReplans &&
+        this.ai.usage.totalTokens < (this.ai.budget?.maxTokensPerSession ?? Infinity)
+      ) {
+        attempts += 1;
+        const strategy = result.criticalEvaluation.replanStrategy || 'Replanejar com escopo reduzido.';
+        this.eventBus.emitEvent('orchestrator:replan', { attempt: attempts, strategy });
+        const replanOptions = {
+          ...mergedOptions,
+          mode: mergedOptions.mode === 'ULTRA' ? 'PRO' : 'SMART',
+          enableAiAnalysis: mergedOptions.enableAiAnalysis !== false,
+          maxReplans: 0, // não recursiona
+          intent: { ...(mergedOptions.intent || {}), rationale: `Replano ${attempts}: ${strategy}` }
+        };
+        const retry = await this.masterAgent.executeCommand(commandText, this.contextBus, replanOptions);
+        result.replans.push({ attempt: attempts, strategy, finalStatus: retry.finalStatus });
+        const accumulated = result.replans;
+        // Se melhorou (success), substitui o resultado e encerra.
+        if (retry.finalStatus === 'success') { Object.assign(result, retry); result.replans = accumulated; break; }
+        if (attempts >= maxReplans) { Object.assign(result, retry); result.replans = accumulated; }
+      }
       return result;
     } finally {
       this.isRunning = false;

@@ -1,0 +1,64 @@
+{
+  "hasSwitch": true,
+  "results": [
+    {
+      "id": "orchestrator",
+      "label": "Visão Geral",
+      "clicked": true,
+      "panelActive": true,
+      "visibleText": "Agentes em Execução\n10 Agentes\nMASTER_AGENT\nIDLE\nCoordenador"
+    },
+    {
+      "id": "chat",
+      "label": "Agentes",
+      "clicked": true,
+      "panelActive": true,
+      "visibleText": "💬 Chat Inteligente\n🔊 Ler respostas\nHistórico\nContinue o de"
+    },
+    {
+      "id": "ai",
+      "label": "Modelos / APIs",
+      "clicked": true,
+      "panelActive": true,
+      "visibleText": "🧠 Provedores de IA\nTestar provedores\nOpenAI\nFALHA\nModelo pa"
+    },
+    {
+      "id": "projects",
+      "label": "GitHub",
+      "clicked": true,
+      "panelActive": true,
+      "visibleText": "🐙 GitHub & Checkpoints\nGitHub\nCheckpoints\nClique em GitHub "
+    },
+    {
+      "id": "tools",
+      "label": "Ferramentas",
+      "clicked": true,
+      "panelActive": true,
+      "visibleText": "🛠️ Ferramentas do Ambiente\nRe-escanear\n🖥️ Terminal Integra"
+    },
+    {
+      "id": "audit",
+      "label": "Auditoria",
+      "clicked": true,
+      "panelActive": true,
+      "visibleText": "📋 Logs de Auditoria\n—\nAtualizar\nClique em \"Atualizar\" para "
+    },
+    {
+      "id": "dashboard",
+      "label": "Dashboard",
+      "clicked": true,
+      "panelActive": true,
+      "visibleText": "UPTIME\n—\nEXECUÇÕES\n—\nTAXA SUCESSO\n—\nLATÊNCIA MÉDIA\n—\nTOKENS\n"
+    },
+    {
+      "id": "studio",
+      "label": "Studio",
+      "clicked": true,
+      "panelActive": true,
+      "visibleText": "🎛️ WALKER Studio — Capacidades\nAtualizar\n🎮 Game Engine\nDet"
+    }
+  ],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "svgTextIssue": []
+}

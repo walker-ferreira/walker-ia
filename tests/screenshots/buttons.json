@@ -1,0 +1,69 @@
+{
+  "results": [
+    {
+      "id": "orchestrator",
+      "btnFound": false,
+      "btnCount": 0,
+      "btnLabel": "",
+      "clicked": false,
+      "clickErr": ""
+    },
+    {
+      "id": "chat",
+      "btnFound": true,
+      "btnCount": 3,
+      "btnLabel": "Histórico",
+      "clicked": true,
+      "clickErr": ""
+    },
+    {
+      "id": "ai",
+      "btnFound": true,
+      "btnCount": 3,
+      "btnLabel": "Testar provedores",
+      "clicked": true,
+      "clickErr": ""
+    },
+    {
+      "id": "projects",
+      "btnFound": true,
+      "btnCount": 2,
+      "btnLabel": "GitHub",
+      "clicked": true,
+      "clickErr": ""
+    },
+    {
+      "id": "tools",
+      "btnFound": true,
+      "btnCount": 3,
+      "btnLabel": "Re-escanear",
+      "clicked": true,
+      "clickErr": ""
+    },
+    {
+      "id": "audit",
+      "btnFound": true,
+      "btnCount": 1,
+      "btnLabel": "Atualizar",
+      "clicked": true,
+      "clickErr": ""
+    },
+    {
+      "id": "dashboard",
+      "btnFound": true,
+      "btnCount": 1,
+      "btnLabel": "Atualizar",
+      "clicked": true,
+      "clickErr": ""
+    },
+    {
+      "id": "studio",
+      "btnFound": true,
+      "btnCount": 6,
+      "btnLabel": "Atualizar",
+      "clicked": true,
+      "clickErr": ""
+    }
+  ],
+  "errors": []
+}

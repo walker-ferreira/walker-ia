@@ -1133,7 +1133,7 @@ textarea.command-input:focus{outline:none;border-color:var(--primary);box-shadow
         const card = (t, val, color) => `<div style="background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r-md);padding:10px;"><div style="font-size:11px;color:var(--text-muted);">${t}</div><div style="font-size:15px;font-weight:700;color:${color};">${val}</div></div>`;
         el.innerHTML =
           card('CPU', `${escapeHtml(h.cpu?.model || '-')}<br><span style="font-size:11px">${h.cpu?.cores || 0} cores</span>`, 'var(--text)') +
-          card('RAM', `${h.ram?.usedPct || 0}% usada<br><span style="font-size:11px">${h.ram?.freeGB || 0}GB livre / ${h.ram?.totalGB || 0}GB</span>`, (h.ram?.usedPct > 80 ? 'var(--rose)' : 'var(--emerald)') +
+          card('RAM', `${h.ram?.usedPct || 0}% usada<br><span style="font-size:11px">${h.ram?.freeGB || 0}GB livre / ${h.ram?.totalGB || 0}GB</span>`, (h.ram?.usedPct > 80 ? 'var(--rose)' : 'var(--emerald)')) +
           card('GPU', `${escapeHtml(h.gpu?.name || '-')}<br><span style="font-size:11px">VRAM ${v.vramMB || 0}MB (usable ${v.usableMB || 0}MB)</span>`, 'var(--purple)') +
           card('Concorrência', `${c.workers || 1} worker(s)<br><span style="font-size:11px">${escapeHtml(c.reason || '')}</span>`, 'var(--blue)');
       } catch (e) { el.textContent = 'Erro: ' + e.message; }

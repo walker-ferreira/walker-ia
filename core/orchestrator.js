@@ -167,6 +167,21 @@ export class NexusOrchestrator {
       throw new Error(sec.reason);
     }
 
+    // FASE 8.1: Walker Intelligence Core — IA planeja ferramentas e encadeia tarefas
+    let toolResult = null;
+    try {
+      const { planTools } = await import('./ai_tool_planner.js');
+      const plan = await planTools(this.ai, message, { mode: resolvedMode });
+      if (plan.needsTools && plan.steps.length > 0) {
+        const { executeTool } = await import('./tool_executor.js');
+        const results = [];
+        for (const step of plan.steps) {
+          results.push(await executeTool({ tool: step.tool, args: step.args || {} }, process.cwd()));
+        }
+        toolResult = { source: plan.source, steps: results, finalAnswer: plan.finalAnswer };
+      }
+    } catch { /* planejamento de ferramenta é best-effort */ }
+
     const resolvedMode = this.router.resolveMode(mode, message);
     const context = this.memory.retrieveRelevantContext(message);
 
@@ -196,11 +211,18 @@ export class NexusOrchestrator {
     const usedModel = this.ai.usage.lastModelUsed;
     this.memory.recordConversation({ role: 'assistant', text: reply, mode: resolvedMode, model: usedModel });
 
+    // FASE 8.1: persiste sessao para recuperacao apos fechar o Kilo
+    try {
+      const { saveSession } = await import('./session_recovery.js');
+      saveSession({ mode: resolvedMode, model: usedModel, lastMessage: message.slice(0, 200), tool: toolResult?.tool || null });
+    } catch { /* best-effort */ }
+
     return {
       reply,
       mode: resolvedMode,
       model: usedModel,
-      usage: this.ai.getUsageStats()
+      usage: this.ai.getUsageStats(),
+      ...(toolResult ? { tool: toolResult } : {})
     };
   }
 

@@ -698,6 +698,11 @@ export class MasterAgent extends BaseAgent {
         report.memoryUsed = { provenSolutions: provenSolutions.length };
         // FASE 6.1: capacidades do Studio (real/experimental/template/pending)
         report.capabilities = getCapabilitiesSummary();
+        // FASE 8.0: hardware real + concorrência adaptativa
+        try {
+          const { detectHardware, vramBudget } = await import('../core/hardware.js');
+          report.hardware = { ...detectHardware(), vram: vramBudget() };
+        } catch { report.hardware = { error: 'indisponivel' }; }
         metricsCollector.recordExecution(report);
         failureRecovery.recordSuccess({ agent: 'MASTER_AGENT', action: 'pipeline' });
 

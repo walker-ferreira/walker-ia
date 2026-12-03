@@ -709,6 +709,17 @@ async function handleRequest(req, res) {
     }
   }
 
+  // 16b. Creative Video (Fase 8.1) — processamento real via ffmpeg/imageio_ffmpeg
+  if (pathname === '/api/creative/video' && req.method === 'POST') {
+    try {
+      const { op, input, output, format, w, h } = await parseJsonBody(req);
+      const { processVideo } = await import('../core/creative_studio.js');
+      return sendJson(res, 200, processVideo(op || 'convert', input, output, { format, w, h }));
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
+  }
+
   // 17. Full-Stack Engine (Fase 5.4)
   if (pathname === '/api/fullstack/templates' && req.method === 'GET') {
     const { TEMPLATES } = await import('../core/fullstack_engine.js');
@@ -724,6 +735,29 @@ async function handleRequest(req, res) {
   if (pathname === '/api/studio/capabilities' && req.method === 'GET') {
     const { getCapabilities } = await import('../core/studio_capabilities.js');
     return sendJson(res, 200, getCapabilities());
+  }
+
+  // 20b. Hardware real (Fase 8.0) — CPU/RAM/GPU/VRAM + concorrência adaptativa
+  if (pathname === '/api/hardware' && req.method === 'GET') {
+    const { detectHardware, vramBudget } = await import('../core/hardware.js');
+    const { adaptiveConcurrency } = await import('../core/adaptive_concurrency.js');
+    return sendJson(res, 200, { hardware: detectHardware(), vram: vramBudget(), concurrency: adaptiveConcurrency() });
+  }
+
+  // 20c. Session recovery (Fase 8.1) — recuperar/limpar sessao
+  if (pathname === '/api/session' && req.method === 'GET') {
+    const m = await import('../core/session_recovery.js');
+    return sendJson(res, 200, { current: m.loadSession(), sessions: m.listSessions() });
+  }
+  if (pathname === '/api/session/clear' && req.method === 'POST') {
+    const { clearSession } = await import('../core/session_recovery.js');
+    return sendJson(res, 200, clearSession());
+  }
+
+  // 20d. Resource monitor (Fase 8.1 P5) — snapshot + processos pesados
+  if (pathname === '/api/resources' && req.method === 'GET') {
+    const m = await import('../core/resource_monitor.js');
+    return sendJson(res, 200, { snapshot: m.getResourceSnapshot(), heavy: m.listHeavyProcesses(), canStartHeavy: m.canStartHeavy() });
   }
 
   // 20. Computer Use (Fase 6.5) — emergency stop sempre disponível

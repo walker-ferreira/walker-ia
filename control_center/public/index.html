@@ -161,6 +161,11 @@ textarea.command-input:focus{outline:none;border-color:var(--primary);box-shadow
 .form-group label{display:block;font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:4px}
 .form-group input{width:100%}
 </style>
+<!-- FASE 8.1: bibliotecas consolidadas (Monaco editor, xterm.js, Three.js) -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css">
+<script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs/loader.js"></script>
 </head>
 <body>
   <aside class="sidebar" id="sidebar">
@@ -411,6 +416,14 @@ textarea.command-input:focus{outline:none;border-color:var(--primary);box-shadow
           <div class="card-header"><div class="card-title">💻 Full-Stack Templates</div><button class="btn btn-sm" onclick="loadFullstackTemplates()">Listar templates</button></div>
           <div id="studio-fullstack" style="font-size:12.5px;color:var(--text-muted);"></div>
         </div>
+        <div class="view-card">
+          <div class="card-header"><div class="card-title">📊 Monitor de Hardware (CPU/RAM/GPU/VRAM)</div><button class="btn btn-sm" onclick="loadHardwareMonitor()">Atualizar</button></div>
+          <div id="hw-monitor" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;font-size:12.5px;"></div>
+        </div>
+        <div class="view-card">
+          <div class="card-header"><div class="card-title">🧊 Visualizador 3D (Three.js)</div><button class="btn btn-sm" onclick="load3DViewer()">Carregar cena</button></div>
+          <div id="three-container" style="height:260px;border-radius:var(--r-md);overflow:hidden;background:#0a0e17;"></div>
+        </div>
       </div>
     </div>
 
@@ -425,6 +438,7 @@ textarea.command-input:focus{outline:none;border-color:var(--primary);box-shadow
       <div id="terminal" class="terminal-container">
         <div class="log-entry"><span class="log-time">[BOOT]</span><span class="log-type">SYSTEM</span><span class="log-msg">WALKER IA inicializado.</span></div>
       </div>
+      <div id="xterm-container" style="height:140px;margin-top:6px;border-radius:var(--r-md);overflow:hidden"></div>
     </section>
 
     <div class="command-bar">
@@ -549,6 +563,21 @@ textarea.command-input:focus{outline:none;border-color:var(--primary);box-shadow
       div.querySelector(`.log-${level}`).textContent = msg;
       term.appendChild(div);
       term.scrollTop = term.scrollHeight;
+      // FASE 8.1: espelha no xterm (terminal integrado real) se disponivel
+      if (window._xterm) { try { window._xterm.writeln(`[${type}] ${msg}`); } catch {} }
+    }
+
+    // FASE 8.1: inicializa xterm.js no painel terminal integrado
+    function initXterm() {
+      if (window._xterm || typeof Terminal === 'undefined') return;
+      try {
+        const el = document.getElementById('xterm-container');
+        if (!el) return;
+        const t = new Terminal({ convertEol: false, fontSize: 12, theme: { background: '#0a0e17', foreground: '#c8d0e0', cursor: '#a855f7' } });
+        t.open(el);
+        t.writeln('WALKER IA 8.1 — terminal integrado (xterm.js)');
+        window._xterm = t;
+      } catch {}
     }
 
     function clearLogs() { document.getElementById('terminal').innerHTML = ''; }
@@ -775,6 +804,11 @@ textarea.command-input:focus{outline:none;border-color:var(--primary);box-shadow
         const data = await res.json();
         if (data.success) {
           appendChatMsg('assistant', data.reply, `Modo: ${data.mode} • Modelo: ${data.model}`);
+          // FASE 8.1: mostra execucao real de ferramentas encadeadas
+          if (data.tool && data.tool.steps) {
+            const okSteps = data.tool.steps.filter(s => s.ok).length;
+            appendChatMsg('assistant', `🔧 ${okSteps}/${data.tool.steps.length} ferramenta(s) executada(s) [${data.tool.source}].`, data.tool.steps.map(s => `${s.tool}:${s.ok ? 'ok' : s.error}`).join(' • '));
+          }
           if (document.getElementById('voice-tts-toggle').checked && 'speechSynthesis' in window) {
             const utter = new SpeechSynthesisUtterance(data.reply.slice(0, 600));
             utter.lang = 'pt-BR';
@@ -1058,7 +1092,10 @@ textarea.command-input:focus{outline:none;border-color:var(--primary);box-shadow
     loadModels();
     loadStatus();
     connectEvents();
+    initXterm();
+    loadHardwareMonitor();
     setInterval(loadStatus, 4000);
+    setInterval(loadHardwareMonitor, 5000);
     const STATUS_COLORS = { real: 'var(--emerald)', experimental: 'var(--amber)', template: 'var(--blue)', pending: 'var(--text-dim)' };
     async function loadStudioCapabilities() {
       const el = document.getElementById('studio-caps');
@@ -1086,6 +1123,34 @@ textarea.command-input:focus{outline:none;border-color:var(--primary);box-shadow
       const el = document.getElementById('studio-fullstack'); if (!el) return;
       try { const r = await apiFetch('/api/fullstack/templates'); const d = await r.json(); el.innerHTML = (d.templates || []).map(t => `• ${escapeHtml(t.id)} — ${escapeHtml(t.name)}`).join('<br>'); }
       catch (e) { el.textContent = 'Erro: ' + e.message; }
+    }
+    // FASE 8.1: monitor de hardware real (CPU/RAM/GPU/VRAM)
+    async function loadHardwareMonitor() {
+      const el = document.getElementById('hw-monitor'); if (!el) return;
+      try {
+        const r = await apiFetch('/api/hardware'); const d = await r.json();
+        const h = d.hardware || {}, v = d.vram || {}, c = d.concurrency || {};
+        const card = (t, val, color) => `<div style="background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r-md);padding:10px;"><div style="font-size:11px;color:var(--text-muted);">${t}</div><div style="font-size:15px;font-weight:700;color:${color};">${val}</div></div>`;
+        el.innerHTML =
+          card('CPU', `${escapeHtml(h.cpu?.model || '-')}<br><span style="font-size:11px">${h.cpu?.cores || 0} cores</span>`, 'var(--text)') +
+          card('RAM', `${h.ram?.usedPct || 0}% usada<br><span style="font-size:11px">${h.ram?.freeGB || 0}GB livre / ${h.ram?.totalGB || 0}GB</span>`, (h.ram?.usedPct > 80 ? 'var(--rose)' : 'var(--emerald)') +
+          card('GPU', `${escapeHtml(h.gpu?.name || '-')}<br><span style="font-size:11px">VRAM ${v.vramMB || 0}MB (usable ${v.usableMB || 0}MB)</span>`, 'var(--purple)') +
+          card('Concorrência', `${c.workers || 1} worker(s)<br><span style="font-size:11px">${escapeHtml(c.reason || '')}</span>`, 'var(--blue)');
+      } catch (e) { el.textContent = 'Erro: ' + e.message; }
+    }
+    // FASE 8.1: visualizador 3D real com Three.js (cena demo)
+    function load3DViewer() {
+      const el = document.getElementById('three-container'); if (!el || typeof THREE === 'undefined') return;
+      try {
+        const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0a0e17);
+        const camera = new THREE.PerspectiveCamera(60, el.clientWidth / el.clientHeight, 0.1, 100); camera.position.z = 4;
+        const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setSize(el.clientWidth, el.clientHeight); el.innerHTML = ''; el.appendChild(renderer.domElement);
+        const geo = new THREE.BoxGeometry(1.4, 1.4, 1.4); const mat = new THREE.MeshStandardMaterial({ color: 0xa855f7, metalness: 0.4, roughness: 0.3 });
+        const cube = new THREE.Mesh(geo, mat); scene.add(cube);
+        scene.add(new THREE.AmbientLight(0xffffff, 0.5)); const dl = new THREE.DirectionalLight(0xffffff, 1.2); dl.position.set(2, 3, 4); scene.add(dl);
+        window._three = { scene, camera, renderer, cube };
+        (function anim() { requestAnimationFrame(anim); cube.rotation.x += 0.01; cube.rotation.y += 0.01; renderer.render(scene, camera); })();
+      } catch (e) { el.textContent = 'WebGL indisponível: ' + e.message; }
     }
     async function loadProviders() {
       try {

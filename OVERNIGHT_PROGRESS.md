@@ -20,14 +20,19 @@
 - [x] Playwright 1920x1080: 8/8 views, 0 erros.
 
 ## Em andamento
-- [ ] Commit CP1 (trabalho 8.1).
-- [ ] Fase 1: planejar/implementar frontend profissional.
+- [ ] Abas inferiores funcionais (Terminal/Logs/Problemas/Git) + persistência de layout.
 
 ## Próximos passos
-1. Commit CP1.
-2. Decidir arquitetura frontend (React/Vite vs vanilla) conforme viabilidade npm.
-3. Implementar layout redimensionável + abas painel inferior.
-4. Validar 1920/1600/1366.
+1. Abas inferiores com dados reais.
+2. Editor multi-abas + salvar.
+3. Fase 2: aprimorar núcleo de inteligência.
+
+## Concluído Fase 1 (CP2 c6a4bb9, CP3 80ac565, CP4 2db8cd5)
+- [x] Frontend React+Vite+TS+Tailwind+Lucide (sem CDN essencial).
+- [x] Topbar indicadores reais, sidebar, explorer /api/fs, chat streaming markdown+copy, editor Monaco, terminal xterm, painel agentes/plano, layout redimensionável, welcome+sugestões.
+- [x] Sessões de conversa (criar/listar/renomear/excluir/mensagens) backend + painel React.
+- [x] Build em public/ com fallback index.legacy.html.
+- [x] 288 testes; Playwright 1920/1600/1366 8 views 0 erros; E2E chat streaming + sessão OK.
 
 ## Bloqueios
 - (ver OVERNIGHT_BLOCKERS.md)

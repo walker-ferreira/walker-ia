@@ -20,3 +20,9 @@ coverage/
 
 # Walker 8.1 generated assets
 generated/
+
+# TypeScript build info
+*.tsbuildinfo
+
+# Screenshots (evidências locais para avaliação do usuário)
+tests/screenshots/

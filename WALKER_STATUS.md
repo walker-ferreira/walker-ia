@@ -619,7 +619,8 @@ Parcialmente atendido. GitHub e autorização implementados. Rojo ausente impede
 ### P6 GitHub (consolidação autorizada)
 - Scan de segredos: **limpo** (sem ghp_/sk-/AIza reais fora de fixtures; `.env` não versionado; `.gitignore` protege).
 - **PR #1 mergeado** (5.0→main, sha 2f024f6). **PR #2 mergeado** (overnight→main, sha cc7aa76).
-- PR #3 (7.0→main) e #4 (8.1→7.0): merge pendente por timeout de rede (retry agendado).
+- **PR #4 mergeado** (8.1→v7, squash sha 492eef7). **PR #3 mergeado** (7.0+8.1→main, squash sha af7e300).
+- **main consolidado em `af7e300`** com todo o trabalho 5.0→8.1. `.env` ausente no remoto. SKY-HATCH-LEGENDS intocado.
 
 ### Evidências reais (8.1)
 - Suíte determinística: **274 testes, 274 aprovados, 0 falhas, 0 ignorados** (265→274: +3 session, +3 ai_planner, +3 resource_monitor).
@@ -630,6 +631,6 @@ Parcialmente atendido. GitHub e autorização implementados. Rojo ausente impede
 ### Pendências conscientes (8.1)
 - STT: vosk instalado, modelo pt-BR (~40MB) em download (rede lenta); transcribe real usará modelo após download.
 - Blender ausente → 3D OBJ procedural real; GLTF/FBX pending.
-- PRs #3/#4 merge pendente (timeout rede, retry agendado).
+- PRs #3/#4 **mergeados**; main consolidado em `af7e300`.
 - Interface: fidelidade pixel-a-pixel às imagens não verificada (modelo não suporta input de imagem); tema/estrutura conforme spec textual.
 - Engines Unity/Unreal/Godot = template_only.

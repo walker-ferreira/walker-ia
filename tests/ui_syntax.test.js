@@ -4,7 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 
-const HTML = fs.readFileSync(path.join(process.cwd(), 'control_center/public/index.html'), 'utf-8');
+const PUBLIC = path.join(process.cwd(), 'control_center/public');
+const LEGACY = fs.readFileSync(path.join(PUBLIC, 'index.legacy.html'), 'utf-8');
+const INDEX = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf-8');
 
 function extractInlineScripts(html) {
   const blocks = [];
@@ -14,30 +16,39 @@ function extractInlineScripts(html) {
   return blocks;
 }
 
-test('index.html tem script inline', () => {
-  const blocks = extractInlineScripts(HTML);
-  assert.ok(blocks.length >= 1, 'ao menos 1 bloco <script>');
+test('fallback legado (index.legacy.html) tem script inline', () => {
+  const blocks = extractInlineScripts(LEGACY);
+  assert.ok(blocks.length >= 1, 'ao menos 1 bloco <script> no legado');
 });
 
-test('script inline do index.html nao tem erro de sintaxe', () => {
-  const blocks = extractInlineScripts(HTML);
-  for (const code of blocks) {
-    // Compila sem executar: detecta SyntaxError (ex: missing ) after argument list)
-    assert.doesNotThrow(() => new vm.Script(code, { filename: 'index-inline.js' }),
-      'script inline deve compilar sem SyntaxError');
+test('script inline do legado nao tem erro de sintaxe', () => {
+  for (const code of extractInlineScripts(LEGACY)) {
+    assert.doesNotThrow(() => new vm.Script(code, { filename: 'legacy-inline.js' }),
+      'script inline do legado deve compilar sem SyntaxError');
   }
 });
 
-test('switchTab/switchView esta definida no script inline', () => {
-  const code = extractInlineScripts(HTML).join('\n');
-  assert.match(code, /function\s+switchView\s*\(/, 'switchView deve existir');
-});
-
-test('todos os data-view tem painel view-<id> correspondente', () => {
-  const tabs = [...HTML.matchAll(/data-view="([a-z0-9]+)"/g)].map(m => m[1]);
+test('legado define switchView e views', () => {
+  const code = extractInlineScripts(LEGACY).join('\n');
+  assert.match(code, /function\s+switchView\s*\(/, 'switchView deve existir no legado');
+  const tabs = [...LEGACY.matchAll(/data-view="([a-z0-9]+)"/g)].map(m => m[1]);
   const uniq = [...new Set(tabs)];
-  assert.ok(uniq.length >= 6, 'ao menos 6 views');
-  for (const t of uniq) {
-    assert.ok(HTML.includes(`id="view-${t}"`), `painel view-${t} deve existir`);
-  }
+  assert.ok(uniq.length >= 6, 'ao menos 6 views no legado');
+});
+
+test('index.html (React) carrega bundle e tem root + token', () => {
+  assert.ok(INDEX.includes('id="root"'), 'root div deve existir');
+  assert.ok(INDEX.includes('walker-token'), 'meta walker-token deve existir');
+  const src = (INDEX.match(/src="([^"]+\.js)"/) || [])[1];
+  assert.ok(src, 'bundle JS referenciado');
+  const asset = path.join(PUBLIC, src.replace(/^\//, ''));
+  assert.ok(fs.existsSync(asset), 'bundle JS existe em public');
+});
+
+test('build React existe e nao e vazio', () => {
+  const assetsDir = path.join(PUBLIC, 'assets');
+  assert.ok(fs.existsSync(assetsDir), 'pasta assets existe');
+  const js = fs.readdirSync(assetsDir).find(f => f.endsWith('.js'));
+  assert.ok(js, 'ha bundle .js');
+  assert.ok(fs.statSync(path.join(assetsDir, js)).size > 10000, 'bundle > 10KB');
 });

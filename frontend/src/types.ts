@@ -1,0 +1,66 @@
+export interface Agent {
+  name: string;
+  role: string;
+  status: string;
+  progress?: number;
+  currentStep?: string;
+}
+
+export interface Task {
+  status: string;
+  currentStep?: string;
+  label?: string;
+  progress?: number;
+}
+
+export interface StatusData {
+  running: boolean;
+  paused: boolean;
+  activeMode: string;
+  activeModel: string;
+  agents: Agent[];
+  tasks: Task[];
+  aiUsage?: { totalTokens?: number; total?: number };
+  resources?: any;
+}
+
+export interface ResourceSnapshot {
+  ram?: { totalGB: number; freeGB: number; usedPct: number };
+  cpu?: { model: string; cores: number; loadAvg: number };
+  gpu?: { vendor: string; name: string; vramMB: number };
+  vram?: { vramMB: number; usableMB: number; canRunLocalLLM: boolean };
+  pressure?: string;
+}
+
+export interface ResourcesData {
+  snapshot?: ResourceSnapshot;
+  heavy?: any[];
+  canStartHeavy?: { ok: boolean; reason?: string };
+}
+
+export interface FsEntry {
+  name: string;
+  dir: boolean;
+  path: string;
+}
+
+export interface FsData {
+  root: string;
+  path: string;
+  entries: FsEntry[];
+}
+
+export interface ConversationMessage {
+  role: string;
+  text: string;
+  model?: string;
+  ts?: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  meta?: string;
+  streaming?: boolean;
+}

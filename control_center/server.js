@@ -259,6 +259,53 @@ async function handleRequest(req, res) {
     }
   }
 
+  // 4b. Chat com streaming real (SSE) — FASE 8.1
+  if (pathname === '/api/chat/stream' && req.method === 'POST') {
+    try {
+      const { message, mode, model } = await parseJsonBody(req);
+      if (!message) return sendJson(res, 400, { error: 'Mensagem obrigatória.' });
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        'Connection': 'keep-alive'
+      });
+      const send = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+      send('progress', { stage: 'iniciando', message: 'Preparando provedor...' });
+      const resolvedMode = orchestrator.router.resolveMode(mode || orchestrator.activeMode, message);
+      const { candidates } = orchestrator.router.selectCandidates({ mode: mode || orchestrator.activeMode, taskHint: message, preferredModel: model || 'auto', providerStatus: orchestrator.ai.getProviderStatus() });
+      let streamed = false;
+      for (const cand of candidates) {
+        if (!orchestrator.ai.isConfigured(cand.provider)) continue;
+        try {
+          send('progress', { stage: 'provedor', message: `Usando ${cand.provider}/${cand.id}...` });
+          let full = '';
+          for await (const chunk of orchestrator.ai.streamProvider(cand.provider, cand.id, message, 'Voce e o WALKER IA. Responda em pt-BR.', 0.2, null, 2048)) {
+            full += chunk;
+            send('chunk', { text: chunk });
+          }
+          if (full.trim()) {
+            orchestrator.memory.recordConversation({ role: 'user', text: message, mode: resolvedMode, model });
+            orchestrator.memory.recordConversation({ role: 'assistant', text: full, mode: resolvedMode, model: cand.id });
+            send('done', { model: cand.id, provider: cand.provider, full });
+            streamed = true;
+            break;
+          }
+        } catch (e) { send('progress', { stage: 'fallback', message: `${cand.provider} falhou, tentando outro...` }); }
+      }
+      if (!streamed) {
+        // fallback: sem streaming disponivel, usa generateText normal
+        send('progress', { stage: 'fallback', message: 'Streaming indisponivel, usando resposta completa...' });
+        const result = await orchestrator.chat({ message, mode: mode || orchestrator.activeMode, model });
+        send('chunk', { text: result.reply });
+        send('done', { model: result.model, provider: result.provider, full: result.reply, tool: result.tool });
+      }
+      res.end();
+    } catch (err) {
+      try { res.write(`event: error\ndata: ${JSON.stringify({ message: err.message })}\n\n`); res.end(); } catch {}
+    }
+    return;
+  }
+
   // 5. Modos e Modelos
   if (pathname === '/api/modes' && req.method === 'GET') {
     return sendJson(res, 200, { modes: orchestrator.router.getModes(), activeMode: orchestrator.activeMode });
@@ -298,7 +345,10 @@ async function handleRequest(req, res) {
 
   if (pathname === '/api/ai/history' && req.method === 'GET') {
     const limit = Number(parsedUrl.searchParams.get('limit') || 50);
-    return sendJson(res, 200, { history: orchestrator.getAiHistory(limit) });
+    const history = (orchestrator.memory && orchestrator.memory.getConversationHistory)
+      ? orchestrator.memory.getConversationHistory(limit)
+      : orchestrator.getAiHistory(limit);
+    return sendJson(res, 200, { history });
   }
 
   if (pathname === '/api/interpret' && req.method === 'POST') {
@@ -554,6 +604,41 @@ async function handleRequest(req, res) {
       });
     }
     return sendJson(res, 200, { files });
+  }
+
+  // 10b. Explorador de arquivos REAL (Fase 8.1) — lista diretorio do workspace
+  if (pathname === '/api/fs' && req.method === 'GET') {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const root = resolveWorkspaceRoot();
+    const url = new URL(req.url, `http://${req.headers.host}`);
+    const rel = url.searchParams.get('path') || '';
+    const dir = path.resolve(root, rel);
+    if (!dir.startsWith(root) && dir !== root) return sendJson(res, 403, { error: 'Fora do workspace.' });
+    try {
+      const entries = fs.readdirSync(dir, { withFileTypes: true })
+        .filter(e => !e.name.startsWith('.') && e.name !== 'node_modules')
+        .map(e => ({ name: e.name, dir: e.isDirectory(), path: path.relative(root, path.join(dir, e.name)).replace(/\\/g, '/') }))
+        .sort((a, b) => (b.dir - a.dir) || a.name.localeCompare(b.name));
+      return sendJson(res, 200, { root, path: rel, entries });
+    } catch (err) {
+      return sendJson(res, 200, { root, path: rel, entries: [], error: err.message });
+    }
+  }
+  if (pathname === '/api/fs/read' && req.method === 'GET') {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const root = resolveWorkspaceRoot();
+    const url = new URL(req.url, `http://${req.headers.host}`);
+    const rel = url.searchParams.get('path') || '';
+    const file = path.resolve(root, rel);
+    if (!file.startsWith(root) && file !== root) return sendJson(res, 403, { error: 'Fora do workspace.' });
+    try {
+      const content = fs.readFileSync(file, 'utf-8');
+      return sendJson(res, 200, { path: rel, content });
+    } catch (err) {
+      return sendJson(res, 200, { path: rel, content: '', error: err.message });
+    }
   }
 
   // 11. Memória Inteligente

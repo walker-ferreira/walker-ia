@@ -6,6 +6,31 @@
 
 ---
 
+## 0. Refinamento IDE 8.1 (03/12/2026) — Evidências Reais
+
+**Testes:** `node --test tests/` → **287/287 aprovados** (0 falhas).
+**E2E Playwright 1920x1080** (`tests/manual/ide_validate.mjs`): **8/8 views OK, 0 falhas**, 0 erros de console/página.
+
+### Funcionalidades entregues (reais, não simuladas)
+- **Chat com streaming SSE real** (`/api/chat/stream`): emite `progress → chunk → done`. Validado fim-a-fim via `freellm/freellm-default` retornando tokens reais (`"Ol"` + `"á"` → `"Olá"`). Indicador "pensando" animado + cronômetro, remoção garantida em `finally`.
+- **Topbar IDE**: seletor de projeto, pill de branch, indicadores reais — CPU, RAM (84%), GPU VRAM (3891MB), APIs (4/12), tokens — via `/api/resources` + `/api/providers/optimized` + `/api/status`.
+- **Ícones Lucide** na rail/topbar com **fallback unicode** quando o CDN está bloqueado (ambiente offline).
+- **File explorer real** ligado a `/api/fs` + `/api/fs/read` (navegação de diretórios, path-traversal guard, detecção de linguagem Monaco).
+- **Campo de mensagem**: anexo de arquivo (lê até 4000 chars), ditado por voz (Web Speech API pt-BR, fallback honesto se não suportado).
+- **Histórico de conversa persistente** (`/api/ai/history` → `memory.getConversationHistory`): 10 conversas reais retornadas.
+- **Cards de agentes** com barra de progresso e step atual.
+
+### Causa raiz corrigida — timeout Master Agent (180s)
+- **Root cause:** `DEFAULT_TIMEOUT_MS` por chamada de IA era **180s = orçamento total da tarefa**. Um único provedor lento consumia todo o orçamento, sem margem para failover.
+- **Fix:** timeout por chamada **45s** + `maxRetries` **1** (de 2), liberando orçamento para failover entre candidatos dentro da janela de 180s (`connectors/ai_connector.js`).
+
+### Pendências honestas (não resolvidas)
+- CPU 0% no Windows (`loadAvg` não disponível); tokens 0 sem uso de API pago ainda.
+- STT backend (whisper/vosk) bloqueado por rede; mic usa Web Speech do navegador.
+- Blender/Unity/Godot/Unreal = template_only; publicação Roblox não autorizada.
+
+---
+
 ## 1. Diagnóstico & Correções (FASE 1)
 - **Bug Crítico Corrigido (`agents/master_agent.js`):** `contextBus.setProject(...)` estava sendo chamado *depois* de `contextBus.setFile(...)` ao baixar arquivos do GitHub, apagando os arquivos recém-baixados. Corrigido para inicializar o projeto antes de gravar os arquivos.
 - **Log de Comandos Extensos:** O `MasterAgent` passou a usar `commandPreview` curto nos eventos SSE/logs, evitando poluir o terminal com prompts de milhares de caracteres, mantendo `report.command` completo.

@@ -1,17 +1,14 @@
-# OVERNIGHT BLOCKERS — Bloqueios e pendências
+# OVERNIGHT BLOCKERS — WALKER IA
 
-## Bloqueios externos (não impedem outras tarefas)
-- Webhook GitHub requer túnel público (ngrok/cloudflared) para o host alcançar o notebook.
-- Publicação Roblox: não executada (exige autorização específica).
-- Provedores de IA podem atingir cota/429 (FreeLLM/Gemini) — tarefas determinísticas seguem.
+## Bloqueios ativos
+1. **Modelo não interpreta imagens** — 3 PNGs de referência não puderam ser lidos. Mitigação: specs textuais + screenshots reais para avaliação do usuário.
+2. **STT offline** — download do modelo Vosk pt-BR bloqueado por rede. Mitigação: Web Speech API do navegador (Chrome/Edge).
+3. **CDNs essenciais** — rede pode bloquear unpkg/jsdelivr (lucide não carregou no teste). Mitigação: fallback unicode + avaliar bundle local.
+4. **CPU loadAvg no Windows** — retorna 0. Mitigação: usar process.cpuUsage amostrado.
+5. **Blender/Unity/Godot/Unreal** — não instalados/template_only. Não declarar operacionais.
+6. **Publicação Roblox** — não autorizada; Roblox Studio nunca é aberto.
 
-## Pendências técnicas conhecidas (5.0)
-- `orchestrator.js` e `pr_reviewer.js` não integrados (planejado Fase 5.5).
-- Replanejamento é sugestão registrada (será tornado execução real na 5.5).
-- E2E real pode ser pulado por limite externo (nunca simulado).
-
-## Hardware
-- Acer Nitro V15: i5-13420H, RTX 3050 6GB VRAM, 8GB RAM (sistema ~80-91% usado por apps).
-- Concorrência adaptativa ativa; modelos locais pesados evitados sem checar VRAM/RAM.
-
-(nenhuma entrada adicional ainda)
+## Resolvidos
+- Timeout Master Agent 180s → 45s/chamada (root cause).
+- Bug switchTab (parenteses) → guard de sintaxe.
+- MASTER_AGENT stuck ERROR → this.running flag.

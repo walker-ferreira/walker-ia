@@ -80,6 +80,11 @@ export class MemoryManager {
     return entry;
   }
 
+  getConversationHistory(limit = 50) {
+    const all = (this.data.conversations || this.shortTerm || []).slice(-limit);
+    return all.map(m => ({ role: m.role, text: m.text, model: m.model, ts: m.ts }));
+  }
+
   recordCommand({ command, mode, status, durationMs, projectName }) {
     const safeCmd = securityGuard.redactSecrets(String(command || '').slice(0, 500));
     this.data.commands.push({

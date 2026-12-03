@@ -12,6 +12,7 @@
 <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs/loader.js"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
 <style>
 :root{
   --bg:#000000; --bg-elev:#0a0a0f; --panel:#0d0d14; --panel-2:#12121c;
@@ -44,6 +45,14 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13
 .dot.err{background:var(--rose);box-shadow:0 0 6px var(--rose)}
 .icon-btn{background:var(--panel);border:1px solid var(--border);color:var(--text-muted);width:32px;height:32px;border-radius:var(--r-sm);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:15px}
 .icon-btn:hover{border-color:var(--purple);color:var(--purple)}
+.icon-btn.active{border-color:var(--rose);color:var(--rose);box-shadow:0 0 8px var(--rose);animation:think 1s infinite}
+.icon-btn svg,.rail-btn svg{width:18px;height:18px;stroke-width:2}
+.tb-divider{width:1px;height:20px;background:var(--border);margin:0 4px}
+.branch-pill{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text-muted);padding:4px 9px;border:1px solid var(--border);border-radius:20px;background:var(--panel)}
+.branch-pill svg{width:13px;height:13px}
+.tb-metrics{display:flex;gap:6px}
+.tb-metric{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--text-muted);padding:4px 8px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--panel);font-variant-numeric:tabular-nums}
+.tb-metric svg{width:13px;height:13px;stroke-width:2;color:var(--purple)}
 
 /* LAYOUT GRID */
 .layout{flex:1;display:grid;grid-template-columns:52px 240px 1fr 320px;grid-template-rows:1fr 200px;gap:1px;background:var(--border);overflow:hidden}
@@ -91,6 +100,15 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13
 .chat-input-bar{padding:10px 14px;border-top:1px solid var(--border);display:flex;gap:8px;background:var(--bg-elev);flex-shrink:0}
 .chat-input{flex:1;background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:var(--r-sm);padding:10px 14px;font-family:var(--font);font-size:13px;resize:none;outline:none;max-height:120px}
 .chat-input:focus{border-color:var(--purple)}
+.chat-thinking{display:flex!important;align-items:center;gap:8px;flex-wrap:wrap;color:var(--text-muted)}
+.think-dots{display:inline-flex;gap:3px}
+.think-dots span{width:6px;height:6px;border-radius:50%;background:var(--purple);animation:think 1s infinite ease-in-out}
+.think-dots span:nth-child(2){animation-delay:.15s}
+.think-dots span:nth-child(3){animation-delay:.3s}
+@keyframes think{0%,80%,100%{opacity:.25;transform:scale(.7)}40%{opacity:1;transform:scale(1)}}
+.think-label{font-size:12px}
+.think-time{font-size:10.5px;color:var(--text-dim);font-variant-numeric:tabular-nums}
+.think-text{white-space:pre-wrap;word-break:break-word;width:100%}
 .btn{background:var(--panel);border:1px solid var(--border);color:var(--text);padding:8px 14px;border-radius:var(--r-sm);cursor:pointer;font-family:var(--font);font-size:12.5px;font-weight:600}
 .btn:hover{border-color:var(--purple)}
 .btn-neon{background:linear-gradient(135deg,var(--purple),var(--purple-2));border:none;color:#fff}
@@ -110,6 +128,13 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13
 .st-working{background:rgba(245,158,11,.15);color:var(--amber)}
 .st-done{background:rgba(16,185,129,.15);color:var(--emerald)}
 .st-error{background:rgba(244,63,94,.15);color:var(--rose)}
+.agent-bar{height:4px;background:var(--bg-elev);border-radius:3px;margin-top:6px;overflow:hidden}
+.agent-bar>i{display:block;height:100%;border-radius:3px;transition:width .4s}
+.agent-bar>i.st-working{background:var(--amber)}
+.agent-bar>i.st-done{background:var(--emerald)}
+.agent-bar>i.st-error{background:var(--rose)}
+.agent-bar>i.st-idle{background:var(--text-dim)}
+.agent-meta{display:flex;justify-content:space-between;font-size:9.5px;color:var(--text-dim);margin-top:4px}
 .plan-section{border-top:1px solid var(--border);padding:8px;max-height:40%;overflow:auto}
 .plan-step{font-size:11px;color:var(--text-muted);padding:3px 0;display:flex;gap:6px}
 .plan-step.done{color:var(--emerald)}
@@ -149,8 +174,18 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13
 </head>
 <body>
 <div class="topbar">
-  <div class="brand"><div class="brand-logo">W</div><div class="brand-title">WALKER <span>IA</span></div></div>
+  <div class="brand"><div class="brand-logo">W</div><div class="brand-title">WALKER <span>IA</span> <em style="font-size:10px;color:var(--purple);font-style:normal">8.1</em></div></div>
+  <div class="tb-divider"></div>
+  <select id="project-select" class="top-select" onchange="selectProject(this.value)" title="Projeto"><option value="">Projeto: SKY-HATCH-LEGENDS</option></select>
+  <span class="branch-pill" id="branch-pill"><i data-lucide="git-branch"></i> main</span>
   <div class="topbar-spacer"></div>
+  <div class="tb-metrics">
+    <div class="tb-metric" title="CPU"><i data-lucide="cpu"></i><span id="m-cpu">0%</span></div>
+    <div class="tb-metric" title="RAM"><i data-lucide="memory-stick"></i><span id="m-ram">0%</span></div>
+    <div class="tb-metric" title="GPU VRAM"><i data-lucide="circuit-board"></i><span id="m-gpu">0MB</span></div>
+    <div class="tb-metric" title="APIs"><i data-lucide="plug"></i><span id="m-api">0/0</span></div>
+    <div class="tb-metric" title="Tokens"><i data-lucide="coins"></i><span id="m-tok">0</span></div>
+  </div>
   <select id="mode-select" class="top-select" onchange="applyModeModel()">
     <option value="AUTOFREE" selected>Modo: AUTO FREE</option>
     <option value="AUTO">Modo: AUTO</option>
@@ -164,24 +199,24 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13
   </select>
   <select id="model-select" class="top-select" onchange="applyModeModel()"><option value="auto">Modelo: Automático</option></select>
   <div class="status-pill"><span class="dot" id="status-dot"></span><span id="status-text">Iniciando...</span></div>
-  <button class="icon-btn" id="btn-pause" onclick="togglePause()" title="Pausar/Retomar">⏸</button>
-  <button class="icon-btn" onclick="stopExec()" title="Cancelar">⏹</button>
+  <button class="icon-btn" id="btn-pause" onclick="togglePause()" title="Pausar/Retomar"><i data-lucide="pause"></i></button>
+  <button class="icon-btn" onclick="stopExec()" title="Cancelar"><i data-lucide="square"></i></button>
 </div>
 
 <div class="layout" id="layout">
   <!-- RAIL -->
   <div class="cell rail">
-    <button class="rail-btn active" data-view="chat" onclick="switchView('chat',this)" title="Chat">💬</button>
-    <button class="rail-btn" data-view="editor" onclick="switchView('editor',this)" title="Editor">📝</button>
-    <button class="rail-btn" data-view="browser" onclick="switchView('browser',this)" title="Navegador">🌐</button>
-    <button class="rail-btn" data-view="studio" onclick="switchView('studio',this)" title="Studio">🎛️</button>
-    <button class="rail-btn" data-view="view3d" onclick="switchView('view3d',this)" title="3D">🧊</button>
-    <button class="rail-btn" data-view="models" onclick="switchView('models',this)" title="Modelos/APIs">🧠</button>
-    <button class="rail-btn" data-view="audit" onclick="switchView('audit',this)" title="Auditoria">📋</button>
-    <button class="rail-btn" data-view="settings" onclick="switchView('settings',this)" title="Configurações">⚙️</button>
+    <button class="rail-btn active" data-view="chat" onclick="switchView('chat',this)" title="Chat"><i data-lucide="message-square"></i></button>
+    <button class="rail-btn" data-view="editor" onclick="switchView('editor',this)" title="Editor"><i data-lucide="file-code"></i></button>
+    <button class="rail-btn" data-view="browser" onclick="switchView('browser',this)" title="Navegador"><i data-lucide="globe"></i></button>
+    <button class="rail-btn" data-view="studio" onclick="switchView('studio',this)" title="Studio"><i data-lucide="aperture"></i></button>
+    <button class="rail-btn" data-view="view3d" onclick="switchView('view3d',this)" title="3D"><i data-lucide="box"></i></button>
+    <button class="rail-btn" data-view="models" onclick="switchView('models',this)" title="Modelos/APIs"><i data-lucide="brain"></i></button>
+    <button class="rail-btn" data-view="audit" onclick="switchView('audit',this)" title="Auditoria"><i data-lucide="scroll-text"></i></button>
+    <button class="rail-btn" data-view="settings" onclick="switchView('settings',this)" title="Configurações"><i data-lucide="settings"></i></button>
     <div style="flex:1"></div>
-    <button class="rail-btn" onclick="toggleLayout('explorer')" title="Explorador">📁</button>
-    <button class="rail-btn" onclick="toggleLayout('agents')" title="Agentes">👥</button>
+    <button class="rail-btn" onclick="toggleLayout('explorer')" title="Explorador"><i data-lucide="folder-tree"></i></button>
+    <button class="rail-btn" onclick="toggleLayout('agents')" title="Agentes"><i data-lucide="users"></i></button>
   </div>
 
   <!-- EXPLORER -->
@@ -208,6 +243,10 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13
         <div class="chat-wrap">
           <div class="chat-box" id="chat-box"></div>
           <div class="chat-input-bar">
+            <button class="icon-btn" onclick="loadHistory()" title="Historico de conversa"><i data-lucide="history"></i></button>
+            <button class="icon-btn" onclick="document.getElementById('chat-file').click()" title="Anexar arquivo"><i data-lucide="paperclip"></i></button>
+            <input type="file" id="chat-file" style="display:none" onchange="attachFile(this)">
+            <button class="icon-btn" id="btn-mic" onclick="toggleMic()" title="Ditar (voz)"><i data-lucide="mic"></i></button>
             <textarea id="chat-input" class="chat-input" placeholder="Converse com o WALKER IA... (Enter envia, Shift+Enter quebra linha)" onkeydown="chatKey(event)"></textarea>
             <button class="btn btn-neon" onclick="sendChat()">Enviar</button>
           </div>
@@ -303,20 +342,42 @@ function appendChatError(shortMsg,details){
   box.appendChild(div);box.scrollTop=box.scrollHeight;
 }
 function friendlyError(err){const m=String(err?.message||err||'');if(/429|rate limit|too many/i.test(m))return'Limite de requisicoes atingido. Alternando provedor...';if(/insufficient_quota|credit|billing|402/i.test(m))return'Credito/quota esgotado. Use AUTO FREE.';if(/401|403|unauthorized|invalid.*key/i.test(m))return'Chave de API invalida. Configure em Modelos.';if(/timeout|ETIMEDOUT/i.test(m))return'Provedor demorou demais. Tente AUTO FREE.';if(/fetch failed|ECONNREFUSED|network/i.test(m))return'Falha de rede ao contatar o provedor.';return'Nao foi possivel obter resposta. Tente AUTO FREE.';}
+async function attachFile(inp){const f=inp.files&&inp.files[0];if(!f)return;const r=await f.text();const input=document.getElementById('chat-input');input.value=(input.value?input.value+'\n':'')+'[Arquivo: '+f.name+']\n'+r.slice(0,4000);input.focus();addLog('CHAT','Anexou '+f.name+' ('+f.size+' bytes)');inp.value='';}
+async function loadHistory(){try{const r=await apiFetch('/api/ai/history?limit=30');const d=await r.json();const h=d.history||[];const box=document.getElementById('chat-box');if(!h.length){addLog('HIST','Sem historico salvo.');return;}box.innerHTML='';h.forEach(m=>{appendChatMsg(m.role==='assistant'?'assistant':'user',m.text,m.model?('Modelo: '+m.model):'');});addLog('HIST','Carregou '+h.length+' mensagens.');}catch(e){addLog('HIST','Erro: '+e.message,'err');}}
+let _rec=null,_micOn=false;
+function toggleMic(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){addLog('MIC','Reconhecimento de voz nao suportado neste navegador. Use Chrome/Edge.','err');return;}if(_micOn){_rec&&_rec.stop();return;}_rec=new SR();_rec.lang='pt-BR';_rec.interimResults=false;_rec.onresult=(e)=>{const t=e.results[0][0].transcript;const input=document.getElementById('chat-input');input.value=(input.value?input.value+' ':'')+t;input.focus();};_rec.onerror=(e)=>addLog('MIC','Erro: '+e.error,'err');_rec.onend=()=>{_micOn=false;document.getElementById('btn-mic').classList.remove('active');};_micOn=true;document.getElementById('btn-mic').classList.add('active');addLog('MIC','Ouvindo... fale agora.');_rec.start();}
 async function sendChat(){
   const input=document.getElementById('chat-input');const message=input.value.trim();if(!message)return;input.value='';appendChatMsg('user',message);
   const mode=document.getElementById('mode-select').value;const model=document.getElementById('model-select').value;
-  appendChatMsg('assistant','...');
+  const box=document.getElementById('chat-box');
+  const think=document.createElement('div');think.className='chat-msg assistant chat-thinking';
+  think.innerHTML='<div class="think-dots"><span></span><span></span><span></span></div><span class="think-label">Preparando provedor...</span><span class="think-time">0.0s</span>';
+  box.appendChild(think);box.scrollTop=box.scrollHeight;
+  const t0=Date.now();const timer=setInterval(()=>{const t=think.querySelector('.think-time');if(t)t.textContent=((Date.now()-t0)/1000).toFixed(1)+'s';},100);
+  const setLabel=(s)=>{const l=think.querySelector('.think-label');if(l)l.textContent=s;};
+  let acc='';let done=false;
   try{
-    const res=await apiFetch('/api/chat',{method:'POST',body:JSON.stringify({message,mode,model})});
-    const data=await res.json();
-    const box=document.getElementById('chat-box');box.querySelectorAll('.chat-msg.assistant').forEach(e=>{if(e.textContent==='...')e.remove();});
-    if(data.success){
-      appendChatMsg('assistant',data.reply,'Modo: '+data.mode+' \u2022 Modelo: '+data.model);
-      if(data.tool&&data.tool.steps){const ok=data.tool.steps.filter(s=>s.ok).length;appendChatMsg('assistant','\ud83d\udd27 '+ok+'/'+data.tool.steps.length+' ferramenta(s) executada(s) ['+data.tool.source+'].',data.tool.steps.map(s=>s.tool+':'+(s.ok?'ok':s.error)).join(' \u2022 '));}
-      loadStatus();
-    }else{appendChatError(friendlyError(data.error),data.error);}
-  }catch(err){const box=document.getElementById('chat-box');box.querySelectorAll('.chat-msg.assistant').forEach(e=>{if(e.textContent==='...')e.remove();});appendChatError(friendlyError(err),err.message);}
+    const res=await fetch('/api/chat/stream',{method:'POST',headers:{'Content-Type':'application/json','X-Walker-Token':WALKER_TOKEN},body:JSON.stringify({message,mode,model})});
+    if(!res.ok||!res.body){throw new Error('HTTP '+res.status);}
+    const reader=res.body.getReader();const dec=new TextDecoder();let buf='';
+    while(true){
+      const {done:d,value}=await reader.read();if(d)break;
+      buf+=dec.decode(value,{stream:true});
+      const parts=buf.split('\n\n');buf=parts.pop();
+      for(const part of parts){
+        const ev=(part.match(/event: (.*)/)||[])[1];const dm=part.match(/data: (.*)/);if(!dm)continue;
+        let data;try{data=JSON.parse(dm[1]);}catch{continue;}
+        if(ev==='progress')setLabel(data.message||'Processando...');
+        else if(ev==='chunk'){acc+=data.text||'';think.innerHTML='<div class="think-text">'+esc(acc)+'</div><span class="think-time">'+((Date.now()-t0)/1000).toFixed(1)+'s</span>';box.scrollTop=box.scrollHeight;}
+        else if(ev==='done'){done=true;}
+        else if(ev==='error'){throw new Error(data.message||'Erro no provedor.');}
+      }
+    }
+    clearInterval(timer);think.remove();
+    if(acc.trim()){appendChatMsg('assistant',acc);}
+    else if(!done){appendChatError(friendlyError('Sem resposta'),'Nenhum provedor respondeu. Tente AUTO FREE.');}
+    loadStatus();
+  }catch(err){clearInterval(timer);think.remove();appendChatError(friendlyError(err),err.message);}
 }
 
 /* STATUS / AGENTES / PLANO */
@@ -333,7 +394,7 @@ function renderAgents(agents){
   const el=document.getElementById('agent-list');if(!el)return;el.innerHTML='';
   document.getElementById('agent-count').textContent=agents.length;
   const cls={idle:'st-idle',working:'st-working',done:'st-done',error:'st-error'};
-  agents.forEach(a=>{const div=document.createElement('div');div.className='agent-card';div.innerHTML='<div class="agent-top"><span class="agent-name">'+esc(a.name)+'</span><span class="agent-badge '+(cls[a.status]||'st-idle')+'">'+esc(a.status)+'</span></div><div style="font-size:10.5px;color:var(--text-dim)">'+esc(a.role)+'</div>';el.appendChild(div);});
+  agents.forEach(a=>{const st=a.status||'idle';const prog=a.progress!=null?a.progress:(st==='done'?100:(st==='working'?50:0));const div=document.createElement('div');div.className='agent-card';div.innerHTML='<div class="agent-top"><span class="agent-name">'+esc(a.name)+'</span><span class="agent-badge '+(cls[st]||'st-idle')+'">'+esc(st)+'</span></div><div style="font-size:10.5px;color:var(--text-dim)">'+esc(a.role||'')+'</div><div class="agent-bar"><i class="'+(cls[st]||'st-idle')+'" style="width:'+prog+'%"></i></div><div class="agent-meta"><span>'+esc(a.currentStep||a.task||'')+'</span><span>'+prog+'%</span></div>';el.appendChild(div);});
 }
 function renderPlan(tasks){
   const el=document.getElementById('plan-list');if(!el)return;
@@ -393,8 +454,9 @@ function initMonaco(){if(monacoReady||typeof require==='undefined')return;requir
 function navigateBrowser(){const u=document.getElementById('browser-url').value.trim();if(!/^https?:\/\//i.test(u)){addLog('BROWSER','Use URL http/https.','err');return;}document.getElementById('browser-frame').src=u;}
 
 /* EXPLORADOR */
-async function loadFiles(){try{const r=await apiFetch('/api/files');const d=await r.json();const items=d.files||d.entries||[];document.getElementById('file-tree').innerHTML=items.map(f=>'<div class="file-item" onclick="openFile(\''+esc(f.path||f.name)+'\')">\ud83d\udcc4 '+esc(f.name||f.path)+'</div>').join('')||'<div class="file-item">(vazio)</div>';}catch(e){}}
-function openFile(p){switchView('editor');if(window._editor){apiFetch('/api/files?path='+encodeURIComponent(p)).then(r=>r.json()).then(d=>{window._editor.setValue(d.content||'');}).catch(()=>{});}}
+let fsPath='';
+async function loadFiles(path){fsPath=path||'';try{const r=await apiFetch('/api/fs'+(fsPath?('?path='+encodeURIComponent(fsPath)):''));const d=await r.json();const entries=d.entries||[];let html='';if(fsPath){html+='<div class="file-item" onclick="loadFiles(\''+esc((fsPath.split(/[\\/]/).slice(0,-1).join('/')))+'\')">\u2191 ..</div>';}html+=entries.map(f=>'<div class="file-item" onclick="'+(f.dir?('loadFiles(\''+esc(f.path)+'\')'):('openFile(\''+esc(f.path)+'\')'))+'">'+(f.dir?'\ud83d\udcc1':'\ud83d\udcc4')+' '+esc(f.name)+'</div>').join('');document.getElementById('file-tree').innerHTML=html||'<div class="file-item">(vazio)</div>';}catch(e){document.getElementById('file-tree').innerHTML='<div class="file-item">Erro: '+esc(e.message)+'</div>';}}
+function openFile(p){switchView('editor');if(window._editor){apiFetch('/api/fs/read?path='+encodeURIComponent(p)).then(r=>r.json()).then(d=>{const name=p.split(/[\\/]/).pop();const ext=(name.split('.').pop()||'').toLowerCase();const lang={js:'javascript',ts:'typescript',py:'python',lua:'lua',luau:'lua',json:'json',md:'markdown',html:'html',css:'css',sh:'shell',bat:'bat',yml:'yaml',toml:'ini'}[ext]||'plaintext';if(window.monaco&&monaco.editor)monaco.editor.setModelLanguage(window._editor.getModel(),lang);window._editor.setValue(d.content||'');addLog('EDITOR','Abriu '+name);}).catch(e=>addLog('EDITOR','Erro: '+e.message,'err'));}}
 
 /* TERMINAL (xterm) */
 function initXterm(){if(window._xterm||typeof Terminal==='undefined')return;try{const t=new Terminal({convertEol:false,fontSize:12,theme:{background:'#0a0a0f',foreground:'#c8d0e0',cursor:'#a855f7'}});t.open(document.getElementById('xterm-container'));t.writeln('WALKER IA 8.1 - terminal integrado (xterm.js)');window._xterm=t;}catch(e){}}
@@ -407,7 +469,11 @@ async function stopExec(){try{await apiFetch('/api/stop',{method:'POST'});loadSt
 
 /* INIT */
 async function loadModels(){try{const r=await apiFetch('/api/models');const d=await r.json();const sel=document.getElementById('model-select');sel.innerHTML='<option value="auto">Modelo: Automático</option>'+(d.models||[]).map(m=>'<option value="'+esc(m.id)+'">'+esc(m.label||m.id)+'</option>').join('');}catch(e){}}
-loadModels();loadStatus();loadFiles();initXterm();setInterval(loadStatus,4000);
+async function loadMetrics(){try{const r=await apiFetch('/api/resources');const d=await r.json();const s=d.snapshot||{};const cpu=s.cpu?Math.min(100,Math.round((s.cpu.loadAvg||0)/(s.cpu.cores||1)*100)):0;const ram=s.ram?.usedPct??0;const vram=s.vram?.usableMB??s.gpu?.vramMB??0;const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};set('m-cpu',cpu+'%');set('m-ram',Math.round(ram)+'%');set('m-gpu',Math.round(vram)+'MB');try{const pr=await apiFetch('/api/providers/optimized');const pd=await pr.json();const pv=pd.providers||{};const ks=Object.keys(pv);const cfg=ks.filter(k=>pv[k].configured).length;set('m-api',cfg+'/'+ks.length);}catch(e){}try{const sr=await apiFetch('/api/status');const sd=await sr.json();set('m-tok',(sd.aiUsage?.totalTokens??sd.aiUsage?.total??0));}catch(e){}}catch(e){}}
+function selectProject(v){addLog('PROJ',v||'SKY-HATCH-LEGENDS');}
+const LUCIDE_FALLBACK={ 'message-square':'\u25ac','file-code':'\u2328','globe':'\u25cf','aperture':'\u25c9','box':'\u25a6','brain':'\u2295','scroll-text':'\u2261','settings':'\u2699','folder-tree':'\u25b8','users':'\u25cf','git-branch':'\u2387','cpu':'\u25a3','memory-stick':'\u25a4','circuit-board':'\u25a6','plug':'\u25af','coins':'\u25c9','pause':'\u23f8','square':'\u23f9','history':'\u21ba','paperclip':'\u2693','mic':'\u25cf'};
+function applyIconFallback(){document.querySelectorAll('i[data-lucide]').forEach(i=>{const k=i.getAttribute('data-lucide');i.textContent=LUCIDE_FALLBACK[k]||'\u25cf';i.style.fontStyle='normal';i.style.fontSize='14px';});}
+loadModels();loadStatus();loadFiles();loadMetrics();initXterm();if(window.lucide){lucide.createIcons();}else{applyIconFallback();}setInterval(loadStatus,4000);setInterval(loadMetrics,5000);
 if(!WALKER_TOKEN){addLog('AUTH','Token ausente. Abra por http://127.0.0.1:3750.','err');}
 </script>
 </body>

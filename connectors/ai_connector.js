@@ -4,8 +4,8 @@ import { modelRouter } from '../core/model_router.js';
 import { aiCache } from '../core/ai_cache.js';
 import { markLimited, detectLimitError, isLimited } from '../core/provider_optimizer.js';
 
-const DEFAULT_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS) || 180_000;
-const DEFAULT_MAX_RETRIES = Number(process.env.AI_MAX_RETRIES) || 2;
+const DEFAULT_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS) || 45_000;
+const DEFAULT_MAX_RETRIES = Number(process.env.AI_MAX_RETRIES) || 1;
 
 // Tabela de preços aproximados (USD por 1M tokens) para modelos conhecidos.
 const PRICE_TABLE = {
@@ -494,6 +494,46 @@ export class AiConnector {
     const compTok = data.usage?.completion_tokens || Math.ceil(reply.length / 4);
     const usedModel = data.model || model;
     return { text: reply, model: usedModel, usage: { promptTokens: promptTok, completionTokens: compTok } };
+  }
+
+  // FASE 8.1: streaming real (SSE) para provedores OpenAI-compatible.
+  // Async generator que emite chunks de texto reais do provedor.
+  async *streamProvider(providerId, model, prompt, systemPrompt, temperature, signal, maxTokens = 4096) {
+    const def = PROVIDER_DEFS[providerId];
+    if (!def || def.style !== 'openai') throw new Error('Streaming requer provedor OpenAI-compatible.');
+    const key = this.getKey(providerId);
+    const baseUrl = this.getBaseUrl(providerId).replace(/\/+$/, '');
+    const headers = { 'Content-Type': 'application/json' };
+    const effectiveKey = key || (providerId === 'freellm' ? 'free' : key);
+    if (effectiveKey) headers['Authorization'] = `Bearer ${effectiveKey}`;
+    const messages = [];
+    if (systemPrompt) messages.push({ role: 'system', content: systemPrompt });
+    messages.push({ role: 'user', content: prompt });
+    const payload = { model, messages, stream: true, max_tokens: maxTokens };
+    if (!/^o[1-9]/.test(model) && !/reasoner/i.test(model)) payload.temperature = temperature;
+    const res = await this._fetch(`${baseUrl}/chat/completions`, { method: 'POST', headers, body: JSON.stringify(payload) }, signal);
+    if (!res.ok) throw new Error(`${def.label} erro ${res.status}: ${(await res.text()).slice(0,200)}`);
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop();
+      for (const line of lines) {
+        const t = line.trim();
+        if (!t.startsWith('data:')) continue;
+        const data = t.slice(5).trim();
+        if (data === '[DONE]') return;
+        try {
+          const j = JSON.parse(data);
+          const delta = j.choices?.[0]?.delta?.content;
+          if (delta) yield delta;
+        } catch {}
+      }
+    }
   }
 
   async listModels(providerId) {

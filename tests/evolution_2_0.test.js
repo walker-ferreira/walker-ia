@@ -11,8 +11,9 @@ import { toolsManager } from '../core/tools_manager.js';
 import { ContextBus } from '../core/context_bus.js';
 import { gameDevAgent } from '../agents/gamedev_agent.js';
 
-test('ModelRouter suporta os 8 modos e resolve AUTO corretamente', () => {
-  assert.equal(Object.keys(INTELLIGENCE_MODES).length, 8);
+test('ModelRouter suporta os 9 modos (inclui AUTO FREE) e resolve AUTO corretamente', () => {
+  assert.equal(Object.keys(INTELLIGENCE_MODES).length, 9);
+  assert.ok(INTELLIGENCE_MODES.AUTOFREE, 'modo AUTO FREE existe');
   assert.equal(modelRouter.resolveMode('AUTO', 'Crie sistema de combate em Luau para Roblox'), 'GAME_DEV');
   assert.equal(modelRouter.resolveMode('AUTO', 'Auditoria de segurança profunda'), 'ULTRA');
   assert.equal(modelRouter.resolveMode('PRO', 'qualquer coisa'), 'PRO');

@@ -760,6 +760,32 @@ async function handleRequest(req, res) {
     return sendJson(res, 200, { snapshot: m.getResourceSnapshot(), heavy: m.listHeavyProcesses(), canStartHeavy: m.canStartHeavy() });
   }
 
+  // 20e. Provider optimizer (Fase 8.1) — provedores free/custom + limites
+  if (pathname === '/api/providers/optimized' && req.method === 'GET') {
+    const po = await import('../core/provider_optimizer.js');
+    const status = orchestrator.ai.getProviderStatus();
+    const { vramBudget } = await import('../core/hardware.js');
+    const v = vramBudget();
+    const best = po.selectBestProvider(status, { freeOnly: false, vramUsableMB: v.usableMB });
+    const bestFree = po.selectBestProvider(status, { freeOnly: true, vramUsableMB: v.usableMB });
+    return sendJson(res, 200, {
+      providers: status,
+      custom: po.listCustomProviders(),
+      best,
+      bestFree,
+      vramUsableMB: v.usableMB
+    });
+  }
+  if (pathname === '/api/providers/custom' && req.method === 'POST') {
+    try {
+      const { id, label, baseUrl, apiKey, model } = await parseJsonBody(req);
+      const po = await import('../core/provider_optimizer.js');
+      return sendJson(res, 200, po.registerOpenAICompatible({ id, label, baseUrl, apiKey, model }));
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
+  }
+
   // 20. Computer Use (Fase 6.5) — emergency stop sempre disponível
   if (pathname === '/api/computer/emergency' && req.method === 'POST') {
     const { emergencyStop } = await import('../core/computer_use.js');

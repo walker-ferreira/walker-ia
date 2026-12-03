@@ -2,6 +2,7 @@ import { eventBus } from '../core/events.js';
 import { securityGuard } from '../core/security_guard.js';
 import { modelRouter } from '../core/model_router.js';
 import { aiCache } from '../core/ai_cache.js';
+import { markLimited, detectLimitError, isLimited } from '../core/provider_optimizer.js';
 
 const DEFAULT_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS) || 180_000;
 const DEFAULT_MAX_RETRIES = Number(process.env.AI_MAX_RETRIES) || 2;
@@ -109,6 +110,18 @@ const PROVIDER_DEFS = {
     keyEnv: 'OLLAMA_API_KEY',
     defaultModel: () => process.env.OLLAMA_MODEL || 'llama3.2'
   },
+  cerebras: {
+    id: 'cerebras', label: 'Cerebras (free tier)', style: 'openai',
+    baseUrl: () => process.env.CEREBRAS_BASE_URL || 'https://api.cerebras.ai/v1',
+    keyEnv: 'CEREBRAS_API_KEY',
+    defaultModel: () => process.env.CEREBRAS_MODEL || 'llama-3.3-70b'
+  },
+  nvidia: {
+    id: 'nvidia', label: 'NVIDIA NIM (free tier)', style: 'openai',
+    baseUrl: () => process.env.NVIDIA_BASE_URL || 'https://integrate.api.nvidia.com/v1',
+    keyEnv: 'NVIDIA_API_KEY',
+    defaultModel: () => process.env.NVIDIA_MODEL || 'meta/llama-3.3-70b-instruct'
+  },
   custom: {
     id: 'custom', label: 'OpenAI-Compatible', style: 'openai',
     baseUrl: () => process.env.OPENAI_COMPATIBLE_BASE_URL || '',
@@ -211,14 +224,28 @@ export class AiConnector {
 
   getProviderStatus() {
     const out = {};
+    const FREE_PROVIDERS = new Set(['freellm', 'groq', 'openrouter', 'cerebras', 'nvidia', 'ollama']);
+    const KNOWN_LIMITS = {
+      groq: 'Free tier: ~14.4k req/dia (varia por modelo)',
+      openrouter: 'Free tier: modelos :free com limite diário',
+      cerebras: 'Free tier: 1M tokens/dia',
+      nvidia: 'Free tier: 40 req/min (credits)',
+      freellm: 'Gratuito (APIsFreeLLM)',
+      ollama: 'Local ilimitado (usa RAM/VRAM)'
+    };
     for (const p of Object.values(PROVIDER_DEFS)) {
+      const h = this.health[p.id] || null;
       out[p.id] = {
         configured: this.isConfigured(p.id),
         label: p.label,
         style: p.style,
+        free: FREE_PROVIDERS.has(p.id),
+        knownLimit: KNOWN_LIMITS[p.id] || 'Pago (por token)',
         baseUrl: this.getBaseUrl(p.id),
         defaultModel: this.getDefaultModel(p.id),
-        health: this.health[p.id] || null
+        latencyMs: h?.latencyMs || null,
+        available: h ? h.ok : null,
+        health: h
       };
     }
     return out;
@@ -593,6 +620,10 @@ export class AiConnector {
       const candidate = realCandidates[i];
       if (signal?.aborted) throw signal.reason || new Error('Operação cancelada.');
       if (!this.isConfigured(candidate.provider)) continue;
+      if (isLimited(candidate.provider)) {
+        attempts.push({ provider: candidate.provider, model: candidate.id, error: 'Provedor com limite/credito esgotado (temporariamente desativado).' });
+        continue;
+      }
       if (this.isCircuitOpen(candidate.provider)) {
         attempts.push({ provider: candidate.provider, model: candidate.id, error: 'Circuit breaker aberto (provedor temporariamente desativado).' });
         continue;
@@ -649,6 +680,11 @@ export class AiConnector {
         const errType = this.classifyError(err);
         if (errType === 'auth' || errType === 'billing' || errType === 'not_found') {
           this.failedModels.set(candidate.id, Date.now());
+        }
+        // FASE 8.1: marca limite/credito esgotado para fallback inteligente
+        const limitKind = detectLimitError(err);
+        if (limitKind === 'credits' || limitKind === 'usage') {
+          markLimited(candidate.provider, err.message, 30 * 60 * 1000);
         }
         attempts.push({ provider: candidate.provider, model: candidate.id, error: err.message, type: errType });
         fallbackFrom = candidate.id;

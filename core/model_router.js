@@ -52,6 +52,12 @@ export const INTELLIGENCE_MODES = {
     label: 'MULTI-AGENT (Colaboração Paralela)',
     description: 'Coordena múltiplos modelos simultaneamente em sub-tarefas independentes.',
     temperature: 0.2
+  },
+  AUTOFREE: {
+    id: 'AUTOFREE',
+    label: 'AUTO FREE (Só Provedores Gratuitos)',
+    description: 'Usa apenas provedores gratuitos/local, alternando automaticamente em 429/erro. Sem custo.',
+    temperature: 0.2
   }
 };
 
@@ -79,17 +85,21 @@ export const MODEL_CATALOG = [
   { id: 'deepseek-reasoner', provider: 'deepseek', label: 'DeepSeek Reasoner (R1)', specialties: ['reasoning', 'security', 'planning'], speedTier: 'slow', qualityTier: 'ultra' },
   // GLM
   { id: 'glm-4.5', provider: 'glm', label: 'GLM-4.5', specialties: ['code', 'reasoning', 'research'], speedTier: 'medium', qualityTier: 'high' },
-  // Groq
-  { id: 'llama-3.3-70b-versatile', provider: 'groq', label: 'Llama 3.3 70B (Groq)', specialties: ['fast', 'code', 'research'], speedTier: 'fast', qualityTier: 'high' },
-  { id: 'llama-3.1-8b-instant', provider: 'groq', label: 'Llama 3.1 8B (Groq)', specialties: ['fast', 'research'], speedTier: 'fast', qualityTier: 'medium' },
-  { id: 'mixtral-8x7b-32768', provider: 'groq', label: 'Mixtral 8x7B (Groq)', specialties: ['fast', 'code', 'research'], speedTier: 'fast', qualityTier: 'medium' },
-  // OpenRouter
-  { id: 'openrouter/auto', provider: 'openrouter', label: 'OpenRouter Auto', specialties: ['code', 'research', 'fast'], speedTier: 'medium', qualityTier: 'high' },
-  // FreeLLM
-  { id: 'freellm-default', provider: 'freellm', label: 'FreeLLM Chat', specialties: ['fast', 'research'], speedTier: 'fast', qualityTier: 'medium' },
-  // Ollama (local)
-  { id: 'llama3.2', provider: 'ollama', label: 'Llama 3.2 (Ollama local)', specialties: ['fast', 'code', 'research'], speedTier: 'fast', qualityTier: 'medium' },
-  { id: 'qwen2.5-coder', provider: 'ollama', label: 'Qwen 2.5 Coder (Ollama local)', specialties: ['code', 'gamedev'], speedTier: 'medium', qualityTier: 'high' },
+  // Groq (free tier)
+  { id: 'llama-3.3-70b-versatile', provider: 'groq', label: 'Llama 3.3 70B (Groq)', specialties: ['fast', 'code', 'research'], speedTier: 'fast', qualityTier: 'high', free: true },
+  { id: 'llama-3.1-8b-instant', provider: 'groq', label: 'Llama 3.1 8B (Groq)', specialties: ['fast', 'research'], speedTier: 'fast', qualityTier: 'medium', free: true },
+  { id: 'mixtral-8x7b-32768', provider: 'groq', label: 'Mixtral 8x7B (Groq)', specialties: ['fast', 'code', 'research'], speedTier: 'fast', qualityTier: 'medium', free: true },
+  // OpenRouter (free tier)
+  { id: 'openrouter/auto', provider: 'openrouter', label: 'OpenRouter Auto', specialties: ['code', 'research', 'fast'], speedTier: 'medium', qualityTier: 'high', free: true },
+  // FreeLLM (free)
+  { id: 'freellm-default', provider: 'freellm', label: 'FreeLLM Chat', specialties: ['fast', 'research'], speedTier: 'fast', qualityTier: 'medium', free: true },
+  // Cerebras (free tier, OpenAI-compatible)
+  { id: 'llama-3.3-70b', provider: 'cerebras', label: 'Llama 3.3 70B (Cerebras)', specialties: ['fast', 'code', 'research'], speedTier: 'instant', qualityTier: 'high', free: true },
+  // NVIDIA NIM (free tier, OpenAI-compatible)
+  { id: 'meta/llama-3.3-70b-instruct', provider: 'nvidia', label: 'Llama 3.3 70B (NVIDIA NIM)', specialties: ['fast', 'code', 'research'], speedTier: 'fast', qualityTier: 'high', free: true },
+  // Ollama (local, free)
+  { id: 'llama3.2', provider: 'ollama', label: 'Llama 3.2 (Ollama local)', specialties: ['fast', 'code', 'research'], speedTier: 'fast', qualityTier: 'medium', free: true },
+  { id: 'qwen2.5-coder', provider: 'ollama', label: 'Qwen 2.5 Coder (Ollama local)', specialties: ['code', 'gamedev'], speedTier: 'medium', qualityTier: 'high', free: true },
 ];
 
 export class ModelRouter {
@@ -159,6 +169,20 @@ export class ModelRouter {
     };
 
     const available = MODEL_CATALOG.filter(m => isConfigured(m.provider));
+
+    // AUTO FREE: só provedores gratuitos/local, priorizados
+    if (resolvedMode === 'AUTOFREE') {
+      const freeOnly = available.filter(m => m.free === true);
+      const fallbacks = freeOnly.filter(m => m.id !== preferredModel);
+      if (preferredModel && preferredModel !== 'auto') {
+        const exact = freeOnly.find(m => m.id === preferredModel);
+        if (exact) return { resolvedMode, specialty, candidates: [exact, ...fallbacks.filter(m => m.id !== exact.id)] };
+      }
+      // Prioriza provedores com menor latência conhecida (instant > fast > medium)
+      const speedRank = { instant: 4, fast: 3, medium: 2, slow: 1 };
+      const sorted = freeOnly.sort((a, b) => (speedRank[b.speedTier] || 0) - (speedRank[a.speedTier] || 0));
+      return { resolvedMode, specialty, candidates: sorted };
+    }
 
     // Se o usuário escolheu um modelo específico manualmente e ele está disponível, priorizá-lo
     if (preferredModel && preferredModel !== 'auto') {

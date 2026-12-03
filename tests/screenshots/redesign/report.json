@@ -1,0 +1,49 @@
+{
+  "hasSwitch": true,
+  "results": [
+    {
+      "v": "chat",
+      "active": true,
+      "txt": "Enviar"
+    },
+    {
+      "v": "editor",
+      "active": true,
+      "txt": ""
+    },
+    {
+      "v": "browser",
+      "active": true,
+      "txt": "Ir"
+    },
+    {
+      "v": "studio",
+      "active": true,
+      "txt": ""
+    },
+    {
+      "v": "view3d",
+      "active": true,
+      "txt": "Visualizador 3D (Three.js)\nCarregar"
+    },
+    {
+      "v": "models",
+      "active": true,
+      "txt": "🧠 Provedores de IA\nmelhor FREE: freellm\n⚪ OpenAI\n"
+    },
+    {
+      "v": "audit",
+      "active": true,
+      "txt": "Logs de Auditoria\nAtualizar\n{\"correlationId\":null,"
+    },
+    {
+      "v": "settings",
+      "active": true,
+      "txt": ""
+    }
+  ],
+  "autonomous": [
+    "..."
+  ],
+  "errors": []
+}

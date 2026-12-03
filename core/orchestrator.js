@@ -38,7 +38,7 @@ export class NexusOrchestrator {
     this.taskQueue = null;
     this.sharedMemory = null;
     this.isRunning = false;
-    this.activeMode = 'AUTO';
+    this.activeMode = 'AUTOFREE'; // FASE 8.1: padrao gratuito (sem cobrancas nao autorizadas)
     this.activeModel = 'auto';
   }
 

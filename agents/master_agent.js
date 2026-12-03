@@ -44,6 +44,7 @@ import path from 'node:path';
 export class MasterAgent extends BaseAgent {
   constructor() {
     super('MASTER_AGENT', 'Coordenador Geral e Orquestrador Multiagente');
+    this.running = false; // FASE 8.1: indica pipeline ativo (evita status error stale)
     this.agents = {
       code: codeAgent,
       roblox: robloxAgent,
@@ -71,9 +72,11 @@ export class MasterAgent extends BaseAgent {
   }
 
   getAgentsStatus() {
-    const list = [{ name: this.name, role: this.role, status: this.status }];
+    // FASE 8.1: status stale 'error' de tarefa antiga nao deve persistir quando ocioso.
+    const norm = (s) => (s === 'error' && !this.running ? 'idle' : s);
+    const list = [{ name: this.name, role: this.role, status: norm(this.status) }];
     for (const ag of Object.values(this.agents)) {
-      list.push({ name: ag.name, role: ag.role, status: ag.status });
+      list.push({ name: ag.name, role: ag.role, status: norm(ag.status) });
     }
     return list;
   }
@@ -117,6 +120,7 @@ export class MasterAgent extends BaseAgent {
   }
 
   async executeCommand(commandText, contextBus, options = {}) {
+    this.running = true; // FASE 8.1
     const shortTitle = commandText.length > 90 ? `${commandText.slice(0, 90)}...` : commandText;
     const taskId = `task_${Date.now()}`;
     const workspaceRoot = resolveWorkspaceRoot(options.workspaceRoot);
@@ -710,8 +714,10 @@ export class MasterAgent extends BaseAgent {
         resilienceManager.requestMemoryCleanup();
 
         eventBus.emitEvent('pipeline:completed', report);
+        this.running = false; // FASE 8.1
         return report;
       } catch (err) {
+        this.running = false; // FASE 8.1
         const recovery = failureRecovery.recordFailure({ agent: 'MASTER_AGENT', action: 'pipeline', error: err.message, taskId });
         auditLogger.log('MASTER_AGENT', 'pipeline_error', 'failure', { error: err.message, durationMs: Date.now() - startTime, recoveryAction: recovery.action });
         metricsCollector._addAlert('error', `Pipeline ${taskId}: ${err.message} (${recovery.action})`);

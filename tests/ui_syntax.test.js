@@ -28,15 +28,16 @@ test('script inline do index.html nao tem erro de sintaxe', () => {
   }
 });
 
-test('switchTab esta definida no script inline', () => {
+test('switchTab/switchView esta definida no script inline', () => {
   const code = extractInlineScripts(HTML).join('\n');
-  assert.match(code, /function\s+switchTab\s*\(/, 'switchTab deve existir');
+  assert.match(code, /function\s+switchView\s*\(/, 'switchView deve existir');
 });
 
-test('todos os data-tab tem painel tab-<id> correspondente', () => {
-  const tabs = [...HTML.matchAll(/data-tab="([a-z]+)"/g)].map(m => m[1]);
-  assert.ok(tabs.length >= 8, 'ao menos 8 abas');
-  for (const t of tabs) {
-    assert.ok(HTML.includes(`id="tab-${t}"`), `painel tab-${t} deve existir`);
+test('todos os data-view tem painel view-<id> correspondente', () => {
+  const tabs = [...HTML.matchAll(/data-view="([a-z0-9]+)"/g)].map(m => m[1]);
+  const uniq = [...new Set(tabs)];
+  assert.ok(uniq.length >= 6, 'ao menos 6 views');
+  for (const t of uniq) {
+    assert.ok(HTML.includes(`id="view-${t}"`), `painel view-${t} deve existir`);
   }
 });

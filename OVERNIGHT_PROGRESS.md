@@ -20,19 +20,30 @@
 - [x] Playwright 1920x1080: 8/8 views, 0 erros.
 
 ## Em andamento
-- [ ] Abas inferiores funcionais (Terminal/Logs/Problemas/Git) + persistência de layout.
+- [ ] Editor multi-abas + Fase 2 (núcleo de inteligência).
 
 ## Próximos passos
-1. Abas inferiores com dados reais.
-2. Editor multi-abas + salvar.
-3. Fase 2: aprimorar núcleo de inteligência.
+1. Editor multi-abas.
+2. Fase 2: planejamento/decomposição/seleção de agentes.
+3. Fase 13: screenshots finais + relatório.
 
-## Concluído Fase 1 (CP2 c6a4bb9, CP3 80ac565, CP4 2db8cd5)
+## Concluído Fase 1 (CP2 c6a4bb9 → CP6 e123277)
 - [x] Frontend React+Vite+TS+Tailwind+Lucide (sem CDN essencial).
-- [x] Topbar indicadores reais, sidebar, explorer /api/fs, chat streaming markdown+copy, editor Monaco, terminal xterm, painel agentes/plano, layout redimensionável, welcome+sugestões.
+- [x] Topbar indicadores reais, sidebar, explorer /api/fs, chat streaming markdown+copy, editor Monaco, terminal xterm, painel agentes/plano, layout redimensionável + persistência (localStorage), welcome+sugestões.
 - [x] Sessões de conversa (criar/listar/renomear/excluir/mensagens) backend + painel React.
+- [x] Painel inferior funcional (Terminal/Logs/Problemas/Git) + /api/git/status.
+- [x] Editor salva arquivos (Ctrl+S) via /api/fs/write com guard path-traversal.
 - [x] Build em public/ com fallback index.legacy.html.
-- [x] 288 testes; Playwright 1920/1600/1366 8 views 0 erros; E2E chat streaming + sessão OK.
+- [x] 288 testes; Playwright 1920/1600/1366 8 views 0 erros; E2E chat streaming + sessão + write/read/traversal OK.
+
+## Commits noturnos
+- 71e3441 CP1 (streaming/topbar/fs/histórico)
+- c6a4bb9 CP2 (frontend React)
+- 80ac565 CP3 (sessões backend)
+- 2db8cd5 CP4 (painel conversas)
+- 957173a CP5 (painel inferior + git)
+- 4b2769d chore (gitignore/lock/progress)
+- e123277 CP6 (editor save + layout persistence)
 
 ## Bloqueios
 - (ver OVERNIGHT_BLOCKERS.md)

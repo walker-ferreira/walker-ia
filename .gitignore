@@ -17,3 +17,6 @@ coverage/
 
 # Logs
 *.log
+
+# Walker 8.1 generated assets
+generated/

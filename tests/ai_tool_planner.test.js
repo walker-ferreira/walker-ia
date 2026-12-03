@@ -18,10 +18,17 @@ test('fallback keyword sem intent => needsTools false', async () => {
   assert.equal(plan.steps.length, 0);
 });
 
-test('AI path válido é respeitado', async () => {
+test('AI path válido é respeitado (sem keyword)', async () => {
   const fakeAIOk = { generateJson: async () => ({ ok: true, data: { needsTools: true, steps: [{ tool: 'tts', args: { text: 'oi' } }], finalAnswer: 'ok' } }) };
-  const plan = await planTools(fakeAIOk, 'fale oi');
+  const plan = await planTools(fakeAIOk, 'ajude com uma tarefa complexa');
   assert.equal(plan.source, 'ai');
   assert.equal(plan.steps[0].tool, 'tts');
   assert.equal(plan.finalAnswer, 'ok');
+});
+
+test('keyword tem prioridade (instantaneo)', async () => {
+  const fakeAIOk = { generateJson: async () => ({ ok: true, data: { needsTools: true, steps: [], finalAnswer: 'x' } }) };
+  const plan = await planTools(fakeAIOk, 'fale oi');
+  assert.equal(plan.source, 'keyword');
+  assert.equal(plan.steps[0].tool, 'tts');
 });

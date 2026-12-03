@@ -51,8 +51,10 @@ export async function executeTool(intent, workspaceRoot = process.cwd()) {
         return { ok: true, tool, ...r };
       }
       case 'model3d': {
-        const out = outPath(`model_${args.shape || 'cube'}_${Date.now()}.obj`);
-        const r = generate3DModel(args.shape || 'cube', out);
+        const SHAPE_MAP = { esfera: 'sphere', sphere: 'sphere', cubo: 'cube', cube: 'cube', piramide: 'pyramid', pyramid: 'pyramid', ovo: 'dragon_egg', dragon_egg: 'dragon_egg', egg: 'dragon_egg' };
+        const shape = SHAPE_MAP[String(args.shape || 'cube').toLowerCase()] || 'cube';
+        const out = outPath(`model_${shape}_${Date.now()}.obj`);
+        const r = generate3DModel(shape, out);
         return { ok: true, tool, out, ...r };
       }
       case 'image': {

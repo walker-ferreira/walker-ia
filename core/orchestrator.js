@@ -167,6 +167,8 @@ export class NexusOrchestrator {
       throw new Error(sec.reason);
     }
 
+    const resolvedMode = this.router.resolveMode(mode, message);
+
     // FASE 8.1: Walker Intelligence Core — IA planeja ferramentas e encadeia tarefas
     let toolResult = null;
     try {
@@ -182,7 +184,6 @@ export class NexusOrchestrator {
       }
     } catch { /* planejamento de ferramenta é best-effort */ }
 
-    const resolvedMode = this.router.resolveMode(mode, message);
     const context = this.memory.retrieveRelevantContext(message);
 
     this.memory.recordConversation({ role: 'user', text: message, mode: resolvedMode, model });

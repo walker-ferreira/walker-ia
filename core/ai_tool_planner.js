@@ -13,6 +13,13 @@ const AVAILABLE_TOOLS = [
 ];
 
 export async function planTools(ai, message, opts = {}) {
+  // 1) Keyword primeiro: instantaneo e determinístico (cobre comandos comuns)
+  const quick = detectToolIntent(message);
+  if (quick) {
+    return { source: 'keyword', needsTools: true, steps: [{ tool: quick.tool, args: quick.args, rationale: 'keyword' }], finalAnswer: null };
+  }
+
+  // 2) Sem match keyword: pede a IA para casos ambiguos/encadeados
   const schema = JSON.stringify({
     type: 'object',
     properties: {
@@ -51,14 +58,12 @@ export async function planTools(ai, message, opts = {}) {
       taskHint: 'planejamento de ferramentas por IA',
       schemaHint: schema
     });
-    if (r.ok && r.data && Array.isArray(r.data.steps)) {
-      return { source: 'ai', needsTools: !!r.data.needsTools, steps: r.data.steps, finalAnswer: r.data.finalAnswer || null };
+    if (r.ok && r.data && Array.isArray(r.data.steps) && r.data.steps.length > 0) {
+      return { source: 'ai', needsTools: true, steps: r.data.steps, finalAnswer: r.data.finalAnswer || null };
     }
-  } catch { /* cai no fallback */ }
+  } catch { /* IA indisponivel */ }
 
-  // Fallback determinístico por keyword
-  const intent = detectToolIntent(message);
-  if (intent) return { source: 'keyword', needsTools: true, steps: [{ tool: intent.tool, args: intent.args, rationale: 'fallback keyword' }], finalAnswer: null };
+  // Nenhuma ferramenta detectada
   return { source: 'keyword', needsTools: false, steps: [], finalAnswer: null };
 }
 

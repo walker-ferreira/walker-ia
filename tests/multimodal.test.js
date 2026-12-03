@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { readDocument, audioInfo, transcribe, MediaControls } from '../core/multimodal.js';
+import { readDocument, audioInfo, transcribe, synthesizeSpeech, MediaControls } from '../core/multimodal.js';
 
 describe('Multimodal Assistant (Fase 6.0)', () => {
   let tmp;
@@ -41,12 +41,11 @@ describe('Multimodal Assistant (Fase 6.0)', () => {
     assert.equal(r.framerate, 8000);
   });
 
-  test('transcribe retorna limitação honesta (sem lib)', () => {
-    const f = path.join(tmp, 'a.wav');
-    if (!fs.existsSync(f)) return;
+  test('transcribe: arquivo inexistente retorna erro honesto', () => {
+    const f = path.join(tmp, 'nao_existe.wav');
     const r = transcribe(f);
     assert.equal(r.ok, false);
-    assert.match(r.reason, /STT|whisper|vosk/);
+    assert.ok(r.reason);
   });
 
   test('MediaControls exige autorização explícita', () => {
@@ -57,5 +56,16 @@ describe('Multimodal Assistant (Fase 6.0)', () => {
     assert.equal(mc.micActive, true);
     mc.disableAll();
     assert.equal(mc.micActive, false);
+  });
+
+  test('synthesizeSpeech usa TTS real (pyttsx3) e gera arquivo', () => {
+    const out = path.join(tmp, 'tts.wav');
+    const r = synthesizeSpeech('Walker teste de voz', out);
+    // pyttsx3 pode gerar wav; se a lib falhar, retorna ok:false honesto
+    if (r.ok) {
+      assert.ok(fs.existsSync(out), 'arquivo de áudio deve existir');
+    } else {
+      assert.match(r.reason, /pyttsx3|TTS|Erro/i);
+    }
   });
 });

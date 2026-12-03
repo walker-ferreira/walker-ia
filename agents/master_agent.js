@@ -30,6 +30,7 @@ import { validateProject } from '../roblox/project_validator.js';
 import { auditLogger } from '../core/audit_logger.js';
 import { decomposeCommand, resolveDependencies } from '../core/task_decomposer.js';
 import { interpretCommand } from '../core/command_interpreter.js';
+import { getCapabilitiesSummary } from '../core/studio_capabilities.js';
 import { failureRecovery } from '../core/failure_recovery.js';
 import { selectBestModel } from '../core/smart_model_selector.js';
 import { metricsCollector } from '../core/metrics_collector.js';
@@ -695,6 +696,13 @@ export class MasterAgent extends BaseAgent {
         report.agentSelection = { agents: agentSelection.agents, primary: agentSelection.primary };
         report.budget = { allowed: budgetCheck.allowed, reason: budgetCheck.reason || null, freeModels };
         report.memoryUsed = { provenSolutions: provenSolutions.length };
+        // FASE 6.1: capacidades do Studio (real/experimental/template/pending)
+        report.capabilities = getCapabilitiesSummary();
+        // FASE 8.0: hardware real + concorrência adaptativa
+        try {
+          const { detectHardware, vramBudget } = await import('../core/hardware.js');
+          report.hardware = { ...detectHardware(), vram: vramBudget() };
+        } catch { report.hardware = { error: 'indisponivel' }; }
         metricsCollector.recordExecution(report);
         failureRecovery.recordSuccess({ agent: 'MASTER_AGENT', action: 'pipeline' });
 

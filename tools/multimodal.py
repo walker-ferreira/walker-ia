@@ -47,21 +47,80 @@ def wav_info(path):
 
 
 def transcribe_stub(path):
-    # STT real requer lib (whisper/vosk) + modelo; retorna stub honesto.
-    return {"op": "transcribe", "ok": False,
-            "reason": "STT local requer whisper/vosk + modelo (não instalado)."}
+    # FASE 8.1: STT real via Vosk (offline). Baixa modelo pt-BR leve (alphacephei)
+    # se ausente. NAO usa texto digitado: processa o audio real.
+    import os
+    model_dir = os.path.join(os.path.dirname(__file__), "vosk-model-pt")
+    try:
+        import vosk
+    except Exception:
+        return {"op": "transcribe", "ok": False,
+                "reason": "vosk nao instalado (pip install vosk)."}
+    if not os.path.isdir(model_dir):
+        # Modelo leve pt-BR oficial ( vosk-model-small-pt-0.3, ~40MB )
+        import zipfile, urllib.request
+        url = "https://alphacephei.com/vosk/models/vosk-model-small-pt-0.3.zip"
+        zip_path = os.path.join(os.path.dirname(__file__), "vosk-pt.zip")
+        try:
+            urllib.request.urlretrieve(url, zip_path)
+            with zipfile.ZipFile(zip_path) as z:
+                z.extractall(os.path.dirname(__file__))
+            os.remove(zip_path)
+        except Exception as e:
+            return {"op": "transcribe", "ok": False,
+                    "reason": f"falha ao baixar modelo pt-BR: {e}"}
+    if not os.path.isdir(model_dir):
+        return {"op": "transcribe", "ok": False, "reason": "modelo pt-BR ausente."}
+    import wave, json as _json
+    try:
+        wf = wave.open(path, "rb")
+        rec = vosk.KaldiRecognizer(vosk.Model(model_dir), wf.getframerate())
+        text = ""
+        while True:
+            data = wf.readframes(4000)
+            if len(data) == 0:
+                break
+            if rec.AcceptWaveform(data):
+                text += _json.loads(rec.Result()).get("text", "") + " "
+        text += _json.loads(rec.FinalResult()).get("text", "")
+        return {"op": "transcribe", "ok": True, "text": text.strip(),
+                "engine": "vosk", "model": "small-pt-0.3"}
+    except Exception as e:
+        return {"op": "transcribe", "ok": False, "reason": f"erro STT: {e}"}
+
+
+def tts_speak(text, out=None):
+    # TTS real offline via pyttsx3 (SAPI5 no Windows). Sem download de modelo.
+    try:
+        import pyttsx3
+        engine = pyttsx3.init()
+        voices = engine.getProperty("voices")
+        if out:
+            engine.save_to_file(text, out)
+            engine.runAndWait()
+            return {"op": "tts", "ok": True, "engine": "pyttsx3",
+                    "voices": len(voices), "out": out}
+        engine.say(text)
+        engine.runAndWait()
+        return {"op": "tts", "ok": True, "engine": "pyttsx3", "voices": len(voices), "played": True}
+    except Exception as e:
+        return {"op": "tts", "ok": False, "reason": str(e)}
 
 
 OPS = {"read_pdf": read_pdf, "read_xlsx": read_xlsx, "read_text": read_text,
-       "wav_info": wav_info, "transcribe": transcribe_stub}
+       "wav_info": wav_info, "transcribe": transcribe_stub, "tts": tts_speak}
 
 
 def main():
     if len(sys.argv) < 3 or sys.argv[1] not in OPS:
         print(json.dumps({"ok": False, "error": "op/args invalidos", "ops": list(OPS.keys())}))
         sys.exit(2)
+    op = sys.argv[1]
     try:
-        res = OPS[sys.argv[1]](sys.argv[2])
+        if op == "tts":
+            res = tts_speak(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)
+        else:
+            res = OPS[op](sys.argv[2])
         res.setdefault("ok", True)
         print(json.dumps(res))
     except Exception as e:

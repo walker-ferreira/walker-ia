@@ -9,6 +9,12 @@
 
 ### (próxima entrada)
 
+### 02/12/2026 15:30 — WALKER 7.0 (branch feat/v7-0-unified-studio, base = overnight 6.0)
+- 6.1 Estabilização: PR #2 OPEN; 237 testes OK; .env NÃO versionado; 1 "segredo" é fixture fake de teste (redaction); registry de capacidades integrado ao Master + /api/studio/capabilities. 241 testes.
+- 6.2 Walker Studio: nova aba Studio (capabilities/game/creative/fullstack) conectada ao backend real. 241.
+- 6.3 Multimodal voz: TTS real offline pyttsx3/SAPI5 (WAV 88KB gerado); STT pending honesto. 242.
+- 6.4 Creative 3D: generate3DModel procedural OBJ real (cube/sphere/pyramid/dragon_egg) + endpoint /api/creative/3d; Blender/FFmpeg ausentes=pending. 244.
+
 ### 02/12/2026 03:10 — Desafios de autonomia + SKY HATCH
 - Desafio A (IA real): Walker gerou app full-stack (10 arquivos: server.js 1028b, public/*, db.js, src/db/connection.js, tests). Status partial, 153s.
 - Desafio D: bug introduzido (Players:connect) → Self-Healing corrigiu (healed=true, 1 tentativa, arquivo alterado).

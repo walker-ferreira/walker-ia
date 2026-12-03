@@ -668,6 +668,24 @@ async function handleRequest(req, res) {
     }
   }
 
+  // Escrita de arquivo restrita ao workspace (editor)
+  if (pathname === '/api/fs/write' && req.method === 'POST') {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const root = resolveWorkspaceRoot();
+    try {
+      const { path: rel, content } = await parseJsonBody(req);
+      if (!rel) return sendJson(res, 400, { error: 'path obrigatorio.' });
+      const file = path.resolve(root, rel);
+      if (!file.startsWith(root) && file !== root) return sendJson(res, 403, { error: 'Fora do workspace.' });
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, String(content ?? ''), 'utf-8');
+      return sendJson(res, 200, { ok: true, path: rel });
+    } catch (err) {
+      return sendJson(res, 500, { error: err.message });
+    }
+  }
+
   // 11. Memória Inteligente
   if (pathname === '/api/memory' && req.method === 'GET') {
     return sendJson(res, 200, orchestrator.memory.getSummary());

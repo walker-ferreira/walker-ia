@@ -19,12 +19,46 @@ export default function App() {
   const [model, setModel] = useState('auto');
   const [status, setStatus] = useState<StatusData>({ running: false, paused: false, activeMode: 'AUTOFREE', activeModel: 'auto', agents: [], tasks: [] });
   const editorRef = useRef<EditorHandle | null>(null);
+  const [currentFile, setCurrentFile] = useState<string | null>(null);
+  const [saveState, setSaveState] = useState<'saved' | 'dirty' | 'saving'>('saved');
   const [explorerW, setExplorerW] = useState(240);
   const [agentsW, setAgentsW] = useState(300);
   const [bottomH, setBottomH] = useState(200);
   const [leftTab, setLeftTab] = useState<'files' | 'conv'>('files');
   const [activeSession, setActiveSession] = useState<string | null>(null);
   const [sessionNonce, setSessionNonce] = useState(0);
+
+  // persistência de layout
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('walker:layout');
+      if (raw) {
+        const l = JSON.parse(raw);
+        if (l.explorerW) setExplorerW(l.explorerW);
+        if (l.agentsW) setAgentsW(l.agentsW);
+        if (l.bottomH) setBottomH(l.bottomH);
+        if (l.collapsed != null) setCollapsed(l.collapsed);
+      }
+    } catch {}
+  }, []);
+  useEffect(() => {
+    try { localStorage.setItem('walker:layout', JSON.stringify({ explorerW, agentsW, bottomH, collapsed })); } catch {}
+  }, [explorerW, agentsW, bottomH, collapsed]);
+
+  const saveFile = useCallback(async () => {
+    if (!currentFile || !editorRef.current) return;
+    setSaveState('saving');
+    try {
+      await api('/api/fs/write', { method: 'POST', body: JSON.stringify({ path: currentFile, content: editorRef.current.getValue() }) });
+      setSaveState('saved');
+    } catch { setSaveState('dirty'); }
+  }, [currentFile]);
+
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveFile(); } };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [saveFile]);
 
   useEffect(() => {
     let alive = true;
@@ -44,6 +78,8 @@ export default function App() {
       const lang: Record<string, string> = { js: 'javascript', ts: 'typescript', py: 'python', lua: 'lua', luau: 'lua', json: 'json', md: 'markdown', html: 'html', css: 'css' };
       editorRef.current?.setLanguage(lang[ext] || 'plaintext');
       editorRef.current?.setValue(d.content || '');
+      setCurrentFile(path);
+      setSaveState('saved');
       setView('editor');
     }).catch(() => {});
   }, []);
@@ -69,7 +105,16 @@ export default function App() {
         <main className="flex-1 min-w-0 flex flex-col">
           <div className="flex-1 min-h-0 relative">
             {view === 'chat' && <ChatView mode={mode} model={model} loadSessionId={activeSession} loadNonce={sessionNonce} />}
-            {view === 'editor' && <EditorView onReady={h => (editorRef.current = h)} />}
+            {view === 'editor' && (
+              <div className="flex flex-col h-full">
+                <div className="flex items-center gap-2 px-3 h-9 border-b border-border bg-bg-elev text-[11px] shrink-0">
+                  <span className="text-text-muted truncate">{currentFile || 'sem arquivo'}</span>
+                  <span className={`text-[10px] ${saveState === 'dirty' ? 'text-amber' : saveState === 'saving' ? 'text-purple' : 'text-emerald'}`}>{saveState === 'dirty' ? '● modificado' : saveState === 'saving' ? 'salvando...' : 'salvo'}</span>
+                  <button onClick={saveFile} className="ml-auto px-2 py-0.5 rounded-sm bg-panel border border-border text-text-muted hover:border-purple hover:text-purple">Salvar (Ctrl+S)</button>
+                </div>
+                <div className="flex-1 min-h-0"><EditorView onReady={h => (editorRef.current = h)} /></div>
+              </div>
+            )}
             {view === 'browser' && <BrowserView />}
             {view === 'view3d' && <View3DView />}
             {view === 'studio' && <StudioView />}

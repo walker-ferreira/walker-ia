@@ -120,7 +120,7 @@ export class MetricsCollector {
       alerts: this.alerts.slice(-15),
       recovery: failureRecovery.getStatus(),
       auditEntries: auditLogger.readRecent(10),
-      resources: resilienceManager.getResourceMetrics(),
+      resources: { ...resilienceManager.getResourceMetrics(), adaptiveConcurrency: resilienceManager.computeAdaptiveConcurrency(3) },
       providers: providerManager.detectProviders(),
       freeModels: providerManager.detectFreeModels(),
       budget: providerManager.budget,

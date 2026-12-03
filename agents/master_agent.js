@@ -29,6 +29,7 @@ import { AgentPool } from '../core/agent_pool.js';
 import { validateProject } from '../roblox/project_validator.js';
 import { auditLogger } from '../core/audit_logger.js';
 import { decomposeCommand, resolveDependencies } from '../core/task_decomposer.js';
+import { interpretCommand } from '../core/command_interpreter.js';
 import { failureRecovery } from '../core/failure_recovery.js';
 import { selectBestModel } from '../core/smart_model_selector.js';
 import { metricsCollector } from '../core/metrics_collector.js';
@@ -36,7 +37,6 @@ import { selectAgents } from '../core/agent_registry.js';
 import { SelfHealingCycle } from '../core/self_healing.js';
 import { providerManager } from '../core/provider_manager.js';
 import ProjectMemory from '../core/project_memory.js';
-import { aiCache } from '../core/ai_cache.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -77,11 +77,52 @@ export class MasterAgent extends BaseAgent {
     return list;
   }
 
+  /**
+   * FASE 5.0: Avaliação crítica dos resultados produzidos.
+   * Combina evidências determinísticas (testes, achados, arquivos) com uma
+   * estratégia de replanejamento quando a abordagem inicial não bastou.
+   */
+  evaluateCritically(report, contextBus) {
+    const failed = report.testSummary?.failed || 0;
+    const passed = report.testSummary?.passed || 0;
+    const total = report.testSummary?.total || 0;
+    const files = contextBus.getAllFiles().length;
+    const blocking = contextBus.findings.filter(
+      f => !f.resolved && (f.severity === 'critical' || f.severity === 'error')
+    ).length;
+
+    let verdict = 'solid';
+    let replanNeeded = false;
+    let replanStrategy = null;
+
+    if (report.finalStatus === 'failed' || failed > 0 || blocking > 0) {
+      verdict = 'insufficient';
+      replanNeeded = true;
+      if (failed > 0 && files === 0) {
+        replanStrategy = 'Nenhuma geração aplicada e há testes falhando: simplificar o escopo e regenerar com modelo mais capaz (PRO/ULTRA).';
+      } else if (blocking > 0) {
+        replanStrategy = 'Achados bloqueantes persistem: revisar o código gerado com foco nos erros críticos antes de retestar.';
+      } else {
+        replanStrategy = 'Testes falhando após correções: decompor o comando em subtarefas menores e corrigir incrementalmente.';
+      }
+    } else if (report.finalStatus === 'partial' || report.pendingWarnings > 0) {
+      verdict = 'acceptable_with_warnings';
+      replanStrategy = 'Resultado parcial: preencher avisos pendentes em uma próxima passada.';
+    } else if (total > 0 && passed === total && files > 0) {
+      verdict = 'solid';
+    }
+
+    return { verdict, replanNeeded, replanStrategy, evidence: { failed, passed, total, files, blocking } };
+  }
+
   async executeCommand(commandText, contextBus, options = {}) {
     const shortTitle = commandText.length > 90 ? `${commandText.slice(0, 90)}...` : commandText;
     const taskId = `task_${Date.now()}`;
     const workspaceRoot = resolveWorkspaceRoot(options.workspaceRoot);
-    const taskQueue = new TaskQueue(workspaceRoot, { maxConcurrency: options.maxConcurrency || 3 });
+    // FASE 5.0: concorrência adaptativa conforme RAM/CPU disponíveis
+    const adaptiveConcurrency = options.maxConcurrency
+      || resilienceManager.computeAdaptiveConcurrency(3);
+    const taskQueue = new TaskQueue(workspaceRoot, { maxConcurrency: adaptiveConcurrency });
     const sharedMemory = new SharedMemory(workspaceRoot);
     this.taskQueue = taskQueue;
     this.sharedMemory = sharedMemory;
@@ -92,9 +133,10 @@ export class MasterAgent extends BaseAgent {
       throw new Error(securityCheck.reason);
     }
 
-    const resolvedMode = (options.intent && options.intent.mode) ? options.intent.mode : modelRouter.resolveMode(options.mode || 'AUTO', commandText);
+    // FASE 5.0: interpretação de linguagem natural (classificador + refinamento por IA)
+    const intent = options.intent || await interpretCommand(commandText, aiConnector);
+    const resolvedMode = (intent && intent.mode) ? intent.mode : modelRouter.resolveMode(options.mode || 'AUTO', commandText);
     const preferredModel = options.model || 'auto';
-    const intent = options.intent || null;
     const taskCtx = resilienceManager.createTaskContext(taskId, shortTitle, options.timeoutMs || 180_000);
 
     // FASE 4.5: Decomposição de comandos complexos em subtarefas
@@ -123,12 +165,16 @@ export class MasterAgent extends BaseAgent {
     // FASE 4.6: Memória persistente por projeto (decisões, erros, soluções)
     const projectId = resolveProjectId({ owner: options.owner, repo: options.repo });
     const projectMemory = new ProjectMemory(projectId);
+    // FASE 5.0: recupera soluções comprovadas para o contexto de planejamento
+    const provenSolutions = projectMemory.getProvenSolutions(commandText.slice(0, 200));
 
     // FASE 4.6: Verifica orçamento antes de operações de IA
     const budgetCheck = providerManager.checkBudget();
     if (!budgetCheck.allowed) {
       auditLogger.log('MASTER_AGENT', 'budget_blocked', 'warning', { reason: budgetCheck.reason });
     }
+    // FASE 5.0: modelos gratuitos disponíveis (prioriza custo zero quando orçamento apertado)
+    const freeModels = providerManager.detectFreeModels();
 
     return this.run(`Executar [${resolvedMode}]: "${shortTitle}"`, async () => {
       const startTime = Date.now();
@@ -269,8 +315,12 @@ export class MasterAgent extends BaseAgent {
               ]);
               report.aiAnalysis = `### Plano Arquitetural\n${archReply}\n\n### Auditoria Paralela\n${secReply}`;
             } else {
+              const provenCtx = provenSolutions.length
+                ? `\nSoluções comprovadas anteriores: ${provenSolutions.slice(0, 5).map(s => s.solution).join(' | ')}`
+                : '';
+              const agentsCtx = `\nAgentes especialistas selecionados: ${agentSelection.agents.join(', ')}`;
               report.aiAnalysis = await aiConnector.generateText({
-                prompt: `Comando: ${commandText.slice(0, 12000)}\nArquivos no contexto: ${filesSummary || 'nenhum'}\nProjetos em memória: ${relevantMemory.relevantProjects.map(p => p.name).join(', ') || 'nenhum'}`,
+                prompt: `Comando: ${commandText.slice(0, 12000)}\nArquivos no contexto: ${filesSummary || 'nenhum'}\nProjetos em memória: ${relevantMemory.relevantProjects.map(p => p.name).join(', ') || 'nenhum'}${provenCtx}${agentsCtx}`,
                 systemPrompt,
                 mode: resolvedMode,
                 preferredModel,
@@ -585,6 +635,19 @@ export class MasterAgent extends BaseAgent {
         report.failureReason = verdict.failureReason;
         report.note = verdict.note;
 
+        // FASE 5.0: avaliação crítica dos resultados + replanejamento (limitado)
+        // Não depende só de heurística: gera veredito crítico e, se falhou,
+        // registra um plano de replanejamento na memória para a próxima tentativa.
+        const critical = this.evaluateCritically(report, contextBus);
+        report.criticalEvaluation = critical;
+        if (report.finalStatus !== 'success' && critical.replanNeeded) {
+          projectMemory.recordDecision(
+            `Replanejamento ${taskId}`,
+            critical.replanStrategy
+          );
+          auditLogger.log('MASTER_AGENT', 'replan_suggested', 'warning', { taskId, strategy: critical.replanStrategy });
+        }
+
         const fixCount = report.fixesSummary?.appliedFixesCount || 0;
         const passTotal = `${report.testSummary?.passed || 0}/${report.testSummary?.total || 0}`;
         const summaryText = report.finalStatus === 'success'
@@ -628,8 +691,15 @@ export class MasterAgent extends BaseAgent {
         // FASE 4.5: Métricas para dashboard
         report.decomposition = { subtasks: subtasks.map(s => ({ id: s.id, title: s.title, agent: s.agent })) };
         report.modelSelection = { provider: modelSelection.provider, model: modelSelection.model, reason: modelSelection.reason };
+        // FASE 5.0: transparência de seleção de agentes, orçamento e memória
+        report.agentSelection = { agents: agentSelection.agents, primary: agentSelection.primary };
+        report.budget = { allowed: budgetCheck.allowed, reason: budgetCheck.reason || null, freeModels };
+        report.memoryUsed = { provenSolutions: provenSolutions.length };
         metricsCollector.recordExecution(report);
         failureRecovery.recordSuccess({ agent: 'MASTER_AGENT', action: 'pipeline' });
+
+        // FASE 5.0: limpeza de memória após conclusão da tarefa
+        resilienceManager.requestMemoryCleanup();
 
         eventBus.emitEvent('pipeline:completed', report);
         return report;

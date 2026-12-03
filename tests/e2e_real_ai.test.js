@@ -14,6 +14,10 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert';
 import { aiConnector } from '../connectors/ai_connector.js';
 
+// FASE 5.0: E2E valida respostas REAIS dos provedores — bypass do cache
+// para não receber valor armazenado em execuções anteriores.
+aiConnector.cacheEnabled = false;
+
 const E2E_TIMEOUT = 90_000;
 
 function isExternalLimit(err) {

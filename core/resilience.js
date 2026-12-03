@@ -356,6 +356,45 @@ export class ResilienceManager {
       queueSize: this.taskQueue.length
     };
   }
+
+  /**
+   * FASE 5.0: Concorrência adaptativa baseada nos recursos reais disponíveis.
+   * Reduz o paralelismo quando há pouca RAM livre ou CPU saturada, evitando
+   * pressão de memória (ex.: sistema com 89-91% de RAM usada).
+   * @param {number} requested - concorrência desejada (padrão 3)
+   * @returns {number} concorrência segura (1..requested)
+   */
+  computeAdaptiveConcurrency(requested = 3) {
+    const freeGB = os.freemem() / 1024 / 1024 / 1024;
+    const totalGB = os.totalmem() / 1024 / 1024 / 1024;
+    const usedPct = (1 - os.freemem() / os.totalmem()) * 100;
+    const cores = Math.max(1, os.cpus().length);
+    let cap = requested;
+    // Teto por CPU: não exceder ~1 tarefa por 2 cores lógicas
+    cap = Math.min(cap, Math.max(1, Math.floor(cores / 2) + 1));
+    // Pressão de memória: <1GB livre => 1; <2GB => 2; senão mantém
+    if (freeGB < 1 || usedPct > 90) cap = Math.min(cap, 1);
+    else if (freeGB < 2 || usedPct > 80) cap = Math.min(cap, 2);
+    // Respeita pausa
+    if (this.paused) cap = Math.min(cap, 1);
+    return Math.max(1, Math.min(requested, cap));
+  }
+
+  /**
+   * FASE 5.0: Limpeza de memória do processo após tarefas concluídas.
+   * Força GC (quando disponível via --expose-gc) e poda histórico em memória.
+   */
+  requestMemoryCleanup() {
+    try {
+      if (global.gc) global.gc();
+    } catch {}
+    // Poda estruturas em memória que crescem sem limite
+    try {
+      if (this.taskQueue && this.taskQueue.length > 200) {
+        this.taskQueue = this.taskQueue.slice(-200);
+      }
+    } catch {}
+  }
 }
 
 export const resilienceManager = new ResilienceManager();

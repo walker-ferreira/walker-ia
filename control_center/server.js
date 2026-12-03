@@ -754,6 +754,12 @@ async function handleRequest(req, res) {
     return sendJson(res, 200, clearSession());
   }
 
+  // 20d. Resource monitor (Fase 8.1 P5) — snapshot + processos pesados
+  if (pathname === '/api/resources' && req.method === 'GET') {
+    const m = await import('../core/resource_monitor.js');
+    return sendJson(res, 200, { snapshot: m.getResourceSnapshot(), heavy: m.listHeavyProcesses(), canStartHeavy: m.canStartHeavy() });
+  }
+
   // 20. Computer Use (Fase 6.5) — emergency stop sempre disponível
   if (pathname === '/api/computer/emergency' && req.method === 'POST') {
     const { emergencyStop } = await import('../core/computer_use.js');

@@ -5,7 +5,7 @@ import remarkGfm from 'remark-gfm';
 import { api, streamChat } from '../api';
 import type { ChatMessage, ConversationMessage } from '../types';
 
-interface Props { mode: string; model: string; }
+interface Props { mode: string; model: string; loadSessionId?: string | null; loadNonce?: number; }
 
 const SUGGESTIONS = [
   'Crie um sistema de inventário em Luau para Roblox',
@@ -17,7 +17,7 @@ const SUGGESTIONS = [
 let seq = 0;
 const uid = () => `m${Date.now()}_${seq++}`;
 
-export default function ChatView({ mode, model }: Props) {
+export default function ChatView({ mode, model, loadSessionId, loadNonce }: Props) {
   const [msgs, setMsgs] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -28,6 +28,13 @@ export default function ChatView({ mode, model }: Props) {
   const recRef = useRef<any>(null);
 
   useEffect(() => { if (boxRef.current) boxRef.current.scrollTop = boxRef.current.scrollHeight; }, [msgs]);
+
+  useEffect(() => {
+    if (!loadSessionId) return;
+    api<{ messages: ConversationMessage[] }>(`/api/conversations/session/messages?id=${encodeURIComponent(loadSessionId)}`)
+      .then(d => setMsgs((d.messages || []).map(h => ({ id: uid(), role: h.role === 'assistant' ? 'assistant' : 'user', text: h.text, meta: h.model ? `Modelo: ${h.model}` : undefined }))))
+      .catch(() => {});
+  }, [loadSessionId, loadNonce]);
 
   const send = async (preset?: string) => {
     const text = (preset ?? input).trim();

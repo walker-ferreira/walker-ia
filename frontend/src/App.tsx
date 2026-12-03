@@ -5,6 +5,7 @@ import ChatView from './components/ChatView';
 import EditorView, { EditorHandle } from './components/EditorView';
 import TerminalView from './components/TerminalView';
 import ExplorerView from './components/ExplorerView';
+import ConversationsPanel from './components/ConversationsPanel';
 import AgentsPanel from './components/AgentsPanel';
 import { BrowserView, View3DView, StudioView, ModelsView, AuditView, SettingsView } from './components/SecondaryViews';
 import { api } from './api';
@@ -20,6 +21,9 @@ export default function App() {
   const [explorerW, setExplorerW] = useState(240);
   const [agentsW, setAgentsW] = useState(300);
   const [bottomH, setBottomH] = useState(200);
+  const [leftTab, setLeftTab] = useState<'files' | 'conv'>('files');
+  const [activeSession, setActiveSession] = useState<string | null>(null);
+  const [sessionNonce, setSessionNonce] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -50,12 +54,20 @@ export default function App() {
       <div className="flex flex-1 min-h-0">
         <Sidebar view={view} onView={setView} collapsed={collapsed} onToggle={() => setCollapsed(c => !c)} />
         <div style={{ width: explorerW }} className="hidden md:flex flex-col border-r border-border shrink-0 min-w-[160px] max-w-[420px]">
-          <ExplorerView onOpen={openFile} />
+          <div className="flex items-center gap-1 px-2 h-9 border-b border-border bg-bg-elev text-[11px] shrink-0">
+            <button onClick={() => setLeftTab('files')} className={`px-2 py-1 rounded-sm ${leftTab === 'files' ? 'text-purple bg-purple/10' : 'text-text-muted'}`}>Arquivos</button>
+            <button onClick={() => setLeftTab('conv')} className={`px-2 py-1 rounded-sm ${leftTab === 'conv' ? 'text-purple bg-purple/10' : 'text-text-muted'}`}>Conversas</button>
+          </div>
+          <div className="flex-1 min-h-0">
+            {leftTab === 'files'
+              ? <ExplorerView onOpen={openFile} />
+              : <ConversationsPanel activeId={activeSession} onLoad={id => { setActiveSession(id); setSessionNonce(n => n + 1); setView('chat'); }} />}
+          </div>
         </div>
         <Splitter orientation="v" onDrag={dx => setExplorerW(w => clamp(w + dx, 160, 420))} />
         <main className="flex-1 min-w-0 flex flex-col">
           <div className="flex-1 min-h-0 relative">
-            {view === 'chat' && <ChatView mode={mode} model={model} />}
+            {view === 'chat' && <ChatView mode={mode} model={model} loadSessionId={activeSession} loadNonce={sessionNonce} />}
             {view === 'editor' && <EditorView onReady={h => (editorRef.current = h)} />}
             {view === 'browser' && <BrowserView />}
             {view === 'view3d' && <View3DView />}

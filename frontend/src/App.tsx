@@ -7,6 +7,7 @@ import TerminalView from './components/TerminalView';
 import ExplorerView from './components/ExplorerView';
 import ConversationsPanel from './components/ConversationsPanel';
 import AgentsPanel from './components/AgentsPanel';
+import BottomPanel from './components/BottomPanel';
 import { BrowserView, View3DView, StudioView, ModelsView, AuditView, SettingsView } from './components/SecondaryViews';
 import { api } from './api';
 import type { StatusData } from './types';
@@ -78,11 +79,7 @@ export default function App() {
           </div>
           <Splitter orientation="h" onDrag={dy => setBottomH(h => clamp(h - dy, 120, 480))} />
           <div style={{ height: bottomH }} className="border-t border-border bg-bg-elev shrink-0 flex flex-col min-h-[120px] max-h-[480px]">
-            <div className="flex items-center gap-1 px-2 h-8 border-b border-border text-[11px] text-text-muted shrink-0">
-              <span className="px-2 py-1 text-text border-b-2 border-purple">Terminal</span>
-              <span className="px-2 py-1">Logs</span><span className="px-2 py-1">Problemas</span><span className="px-2 py-1">Git</span>
-            </div>
-            <div className="flex-1 min-h-0"><TerminalView /></div>
+            <BottomPanel />
           </div>
         </main>
         <div style={{ width: agentsW }} className="hidden xl:flex flex-col border-l border-border shrink-0 min-w-[220px] max-w-[460px]">

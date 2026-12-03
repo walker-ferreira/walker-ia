@@ -10,6 +10,7 @@ import { resolveProjectId } from '../core/authorization.js';
 import { resolveWorkspaceRoot } from '../core/workspace.js';
 import { eventBus } from '../core/events.js';
 import { getAuthToken, getTokenPath, isAuthorizedRequest, isAllowedHost } from '../core/auth.js';
+import { execSync } from 'node:child_process';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -724,6 +725,25 @@ async function handleRequest(req, res) {
     const limit = Number(parsedUrl.searchParams.get('limit') || 50);
     const { auditLogger } = await import('../core/audit_logger.js');
     return sendJson(res, 200, { entries: auditLogger.readRecent(limit), correlationId: auditLogger.getCorrelationId() });
+  }
+
+  // 14b2. Git status real (branch, changes) — read-only
+  if (pathname === '/api/git/status' && req.method === 'GET') {
+    try {
+      const repoRoot = path.join(__dirname, '..');
+      const run = (c) => execSync(c, { cwd: repoRoot, encoding: 'utf-8', timeout: 8000, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+      const branch = run('git rev-parse --abbrev-ref HEAD');
+      const short = run('git rev-parse --short HEAD');
+      const statusRaw = run('git status --porcelain');
+      const files = statusRaw ? statusRaw.split('\n').map(l => {
+        const code = l.slice(0, 2).trim();
+        const file = l.slice(3).trim();
+        return { code, file };
+      }) : [];
+      return sendJson(res, 200, { branch, short, files, clean: files.length === 0 });
+    } catch (e) {
+      return sendJson(res, 200, { branch: null, short: null, files: [], clean: true, error: e.message });
+    }
   }
 
   // 14c. Dashboard de métricas (Fase 4.5)

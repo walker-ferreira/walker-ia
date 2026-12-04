@@ -1,5 +1,9 @@
-import { useEffect, useState } from 'react';
-import { Cpu, MemoryStick, CircuitBoard, Plug, Coins, Pause, Square, Bell, Settings, GitBranch } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Cpu, MemoryStick, CircuitBoard, Plug, Coins, Pause, Square, Settings,
+  Play, RotateCcw, Bell, ChevronDown, Zap, Brain, Server, Network,
+  Activity, Database, GitBranch, Monitor, Thermometer
+} from 'lucide-react';
 import { api } from '../api';
 import type { ResourcesData, StatusData } from '../types';
 
@@ -10,31 +14,65 @@ interface Props {
   onModel: (m: string) => void;
   onPause: () => void;
   onStop: () => void;
+  onRun: () => void;
   onSettings: () => void;
+  running: boolean;
+  autonomy: string;
 }
 
 const MODES = ['AUTOFREE', 'AUTO', 'FAST', 'SMART', 'PRO', 'ULTRA', 'AUTONOMOUS', 'GAME_DEV', 'MULTI_AGENT'];
+const AUTONOMY_LEVELS = ['low', 'medium', 'high', 'full'];
 
-export default function Topbar({ mode, model, onMode, onModel, onPause, onStop, onSettings }: Props) {
-  const [m, setM] = useState({ cpu: '0%', ram: '0%', gpu: '0MB', api: '0/0', tok: '0' });
-  const [status, setStatus] = useState('Iniciando...');
-  const [busy, setBusy] = useState(false);
+export default function Topbar({
+  mode, model, onMode, onModel, onPause, onStop, onRun, onSettings,
+  running, autonomy
+}: Props) {
+  const [metrics, setMetrics] = useState({
+    cpu: '0%', ram: '0%', vram: '0MB', temp: 'N/D',
+    providers: '0/0', tokens: '0', latency: '0ms'
+  });
   const [models, setModels] = useState<{ id: string; label?: string }[]>([]);
+  const [providerHealth, setProviderHealth] = useState<Record<string, { configured: boolean; healthy: boolean }>>({});
+  const [modeOpen, setModeOpen] = useState(false);
+  const [modelOpen, setModelOpen] = useState(false);
+  const [autonomyOpen, setAutonomyOpen] = useState(false);
+  const [projectOpen, setProjectOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setModeOpen(false); setModelOpen(false); setAutonomyOpen(false); setProjectOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   useEffect(() => {
     let alive = true;
     const tick = async () => {
       try {
-        const r = await api<ResourcesData>('/api/resources');
-        const s = r.snapshot || {};
+        const [res, prov] = await Promise.all([
+          api<ResourcesData>('/api/resources'),
+          api<any>('/api/providers/optimized').catch(() => ({ providers: {} }))
+        ]);
+        const s = res.snapshot || {};
         const cpu = s.cpu ? Math.min(100, Math.round((s.cpu.loadAvg || 0) / (s.cpu.cores || 1) * 100)) : 0;
         const ram = s.ram?.usedPct ?? 0;
         const vram = s.vram?.usableMB ?? s.gpu?.vramMB ?? 0;
-        let apis = '0/0';
-        try { const p: any = await api('/api/providers/optimized'); const ks = Object.keys(p.providers || {}); apis = `${ks.filter(k => p.providers[k].configured).length}/${ks.length}`; } catch {}
-        let tok = '0';
-        try { const st: any = await api('/api/status'); tok = String(st.aiUsage?.totalTokens ?? st.aiUsage?.total ?? 0); setStatus(st.running ? 'Executando...' : 'Pronto'); setBusy(st.running); } catch {}
-        if (alive) setM({ cpu: cpu + '%', ram: Math.round(ram) + '%', gpu: Math.round(vram) + 'MB', api: apis, tok });
+        const temp = s.gpu?.temperature ?? 'N/D';
+        const ks = Object.keys(prov.providers || {});
+        const configured = ks.filter(k => prov.providers[k].configured).length;
+        const healthy = ks.filter(k => prov.providers[k].healthy !== false).length;
+        const health: Record<string, { configured: boolean; healthy: boolean }> = {};
+        ks.forEach(k => { health[k] = { configured: prov.providers[k].configured, healthy: prov.providers[k].healthy !== false }; });
+        const tok = String((await api<any>('/api/status')).aiUsage?.totalTokens ?? 0);
+        if (alive) {
+          setMetrics({ cpu: cpu + '%', ram: Math.round(ram) + '%', vram: Math.round(vram) + 'MB', temp: temp === 'N/D' ? 'N/D' : temp + '°C',
+            providers: `${configured}/${ks.length}`, tokens: tok, latency: '0ms' });
+          setProviderHealth(health);
+        }
       } catch {}
     };
     tick();
@@ -43,42 +81,170 @@ export default function Topbar({ mode, model, onMode, onModel, onPause, onStop, 
     return () => { alive = false; clearInterval(id); };
   }, []);
 
+  const Metric = ({ icon, value, label, color, trend }: { icon: React.ReactNode; value: string; label: string; color?: string; trend?: string }) => (
+    <div className="flex items-center gap-2 px-3 py-1.5 bg-panel/50 border border-border/50 rounded-lg hover:bg-panel/80 transition-colors group"
+         title={label}>
+      <span className={`text-[12px] ${color || 'text-purple-400'}`}>{icon}</span>
+      <div className="flex flex-col">
+        <span className="font-mono text-sm font-semibold text-text tabular-nums">{value}</span>
+        <span className="text-[10px] text-text-dim">{label}</span>
+      </div>
+      {trend && <span className="text-[10px] text-success ml-auto">{trend}</span>}
+    </div>
+  );
+
+  const DropdownTrigger = ({ children, open, onClick }: { children: React.ReactNode; open: boolean; onClick: () => void }) => (
+    <button onClick={onClick} className={`flex items-center gap-1.5 px-3 py-1.5 bg-panel border border-border rounded-lg text-sm text-text transition-all hover:border-purple-500/50 ${open && 'border-purple-500/50 bg-purple-500/10'}`}>
+      {children}
+      <ChevronDown size={12} className={`${open ? 'rotate-180' : ''} transition-transform text-text-dim`} />
+    </button>
+  );
+
+  const DropdownMenu = ({ open, children, align = 'right' }: { open: boolean; children: React.ReactNode; align?: 'left' | 'right' }) => (
+    <div className={`absolute top-full ${align === 'right' ? 'right-0' : 'left-0'} mt-1.5 w-[220px] dropdown animate-slide-down`} style={{ display: open ? 'block' : 'none' }}>
+      {children}
+    </div>
+  );
+
+  const DropdownItem = ({ onClick, children, icon, active, danger }: { onClick: () => void; children: React.ReactNode; icon?: React.ReactNode; active?: boolean; danger?: boolean }) => (
+    <button onClick={onClick} className={`dropdown-item flex items-center gap-2 ${active ? 'bg-purple-500/10 text-purple-300' : ''} ${danger ? 'text-red-400' : ''}`}>
+      {icon && <span className="w-4 h-4">{icon}</span>}
+      {children}
+    </button>
+  );
+
   return (
-    <header className="flex items-center gap-3 h-12 px-3 bg-bg-elev border-b border-border shrink-0">
+    <header className="relative h-14 px-4 bg-bg-elev/80 backdrop-blur-sm border-b border-border shrink-0 flex items-center justify-between gap-4">
+      {/* Left: Logo + Project */}
+      <div className="flex items-center gap-3">
+        <div className="relative">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-600 to-purple-700 flex items-center justify-center font-extrabold text-white text-lg shadow-glow">
+            W
+          </div>
+          <span className="absolute -bottom-1 -right-1 w-3 h-3 rounded-full bg-success border-2 border-bg-elev" title="Online" />
+        </div>
+        <div className="hidden sm:block">
+          <div className="font-extrabold text-base tracking-tight bg-gradient-to-r from-white to-purple-300 bg-clip-text text-transparent">
+            WALKER <span className="text-purple-400">IA</span>
+          </div>
+          <div className="text-[10px] text-text-dim">Autonomous Intelligence Studio · <span className="text-purple-400 font-medium">8.1</span></div>
+        </div>
+
+        <div className="divider-v hidden sm:block h-6 mx-2" />
+
+        {/* Project Selector */}
+        <div className="relative">
+          <DropdownTrigger open={projectOpen} onClick={() => setProjectOpen(!projectOpen)}>
+            <GitBranch size={13} />
+            <span className="hidden md:inline font-medium text-text">SKY-HATCH-LEGENDS</span>
+          </DropdownTrigger>
+          <DropdownMenu open={projectOpen} align="left">
+            <DropdownItem icon={<GitBranch size={13} />} onClick={() => { setProjectOpen(false); }}>SKY-HATCH-LEGENDS</DropdownItem>
+            <DropdownItem onClick={() => { setProjectOpen(false); }}>Novo Projeto...</DropdownItem>
+          </DropdownMenu>
+        </div>
+      </div>
+
+      {/* Center: Metrics */}
+      <div className="flex-1 flex items-center justify-center gap-2 hidden lg:flex">
+        <Metric icon={<Cpu size={13} />} value={metrics.cpu} label="CPU" color="text-purple-400" />
+        <Metric icon={<MemoryStick size={13} />} value={metrics.ram} label="RAM" color="text-blue-400" />
+        <Metric icon={<CircuitBoard size={13} />} value={metrics.vram} label="VRAM" color="text-green-400" />
+        <Metric icon={<Thermometer size={13} />} value={metrics.temp} label="TEMP" color="text-amber-400" />
+        <Metric icon={<Plug size={13} />} value={metrics.providers} label="APIs" color="text-cyan-400" />
+        <Metric icon={<Coins size={13} />} value={metrics.tokens} label="Tokens" color="text-purple-300" />
+      </div>
+
+      {/* Right: Mode, Model, Autonomy, Providers, Controls */}
       <div className="flex items-center gap-2">
-        <div className="w-7 h-7 rounded-md bg-gradient-to-br from-purple to-purple-2 flex items-center justify-center font-extrabold text-white text-sm shadow-lg">W</div>
-        <div className="font-extrabold text-sm tracking-wide">WALKER <span className="text-purple">IA</span> <em className="text-[10px] text-purple not-italic">8.1</em></div>
+        {/* Mode */}
+        <div className="relative">
+          <DropdownTrigger open={modeOpen} onClick={() => { setModeOpen(!modeOpen); setModelOpen(false); setAutonomyOpen(false); }}>
+            <Zap size={13} className="text-amber-400" />
+            <span className="hidden md:inline font-medium">{mode === 'AUTOFREE' ? 'AUTO FREE' : mode}</span>
+          </DropdownTrigger>
+          <DropdownMenu open={modeOpen}>
+            {MODES.map(m => (
+              <DropdownItem key={m} active={mode === m} onClick={() => { onMode(m); setModeOpen(false); }}>
+                {m === 'AUTOFREE' ? 'AUTO FREE' : m}
+              </DropdownItem>
+            ))}
+          </DropdownMenu>
+        </div>
+
+        {/* Model */}
+        <div className="relative hidden xl:block">
+          <DropdownTrigger open={modelOpen} onClick={() => { setModelOpen(!modelOpen); setModeOpen(false); setAutonomyOpen(false); }}>
+            <Brain size={13} className="text-purple-400" />
+            <span className="font-medium max-w-[140px] truncate">{model === 'auto' ? 'Automático' : model}</span>
+          </DropdownTrigger>
+          <DropdownMenu open={modelOpen} align="right">
+            <DropdownItem active={model === 'auto'} onClick={() => { onModel('auto'); setModelOpen(false); }}>Automático</DropdownItem>
+            {models.map(mm => (
+              <DropdownItem key={mm.id} active={model === mm.id} onClick={() => { onModel(mm.id); setModelOpen(false); }}>
+                {mm.label || mm.id}
+              </DropdownItem>
+            ))}
+          </DropdownMenu>
+        </div>
+
+        {/* Autonomy */}
+        <div className="relative hidden lg:block">
+          <DropdownTrigger open={autonomyOpen} onClick={() => { setAutonomyOpen(!autonomyOpen); setModeOpen(false); setModelOpen(false); }}>
+            <Server size={13} className="text-cyan-400" />
+            <span className="hidden md:inline font-medium capitalize">{autonomy}</span>
+          </DropdownTrigger>
+          <DropdownMenu open={autonomyOpen} align="right">
+            {AUTONOMY_LEVELS.map(a => (
+              <DropdownItem key={a} active={autonomy === a} onClick={() => { /* onAutonomy(a) */ setAutonomyOpen(false); }}>
+                {a.charAt(0).toUpperCase() + a.slice(1)}
+              </DropdownItem>
+            ))}
+          </DropdownMenu>
+        </div>
+
+        {/* Provider Health Indicator */}
+        <div className="hidden lg:flex items-center gap-1 px-2 py-1 bg-panel/50 border border-border/50 rounded-lg">
+          <Activity size={12} className="text-success" />
+          <span className="text-[11px] text-text-muted">Provedores</span>
+          <span className="font-mono text-xs text-success">
+            {Object.values(providerHealth).filter(h => h.configured && h.healthy).length}/
+            {Object.values(providerHealth).filter(h => h.configured).length}
+          </span>
+        </div>
+
+        {/* Notifications */}
+        <button className="w-9 h-9 rounded-lg bg-panel border border-border text-text-muted hover:border-purple-500/50 hover:text-white flex items-center justify-center transition-colors relative" title="Notificações">
+          <Bell size={18} />
+          <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-500 text-[9px] font-bold flex items-center justify-center">3</span>
+        </button>
+
+        {/* Run / Pause / Stop */}
+        <div className="flex items-center gap-1.5 ml-2">
+          {!running ? (
+            <button onClick={onRun} className="btn-primary px-5 gap-2" title="Executar (Ctrl+Enter)">
+              <Play size={15} /> <span className="hidden sm:inline">Executar</span>
+            </button>
+          ) : (
+            <>
+              <button onClick={onPause} className="btn-secondary" title="Pausar (Ctrl+P)">
+                <Pause size={15} />
+              </button>
+              <button onClick={onStop} className="btn-danger" title="Cancelar (Ctrl+C)">
+                <Square size={14} />
+              </button>
+            </>
+          )}
+          <button onClick={() => { /* resume */ }} className="btn-ghost" title="Retomar" disabled={!running}>
+            <RotateCcw size={15} className="text-text-dim" />
+          </button>
+        </div>
+
+        {/* Settings */}
+        <button onClick={onSettings} className="w-9 h-9 rounded-lg bg-panel border border-border text-text-muted hover:border-purple-500/50 hover:text-white flex items-center justify-center transition-colors" title="Configurações">
+          <Settings size={18} />
+        </button>
       </div>
-      <div className="w-px h-5 bg-border mx-1" />
-      <div className="flex items-center gap-1 text-[11px] text-text-muted px-2 py-1 border border-border rounded-md bg-panel">
-        <GitBranch size={13} /> <span>SKY-HATCH-LEGENDS</span>
-      </div>
-      <div className="flex-1" />
-      <div className="hidden lg:flex items-center gap-1.5">
-        <Metric icon={<Cpu size={13} />} v={m.cpu} t="CPU" />
-        <Metric icon={<MemoryStick size={13} />} v={m.ram} t="RAM" />
-        <Metric icon={<CircuitBoard size={13} />} v={m.gpu} t="GPU VRAM" />
-        <Metric icon={<Plug size={13} />} v={m.api} t="APIs" />
-        <Metric icon={<Coins size={13} />} v={m.tok} t="Tokens" />
-      </div>
-      <select value={mode} onChange={e => onMode(e.target.value)} className="bg-panel border border-border text-text rounded-sm px-2 py-1.5 text-xs cursor-pointer outline-none">
-        {MODES.map(x => <option key={x} value={x}>Modo: {x.replace('AUTOFREE', 'AUTO FREE')}</option>)}
-      </select>
-      <select value={model} onChange={e => onModel(e.target.value)} className="bg-panel border border-border text-text rounded-sm px-2 py-1.5 text-xs cursor-pointer outline-none max-w-[160px]">
-        <option value="auto">Modelo: Automático</option>
-        {models.map(mm => <option key={mm.id} value={mm.id}>{mm.label || mm.id}</option>)}
-      </select>
-      <div className="flex items-center gap-1.5 text-[11.5px] text-text-muted px-2.5 py-1 border border-border rounded-full bg-panel">
-        <span className={`w-2 h-2 rounded-full ${busy ? 'bg-amber' : 'bg-emerald'}`} />
-        <span className="hidden xl:inline">{status}</span>
-      </div>
-      <button onClick={onPause} title="Pausar/Retomar" className="w-8 h-8 rounded-sm bg-panel border border-border text-text-muted hover:border-purple hover:text-purple flex items-center justify-center"><Pause size={15} /></button>
-      <button onClick={onStop} title="Cancelar" className="w-8 h-8 rounded-sm bg-panel border border-border text-text-muted hover:border-rose hover:text-rose flex items-center justify-center"><Square size={14} /></button>
-      <button onClick={onSettings} title="Configurações" className="w-8 h-8 rounded-sm bg-panel border border-border text-text-muted hover:border-purple hover:text-purple flex items-center justify-center"><Settings size={15} /></button>
     </header>
   );
-}
-
-function Metric({ icon, v, t }: { icon: React.ReactNode; v: string; t: string }) {
-  return <div title={t} className="flex items-center gap-1 text-[11px] text-text-muted px-2 py-1 border border-border rounded-sm bg-panel tabular-nums"><span className="text-purple">{icon}</span>{v}</div>;
 }

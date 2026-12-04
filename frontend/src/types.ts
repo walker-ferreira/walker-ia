@@ -27,7 +27,7 @@ export interface StatusData {
 export interface ResourceSnapshot {
   ram?: { totalGB: number; freeGB: number; usedPct: number };
   cpu?: { model: string; cores: number; loadAvg: number };
-  gpu?: { vendor: string; name: string; vramMB: number };
+  gpu?: { vendor: string; name: string; vramMB: number; temperature?: number };
   vram?: { vramMB: number; usableMB: number; canRunLocalLLM: boolean };
   pressure?: string;
 }

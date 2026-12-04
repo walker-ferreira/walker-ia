@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, Suspense, lazy } from 'react';
 import { Terminal as TermIcon, ScrollText, AlertCircle, GitBranch, RefreshCw } from 'lucide-react';
-import TerminalView from './TerminalView';
 import { api } from '../api';
+
+const TerminalView = lazy(() => import('./TerminalView'));
 
 type Tab = 'terminal' | 'logs' | 'problems' | 'git';
 
 export default function BottomPanel() {
   const [tab, setTab] = useState<Tab>('terminal');
+  const Loading = () => <div className="h-full flex items-center justify-center text-text-dim">Carregando...</div>;
   return (
     <div className="flex flex-col h-full bg-bg-elev">
       <div className="flex items-center gap-0.5 px-2 h-8 border-b border-border text-[11px] text-text-muted shrink-0">
@@ -16,7 +18,7 @@ export default function BottomPanel() {
         <TabBtn id="git" tab={tab} set={setTab} icon={<GitBranch size={12} />} label="Git" />
       </div>
       <div className="flex-1 min-h-0">
-        {tab === 'terminal' && <TerminalView />}
+        {tab === 'terminal' && <Suspense fallback={<Loading />}><TerminalView /></Suspense>}
         {tab === 'logs' && <LogsView />}
         {tab === 'problems' && <ProblemsView />}
         {tab === 'git' && <GitView />}

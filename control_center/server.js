@@ -440,10 +440,27 @@ async function handleRequest(req, res) {
   }
 
   // 7. Autonomia e Configurações
+  if (pathname === '/api/autonomy' && req.method === 'GET') {
+    return sendJson(res, 200, { level: orchestrator.autonomyManager.level });
+  }
+
   if (pathname === '/api/autonomy' && req.method === 'POST') {
     const { level } = await parseJsonBody(req);
     orchestrator.autonomyManager.setLevel(level);
     return sendJson(res, 200, { success: true, level: orchestrator.autonomyManager.level });
+  }
+
+  // 7b. Aprovações pendentes
+  if (pathname === '/api/approvals' && req.method === 'GET') {
+    const approvals = Array.from(orchestrator.autonomyManager.pendingApprovals.values());
+    return sendJson(res, 200, { approvals });
+  }
+
+  if (pathname.match(/^\/api\/approvals\/[^/]+$/) && req.method === 'POST') {
+    const approvalId = pathname.split('/').pop();
+    const { approved } = await parseJsonBody(req);
+    const result = orchestrator.autonomyManager.resolveApproval(approvalId, approved);
+    return sendJson(res, 200, { success: result, approvalId });
   }
 
   if (pathname === '/api/settings' && req.method === 'POST') {
@@ -837,6 +854,36 @@ async function handleRequest(req, res) {
     const { GAME_SYSTEMS } = await import('../core/game_engine.js');
     return sendJson(res, 200, { systems: GAME_SYSTEMS });
   }
+  if (pathname === '/api/game/generate' && req.method === 'POST') {
+    try {
+      const { systemId } = await parseJsonBody(req);
+      const { generateGameSystem } = await import('../core/game_engine.js');
+      return sendJson(res, 200, generateGameSystem(systemId));
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
+  }
+  if (pathname === '/api/game/validate' && req.method === 'POST') {
+    try {
+      const { code } = await parseJsonBody(req);
+      const { execSync } = await import('node:child_process');
+      const { tmpdir } = await import('node:os');
+      const fs = await import('node:fs');
+      const path = await import('node:path');
+      const tmp = path.join(tmpdir(), 'walker_luau_' + Date.now() + '.luau');
+      fs.writeFileSync(tmp, code);
+      try {
+        execSync(`luau-analyze ${tmp}`, { stdio: 'pipe', timeout: 10000, encoding: 'utf-8' });
+        fs.unlinkSync(tmp);
+        return sendJson(res, 200, { ok: true, valid: true });
+      } catch (e) {
+        fs.unlinkSync(tmp);
+        return sendJson(res, 200, { ok: true, valid: false, error: String(e.stdout || e.stderr || e).slice(0, 500) });
+      }
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
+  }
 
   // 16. Creative Studio (Fase 5.2)
   if (pathname === '/api/creative/tools' && req.method === 'GET') {
@@ -864,6 +911,40 @@ async function handleRequest(req, res) {
       const { op, input, output, format, w, h } = await parseJsonBody(req);
       const { processVideo } = await import('../core/creative_studio.js');
       return sendJson(res, 200, processVideo(op || 'convert', input, output, { format, w, h }));
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
+  }
+
+  // 16c. Creative Image Generation (Fase 8.1) — IA real via aiConnector
+  if (pathname === '/api/creative/generate-image' && req.method === 'POST') {
+    try {
+      const { prompt, size, out } = await parseJsonBody(req);
+      const { generateImage } = await import('../core/creative_studio.js');
+      return sendJson(res, 200, await generateImage(prompt, { size, out }));
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
+  }
+
+  // 16d. Creative Image Processing (Fase 8.1) — Pillow/Python
+  if (pathname === '/api/creative/process-image' && req.method === 'POST') {
+    try {
+      const { op, input, output, ...extra } = await parseJsonBody(req);
+      const { processImage } = await import('../core/creative_studio.js');
+      return sendJson(res, 200, processImage(op, input, output, extra));
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
+  }
+
+  // 16e. Creative Assets DELETE
+  if (pathname === '/api/creative/assets' && req.method === 'DELETE') {
+    try {
+      const { id } = await parseJsonBody(req);
+      const { AssetManager } = await import('../core/creative_studio.js');
+      const am = new AssetManager();
+      return sendJson(res, 200, am.remove(id));
     } catch (err) {
       return sendJson(res, 400, { ok: false, error: err.message });
     }

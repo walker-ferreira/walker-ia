@@ -48,7 +48,10 @@ test('index.html (React) carrega bundle e tem root + token', () => {
 test('build React existe e nao e vazio', () => {
   const assetsDir = path.join(PUBLIC, 'assets');
   assert.ok(fs.existsSync(assetsDir), 'pasta assets existe');
-  const js = fs.readdirSync(assetsDir).find(f => f.endsWith('.js'));
-  assert.ok(js, 'ha bundle .js');
-  assert.ok(fs.statSync(path.join(assetsDir, js)).size > 10000, 'bundle > 10KB');
+  const jsFiles = fs.readdirSync(assetsDir).filter(f => f.endsWith('.js'));
+  assert.ok(jsFiles.length > 0, 'ha bundles .js');
+  // Verifica se o bundle principal (index-*.js) é > 10KB
+  const mainBundle = jsFiles.find(f => f.startsWith('index-'));
+  assert.ok(mainBundle, 'bundle principal index-*.js existe');
+  assert.ok(fs.statSync(path.join(assetsDir, mainBundle)).size > 10000, 'bundle principal > 10KB');
 });

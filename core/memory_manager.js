@@ -63,7 +63,7 @@ export class MemoryManager {
   }
 
   recordConversation({ role, text, mode = 'AUTO', model = 'local', sessionId = null }) {
-    const safeText = securityGuard.redactSecrets(String(text || '').slice(0, 8000));
+    const safeText = securityGuard.redactSecrets(String(text || '').slice(0, 1000000));
     const sid = sessionId || this.currentSessionId || this.createSession('Nova conversa');
     const entry = {
       id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,

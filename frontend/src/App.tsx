@@ -50,11 +50,15 @@ const PROJECTS = [
 
 export default function App() {
   const [view, setView] = useState<ExtendedViewId>('home');
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
+  const [connected, setConnected] = useState<boolean | null>(null);
+  const [showExplorer, setShowExplorer] = useState(true);
+  const [showAgents, setShowAgents] = useState(true);
+  const [showBottom, setShowBottom] = useState(false);
   const [mode, setMode] = useState('AUTOFREE');
   const [model, setModel] = useState('auto');
   const [status, setStatus] = useState<StatusData>({ running: false, paused: false, activeMode: 'AUTOFREE', activeModel: 'auto', agents: [], tasks: [] });
-  const [autonomy, setAutonomy] = useState('high');
+  const [autonomy, setAutonomy] = useState('');
   const [layout, setLayout] = useState<LayoutMode>('chat');
   const [layoutMenuOpen, setLayoutMenuOpen] = useState(false);
   const [project, setProject] = useState('walker-ferreira/SKY-HATCH-LEGENDS');
@@ -147,7 +151,7 @@ export default function App() {
 
   useEffect(() => {
     let alive = true;
-    const tick = () => api<StatusData>('/api/status').then(d => { if (alive) setStatus(d); }).catch(() => {});
+    const tick = () => api<StatusData & {autonomyLevel?:string}>('/api/status').then(d => { if (alive) { setStatus(d); setConnected(true); if(d.autonomyLevel) setAutonomy(d.autonomyLevel); } }).catch(() => { if(alive) setConnected(false); });
     tick();
     const id = setInterval(tick, 4000);
     return () => { alive = false; clearInterval(id); };
@@ -211,9 +215,9 @@ export default function App() {
   const renderView = () => {
     const Loading = () => <div className="h-full flex items-center justify-center text-text-dim">Carregando...</div>;
     switch (view) {
-      case 'home': return <HomeView onNewSession={newSession} onOpenProject={() => setView('projects')} layout={layout} applyLayout={applyLayout} setView={setView} />;
+      case 'home': return <HomeView onNewSession={newSession} onOpenProject={() => setView('projects')} layout={layout} applyLayout={applyLayout} setView={setView} mode={mode} onMode={m=>{setMode(m);applyMode(m,model);}} />;
       case 'chat': return <ChatView key={`${project}:${activeSession}:${sessionNonce}`} mode={mode} model={model} project={project} initialPrompt={initialPrompt} onInitialPromptConsumed={() => setInitialPrompt('')} onNewSession={() => newSession()} onOpenProject={() => setView('projects')} onModeChange={m => { setMode(m); applyMode(m, model); }} onModelChange={m => { setModel(m); applyMode(mode, m); }} loadSessionId={activeSession} loadNonce={sessionNonce} composerSettings={composerSettings} />;
-      case 'projects': return <ProjectsView />;
+      case 'projects': return <div className="p-6 overflow-auto h-full"><h2 className="text-xl font-semibold mb-4">Projetos disponíveis</h2>{PROJECTS.map(p=><button key={p.id} className="premium-task-row w-full text-left" onClick={()=>{if(project!==p.id){setProject(p.id);setActiveSession(null);setInitialPrompt('');setSessionNonce(n=>n+1);setTabs([]);setActiveTab(null);tabContent.current={};setTabContents({});}setView('home');}}>{p.icon}<strong>{p.name}</strong><span>{project===p.id?'Ativo':'Selecionar'}</span></button>)}</div>;
       case 'files': return <ExplorerView onOpen={openFile} project={project} />;
       case 'editor': return (
         <div className="flex flex-col h-full">
@@ -234,8 +238,8 @@ export default function App() {
           </div>
         </div>
       );
-      case 'agents': return <AgentsView agents={status.agents} tasks={status.tasks} />;
-      case 'tasks': return <TasksView tasks={status.tasks} />;
+      case 'agents': return <AgentsPanel agents={status.agents} tasks={status.tasks} />;
+      case 'tasks': return <div className="p-5 overflow-auto h-full"><h2 className="text-xl font-semibold mb-4">Plano de execução</h2>{status.tasks.length===0?<p className="text-text-muted">Nenhuma tarefa registrada.</p>:status.tasks.map((t,i)=><div key={i} className="premium-task-row"><strong>{t.label||t.currentStep||'Tarefa'}</strong><span>{t.status}</span><span>{typeof t.progress==='number'?t.progress+'%':'—'}</span></div>)}</div>;
       case 'terminal': return <Suspense fallback={<Loading />}><TerminalView /></Suspense>;
       case 'browser': return <Suspense fallback={<Loading />}><BrowserView /></Suspense>;
       case 'studio': return <Suspense fallback={<Loading />}><StudioView /></Suspense>;
@@ -252,8 +256,11 @@ export default function App() {
   };
 
   return (
-    <div className="flex flex-col h-full w-full bg-bg">
+    <div className="premium-shell flex flex-col h-full w-full bg-bg">
       <Topbar
+        connected={connected} paused={status.paused}
+        onResume={() => { void api('/api/tasks/resume', {method:'POST'}).catch(e=>setSessionError(e.message)); }}
+        onAutonomy={level => { void api<{level:string}>('/api/autonomy',{method:'POST',body:JSON.stringify({level})}).then(d=>setAutonomy(d.level)).catch(e=>setSessionError(e.message)); }}
         mode={mode} model={model} autonomy={autonomy}
         onMode={m => { setMode(m); applyMode(m, model); }}
         onModel={m => { setModel(m); applyMode(mode, m); }}
@@ -268,13 +275,13 @@ export default function App() {
       <ProjectPermissions key={project} project={project} />
       {sessionError && <div role="alert" className="p-3 text-rose-400 bg-panel">Falha ao criar conversa: {sessionError}</div>}
       <div className="flex flex-1 min-h-0 overflow-hidden">
-        <Sidebar
+        <Sidebar connected={connected}
           view={view as ViewId}
           onView={(v) => { if (v === 'chat' && !activeSession) { void newSession(); } else setView(v as ExtendedViewId); }}
           collapsed={collapsed}
           onToggle={() => setCollapsed(c => !c)}
         />
-        <div style={{ width: explorerW }} className="hidden md:flex flex-col border-r border-border shrink-0 min-w-[200px] max-w-[480px] bg-bg-elev/50">
+        <div style={{ width: explorerW, display: showExplorer ? undefined : "none" }} className="premium-explorer hidden md:flex flex-col border-r border-border shrink-0 min-w-[200px] max-w-[480px] bg-bg-elev/50">
           <div className="flex items-center gap-1 px-3 h-9 border-b border-border bg-bg-elev text-[11px] shrink-0">
             <button onClick={() => setLeftTab('files')} className={`px-2 py-1 rounded-sm text-sm ${leftTab === 'files' ? 'text-purple bg-purple/10' : 'text-text-muted hover:text-white'}`}>Arquivos</button>
             <button onClick={() => setLeftTab('conv')} className={`px-2 py-1 rounded-sm text-sm ${leftTab === 'conv' ? 'text-purple bg-purple/10' : 'text-text-muted hover:text-white'}`}>Conversas</button>
@@ -286,20 +293,21 @@ export default function App() {
             {leftTab === 'agents' && <AgentsPanel agents={status.agents} tasks={status.tasks} />}
           </div>
         </div>
-        <Splitter orientation="v" onDrag={dx => setExplorerW(w => clamp(w + dx, 200, 480))} />
-        <main className="flex-1 min-w-0 flex flex-col overflow-hidden">
+        {showExplorer && <Splitter orientation="v" onDrag={dx => setExplorerW(w => clamp(w + dx, 200, 480))} />}
+        <main className="premium-main flex-1 min-w-0 flex flex-col overflow-hidden">
+          <div className="premium-workbar"><div className="premium-breadcrumb"><span>Workspace</span><span>/</span><strong>{view === "home" ? "Visão geral" : view === "chat" ? "Conversa" : view}</strong></div><div className="premium-panel-controls"><button title="Alternar explorador" aria-pressed={showExplorer} onClick={()=>setShowExplorer(v=>!v)}><FolderTree size={15}/><span>Arquivos</span></button><button title="Alternar agentes" aria-pressed={showAgents} onClick={()=>setShowAgents(v=>!v)}><Users size={15}/><span>Agentes</span></button><button title="Alternar terminal" aria-pressed={showBottom} onClick={()=>setShowBottom(v=>!v)}><Terminal size={15}/><span>Terminal</span></button><button title="Nova conversa" onClick={()=>void newSession()}><Plus size={15}/></button></div></div>
           <div className="flex-1 min-h-0 relative overflow-hidden">
             {renderView()}
           </div>
-          <Splitter orientation="h" onDrag={dy => setBottomH(h => clamp(h - dy, 120, 480))} />
-          <div style={{ height: bottomH }} className="border-t border-border bg-bg-elev shrink-0 flex flex-col min-h-[120px] max-h-[480px]">
-            <BottomPanel />
+          {showBottom && <Splitter orientation="h" onDrag={dy => setBottomH(h => clamp(h - dy, 120, 480))} />}
+          <div style={{ height: showBottom ? bottomH : 0, display: showBottom ? undefined : "none" }} className="border-t border-border bg-bg-elev shrink-0 flex flex-col min-h-[120px] max-h-[480px]">
+            {showBottom && <BottomPanel />}
           </div>
         </main>
-        <div style={{ width: agentsW }} className="hidden xl:flex flex-col border-l border-border shrink-0 min-w-[260px] max-w-[520px] bg-bg-elev/50">
+        <div style={{ width: agentsW, display: showAgents ? undefined : "none" }} className="premium-agents hidden xl:flex flex-col border-l border-border shrink-0 min-w-[260px] max-w-[520px] bg-bg-elev/50">
           <AgentsPanel agents={status.agents} tasks={status.tasks} />
         </div>
-        <Splitter orientation="v" onDrag={dx => setAgentsW(w => clamp(w - dx, 260, 520))} />
+        {showAgents && <Splitter orientation="v" onDrag={dx => setAgentsW(w => clamp(w - dx, 260, 520))} />}
       </div>
     </div>
   );
@@ -341,15 +349,15 @@ function EmptyState({ icon, title, description }: { icon: React.ReactNode; title
   );
 }
 
-function HomeView({ onNewSession, onOpenProject, layout, applyLayout, setView }: { onNewSession: (prompt?: string) => Promise<string | undefined>; onOpenProject: () => void; layout: LayoutMode; applyLayout: (l: LayoutMode) => void; setView: (v: ExtendedViewId) => void }) {
+function HomeView({ onNewSession, onOpenProject, layout, applyLayout, setView, mode, onMode }: { onNewSession: (prompt?: string) => Promise<string | undefined>; onOpenProject: () => void; layout: LayoutMode; applyLayout: (l: LayoutMode) => void; setView: (v: ExtendedViewId) => void; mode: string; onMode: (m:string)=>void }) {
   const [prompt, setPrompt] = useState('');
   const [creating, setCreating] = useState(false);
   const start = async () => { if (creating) return; setCreating(true); try { if (await onNewSession(prompt)) setPrompt(''); } finally { setCreating(false); } };
   return (
-    <div className="h-full flex flex-col items-center justify-center gap-6 p-8 text-center max-w-4xl mx-auto animate-in">
-      <div className="w-24 h-24 rounded-2xl bg-gradient-to-br from-purple-600 to-purple-700 flex items-center justify-center font-extrabold text-white text-4xl shadow-[0_0_30px_rgba(124,58,237,0.3)]">W</div>
+    <div className="premium-home h-full overflow-auto">
+      <div className="premium-hero-mark">W</div>
       <div className="text-center">
-        <h1 className="text-5xl font-extrabold bg-gradient-to-r from-white to-purple-300 bg-clip-text text-transparent">WALKER IA</h1>
+        <h1 className="premium-hero-title">O que vamos construir?</h1>
         <p className="text-lg text-text-muted mt-2 max-w-xl">Assistente de inteligência artificial autônoma para desenvolvimento, criação e automação.</p>
       </div>
 
@@ -370,7 +378,7 @@ function HomeView({ onNewSession, onOpenProject, layout, applyLayout, setView }:
             onChange={e => setPrompt(e.target.value)}
             spellCheck={false}
             onKeyDown={e => {
-              if (e.key === 'Enter' && !e.shiftKey) {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 void start();
               }
@@ -379,7 +387,7 @@ function HomeView({ onNewSession, onOpenProject, layout, applyLayout, setView }:
           <div className="flex items-center justify-between mt-3 pt-3 border-t border-border/50">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-[11px] text-text-dim">Modo:</span>
-              <select className="bg-bg border border-border rounded-lg px-3 py-1.5 text-sm text-text outline-none focus:border-purple-500/50">
+              <select value={mode} onChange={e=>onMode(e.target.value)} className="bg-bg border border-border rounded-lg px-3 py-1.5 text-sm text-text outline-none focus:border-purple-500/50">
                 <option value="AUTOFREE">AUTO FREE</option>
                 <option value="AUTO">AUTO</option>
                 <option value="GAME_DEV">GAME_DEV</option>
@@ -435,7 +443,7 @@ function HomeView({ onNewSession, onOpenProject, layout, applyLayout, setView }:
         </div>
       </div>
 
-      <div className="mt-8 text-text-dim text-sm">v8.1 · AUTO FREE · Autonomous Intelligence Studio</div>
+      <div className="mt-8 text-text-dim text-sm">v9.0 · AUTO FREE · Autonomous Intelligence Studio</div>
     </div>
   );
 }

@@ -231,10 +231,12 @@ export class NexusOrchestrator {
           // Verifica dependências
           if (step.dependsOn && step.dependsOn.length > 0) {
             const depsOk = step.dependsOn.every(idx => 
-              allResults[idx] && allResults[idx].ok === true
+              Number.isInteger(idx) && idx >= 0 && results[idx]?.ok === true
             );
             if (!depsOk) {
-              results.push({ ok: false, tool: step.tool, error: 'Dependência falhou', skipped: true });
+              const skipped = { ok: false, tool: step.tool, error: 'Dependência falhou', skipped: true };
+              results.push(skipped);
+              allResults.push(skipped);
               continue;
             }
           }
@@ -305,10 +307,11 @@ export class NexusOrchestrator {
       systemPrompt,
       mode: resolvedMode,
       preferredModel: model,
-      taskHint: message.slice(0, 300)
+      taskHint: message.slice(0, 300), signal
     });
 
     const usedModel = this.ai.usage.lastModelUsed;
+    if (signal?.aborted) throw new Error('Execução cancelada.');
     const failed = evidence.filter(r => !r.ok);
     const finalReply = failed.length ? reply + '\n\nOperações não concluídas:\n' + failed.map(r => '- ' + r.tool + ': ' + (r.error || 'falha')).join('\n') : reply;
     this.memory.recordConversation({ role: 'assistant', text: finalReply, mode: resolvedMode, model: usedModel, sessionId: sid });
@@ -324,6 +327,7 @@ export class NexusOrchestrator {
       sessionId: sid,
       mode: resolvedMode,
       model: usedModel,
+      provider: this.ai.usage.lastProviderUsed,
       usage: this.ai.getUsageStats(),
       ...(toolResult ? { tool: toolResult } : {})
     };

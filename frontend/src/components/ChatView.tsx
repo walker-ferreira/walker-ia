@@ -16,7 +16,7 @@ import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { api, streamChat } from '../api';
 import type { ChatMessage, ConversationMessage } from '../types';
 
-interface Props { mode: string; model: string; loadSessionId?: string | null; loadNonce?: number; composerSettings?: { fontSize: number; lineHeight: number; tabSize: number; wordWrap: boolean; minimap: boolean; autoSave: boolean }; }
+interface Props { mode: string; model: string; onNewSession?: () => Promise<string | undefined>; onOpenProject?: () => void; initialPrompt?: string; project?: string; onModeChange?: (mode: string) => void; onModelChange?: (model: string) => void; loadSessionId?: string | null; loadNonce?: number; composerSettings?: { fontSize: number; lineHeight: number; tabSize: number; wordWrap: boolean; minimap: boolean; autoSave: boolean }; }
 
 const SUGGESTIONS = [
   { icon: <MessageSquare size={18} />, label: 'Criar aplicação', desc: 'Web, mobile, desktop, CLI', prompt: 'Crie uma aplicação completa com frontend, backend e testes.' },
@@ -49,9 +49,9 @@ function isAllowedFileType(file: File): boolean {
     ['.txt', '.js', '.ts', '.py', '.lua', '.luau', '.json', '.html', '.css', '.md', '.log', '.env'].some(ext => file.name.endsWith(ext));
 }
 
-export default function ChatView({ mode, model, loadSessionId, loadNonce, composerSettings }: Props) {
+export default function ChatView({ mode, model, loadSessionId, loadNonce, composerSettings, onNewSession, onOpenProject, initialPrompt, project, onModeChange, onModelChange }: Props) {
   const [msgs, setMsgs] = useState<ChatMessage[]>([]);
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState(initialPrompt || '');
   const [busy, setBusy] = useState(false);
   const [streamMeta, setStreamMeta] = useState<string>('');
   const [showModelSelect, setShowModelSelect] = useState(false);
@@ -103,7 +103,7 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce, compos
   }, []);
 
   const send = useCallback(async (preset?: string) => {
-    const text = (preset ?? input ?? expandedInput).trim();
+    const text = (typeof preset === 'string' ? preset : (showExpandedEditor ? expandedInput : input)).trim();
     if (!text && attachments.length === 0) return;
     if (busy) return;
 
@@ -146,7 +146,7 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce, compos
       setStreamMeta('');
       saveDraft();
     }
-  }, [input, expandedInput, attachments, busy, mode, model, saveDraft]);
+  }, [input, expandedInput, showExpandedEditor, attachments, busy, mode, model, saveDraft]);
 
   const cancel = useCallback(() => { abortRef.current?.abort(); }, []);
 
@@ -178,14 +178,14 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce, compos
   }, [micOn, showExpandedEditor]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey && !composing) {
+    if (e.key === 'Enter' && !e.shiftKey && !composing && !e.nativeEvent.isComposing && !showExpandedEditor) {
       e.preventDefault();
       send();
     }
-  }, [send, composing]);
+  }, [send, composing, showExpandedEditor]);
 
   const handleCompositionStart = () => setComposing(true);
-  const handleCompositionEnd = (e: React.CompositionEvent) => { setComposing(false); if (e.data) setInput(prev => prev + e.data); };
+  const handleCompositionEnd = () => setComposing(false);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setInput(e.target.value);
@@ -224,7 +224,7 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce, compos
       {/* Messages */}
       <div ref={boxRef} className="flex-1 overflow-auto px-4 py-4 space-y-5">
         {msgs.length === 0 ? (
-          <WelcomeScreen onPick={send} onNewSession={newSession} />
+          <WelcomeScreen onPick={send} onNewSession={() => { if (!busy) { if (onNewSession) void onNewSession(); else void newSession().then(() => setMsgs([])).catch(e => setMsgs([{ id: uid(), role: 'assistant', text: friendly(e) }])); } }} onOpenProject={onOpenProject} />
         ) : (
           msgs.map(m => <Bubble key={m.id} msg={m} onRetry={send} />)
         )}
@@ -249,7 +249,9 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce, compos
         toggleMic={toggleMic}
         busy={busy}
         cancel={cancel}
-        send={send}
+        send={() => { void send(); }}
+        onModeChange={onModeChange}
+        onModelChange={onModelChange}
         mode={mode}
         model={model}
         showModelSelect={showModelSelect}
@@ -280,7 +282,7 @@ function newSession() {
     .then(res => res?.id);
 }
 
-function WelcomeScreen({ onPick, onNewSession }: { onPick: (s: string) => void; onNewSession: () => void }) {
+function WelcomeScreen({ onPick, onNewSession, onOpenProject }: { onPick: (s: string) => void; onNewSession: () => void; onOpenProject?: () => void }) {
   return (
     <div className="h-full flex flex-col items-center justify-center gap-6 p-8 text-center max-w-4xl mx-auto animate-in">
       <div className="w-24 h-24 rounded-2xl bg-gradient-to-br from-purple-600 to-purple-700 flex items-center justify-center font-extrabold text-white text-4xl shadow-[0_0_30px_rgba(124,58,237,0.3)]">W</div>
@@ -290,7 +292,7 @@ function WelcomeScreen({ onPick, onNewSession }: { onPick: (s: string) => void; 
       </div>
       <div className="flex flex-wrap gap-3 justify-center max-w-xl">
         <button className="btn-primary px-6 py-3 text-base" onClick={onNewSession}><Plus size={18} className="mr-2" /> Nova Conversa</button>
-        <button className="btn-secondary px-6 py-3 text-base" onClick={() => { }}><FileText size={18} className="mr-2" /> Abrir Projeto</button>
+        <button className="btn-secondary px-6 py-3 text-base" onClick={onOpenProject} disabled={!onOpenProject}><FileText size={18} className="mr-2" /> Abrir Projeto</button>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 w-full max-w-3xl mt-4">
         {SUGGESTIONS.map((item, i) => (
@@ -472,6 +474,7 @@ function Bubble({ msg, onRetry }: { msg: ChatMessage; onRetry: (preset?: string)
 }
 
 interface ComposerProps {
+  onModeChange?: (mode: string) => void; onModelChange?: (model: string) => void;
   input: string; setInput: (v: string) => void;
   expandedInput: string; setExpandedInput: (v: string) => void;
   showExpandedEditor: boolean; setShowExpandedEditor: (v: boolean) => void;
@@ -502,7 +505,7 @@ function Composer({
   attachments, attachmentPreviews, removeAttachment, handleFiles, dragActive, setDragActive,
   micOn, toggleMic, busy, cancel, send, mode, model, showModelSelect, setShowModelSelect,
   showModeSelect, setShowModeSelect, loadHistory, charCount, lineCount, streamMeta,
-  MODES, onKeyDown, handleInputChange, handleExpandedInputChange, handleCompositionStart,
+  MODES, onModeChange, onModelChange, onKeyDown, handleInputChange, handleExpandedInputChange, handleCompositionStart,
   handleCompositionEnd, inputRef, expandedInputRef, micRef, composerSettings
 }: ComposerProps) {
   const activeInput = showExpandedEditor ? expandedInput : input;
@@ -517,10 +520,10 @@ function Composer({
 
   if (showExpandedEditor) {
     return (
-      <div className="composer-expanded" onKeyDown={(e) => { if (e.key === 'Escape') setShowExpandedEditor(false); if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); send(); } }}>
+      <div className="composer-expanded" onKeyDown={(e) => { if (e.key === 'Escape') (setInput(expandedInput), setShowExpandedEditor(false)); if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); send(); } }}>
         <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-bg-elev/80 backdrop-blur-sm">
           <div className="flex items-center gap-4">
-            <button onClick={() => setShowExpandedEditor(false)} className="btn-ghost btn-sm" title="Fechar (Esc)"><Minimize2 size={16} /> Fechar Editor</button>
+            <button onClick={() => (setInput(expandedInput), setShowExpandedEditor(false))} className="btn-ghost btn-sm" title="Fechar (Esc)"><Minimize2 size={16} /> Fechar Editor</button>
             <div className="flex items-center gap-2 text-text-muted text-sm">
               <span className="font-mono">{charCount} caracteres</span>
               <span className="divider-v h-5"></span>
@@ -534,7 +537,7 @@ function Composer({
                 <span className="font-medium max-w-[140px] truncate">{model === 'auto' ? 'Automático' : model}</span>
                 <ChevronDown size={12} className="text-text-dim" />
               </button>
-              {showModelSelect && <ModelDropdown model={model} onSelect={(m) => { setShowModelSelect(false); }} />}
+              {showModelSelect && <ModelDropdown model={model} onSelect={(m) => { onModelChange?.(m); setShowModelSelect(false); }} />}
             </div>
             <div className="relative">
               <button onClick={() => setShowModeSelect(!showModeSelect)} className="flex items-center gap-1.5 px-3 py-2 bg-panel border border-border rounded-lg text-sm text-text-muted hover:border-purple-500/50 hover:text-white transition-colors">
@@ -542,7 +545,7 @@ function Composer({
                 <span className="hidden sm:inline font-medium max-w-[100px] truncate">{mode === 'AUTOFREE' ? 'AUTO FREE' : mode}</span>
                 <ChevronDown size={12} className="text-text-dim" />
               </button>
-              {showModeSelect && <ModeDropdown mode={mode} onSelect={(m) => { setShowModeSelect(false); }} />}
+              {showModeSelect && <ModeDropdown mode={mode} onSelect={(m) => { onModeChange?.(m); setShowModeSelect(false); }} />}
             </div>
           </div>
         </div>
@@ -594,7 +597,7 @@ function Composer({
             {busy ? (
               <button onClick={cancel} className="btn-danger px-6 gap-2"><X size={16} /> <span>Cancelar</span></button>
             ) : (
-              <button onClick={send} className="btn-primary px-8 gap-2"><Send size={16} /> <span>Enviar (Ctrl+Enter)</span></button>
+              <button onClick={() => send()} className="btn-primary px-8 gap-2"><Send size={16} /> <span>Enviar (Ctrl+Enter)</span></button>
             )}
           </div>
         </div>
@@ -650,7 +653,7 @@ function Composer({
           </div>
 
           <div className="flex flex-col gap-2 shrink-0">
-            <button onClick={() => setShowExpandedEditor(true)} className="btn-ghost p-2" title="Expandir editor (para prompts longos)"><Maximize2 size={18} /></button>
+            <button onClick={() => (setExpandedInput(input), setShowExpandedEditor(true))} className="btn-ghost p-2" title="Expandir editor (para prompts longos)"><Maximize2 size={18} /></button>
             <button onClick={toggleMic} ref={micRef} className={`btn-ghost p-2 ${micOn ? 'active text-rose-400 animate-pulse' : ''}`} title={micOn ? 'Parar ditado' : 'Ditar (pt-BR)'}><Mic2 size={18} /></button>
             <label className="btn-ghost p-2" title="Anexar arquivos"><PaperclipIcon size={18} /><input type="file" multiple accept="image/*,.txt,.js,.ts,.py,.lua,.luau,.json,.html,.css,.md,.log" className="hidden" onChange={e => e.target.files && handleFiles(e.target.files)} /></label>
           </div>
@@ -664,7 +667,7 @@ function Composer({
                 <span className="hidden sm:inline font-medium max-w-[100px] truncate">{mode === 'AUTOFREE' ? 'AUTO FREE' : mode}</span>
                 <ChevronDown size={12} className="text-text-dim" />
               </button>
-              {showModeSelect && <ModeDropdown mode={mode} onSelect={(m) => { setShowModeSelect(false); }} />}
+              {showModeSelect && <ModeDropdown mode={mode} onSelect={(m) => { onModeChange?.(m); setShowModeSelect(false); }} />}
             </div>
             <div className="relative hidden md:block">
               <button onClick={() => setShowModelSelect(!showModelSelect)} className="flex items-center gap-1.5 px-3 py-2 bg-panel border border-border rounded-lg text-sm text-text-muted hover:border-purple-500/50 hover:text-white transition-colors">
@@ -672,7 +675,7 @@ function Composer({
                 <span className="font-medium max-w-[140px] truncate">{model === 'auto' ? 'Automático' : model}</span>
                 <ChevronDown size={12} className="text-text-dim" />
               </button>
-              {showModelSelect && <ModelDropdown model={model} onSelect={(m) => { setShowModelSelect(false); }} />}
+              {showModelSelect && <ModelDropdown model={model} onSelect={(m) => { onModelChange?.(m); setShowModelSelect(false); }} />}
             </div>
             <button onClick={loadHistory} className="btn-ghost p-2" title="Histórico de conversas"><History size={18} /></button>
             <span className="text-[11px] text-text-dim font-mono hidden sm:block">{charCount} chars · {lineCount} linhas</span>
@@ -682,7 +685,7 @@ function Composer({
             {busy ? (
               <button onClick={cancel} className="btn-danger px-5 gap-2"><X size={15} /> <span className="hidden sm:inline">Parar</span></button>
             ) : (
-              <button onClick={send} className="btn-primary px-6 gap-2"><Send size={15} /> <span className="hidden sm:inline">Enviar</span></button>
+              <button onClick={() => send()} className="btn-primary px-6 gap-2"><Send size={15} /> <span className="hidden sm:inline">Enviar</span></button>
             )}
           </div>
         </div>

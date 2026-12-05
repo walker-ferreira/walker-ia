@@ -168,7 +168,16 @@ export class ModelRouter {
       return Boolean(providerStatus?.[provider]?.configured);
     };
 
-    const available = MODEL_CATALOG.filter(m => isConfigured(m.provider));
+    const isAvailable = (provider) => {
+      const status = providerStatus?.[provider];
+      if (!status) return false;
+      // Se available === null, o health check ainda não rodou; considerar como potencialmente disponível
+      // Se available === false, falhou explicitamente no health check
+      // Se limited ou circuitOpen, desativado temporariamente
+      return (status.available === true || status.available === null) && !status.limited && !status.circuitOpen;
+    };
+
+    const available = MODEL_CATALOG.filter(m => isConfigured(m.provider) && isAvailable(m.provider));
 
     // AUTO FREE: só provedores gratuitos/local, priorizados
     if (resolvedMode === 'AUTOFREE') {
@@ -210,6 +219,8 @@ export class ModelRouter {
       } else {
         score += (qualityScore[m.qualityTier] || 0) * 2 + (speedScore[m.speedTier] || 0);
       }
+      // Bonus for free models in AUTO mode
+      if (resolvedMode === 'AUTO' && m.free === true) score += 5;
       return { ...m, score };
     }).sort((a, b) => b.score - a.score);
 
@@ -220,6 +231,36 @@ export class ModelRouter {
     };
   }
 
+  /**
+   * Gets the best available model for a given mode/task, considering provider health.
+   */
+  getBestModel({ mode = 'AUTO', taskHint = '', preferredModel = 'auto', providerStatus = {} }) {
+    const { candidates } = this.selectCandidates({ mode, taskHint, preferredModel, providerStatus });
+    return candidates[0] || null;
+  }
+
+  /**
+   * Gets all available models grouped by provider.
+   */
+  getAvailableModels(providerStatus = {}) {
+    const result = {};
+    for (const m of MODEL_CATALOG) {
+      const status = providerStatus?.[m.provider];
+      if (status?.configured && status?.available) {
+        if (!result[m.provider]) result[m.provider] = [];
+        result[m.provider].push({
+          id: m.id,
+          label: m.label,
+          specialties: m.specialties,
+          speedTier: m.speedTier,
+          qualityTier: m.qualityTier,
+          free: m.free === true
+        });
+      }
+    }
+    return result;
+  }
+
   getModes() {
     return Object.values(INTELLIGENCE_MODES);
   }
@@ -227,7 +268,7 @@ export class ModelRouter {
   getCatalog(providerStatus = {}) {
     return MODEL_CATALOG.map(m => ({
       ...m,
-      available: m.provider === 'local' ? true : Boolean(providerStatus?.[m.provider]?.configured)
+      available: m.provider === 'local' ? true : Boolean(providerStatus?.[m.provider]?.configured && providerStatus?.[m.provider]?.available)
     }));
   }
 }

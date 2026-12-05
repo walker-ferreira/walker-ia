@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from 'react';
-import { Plus, Image, Box, Video, Music, FileText, Download, Trash2, RefreshCw, ChevronLeft, Settings, Zap, Sparkles, Layers, Palette, Circle, Triangle, Gem, Monitor, Cpu, Globe, Check, GitBranch, Activity, MemoryStick, CircuitBoard, Thermometer, Server, BarChart3, TrendingUp, TrendingDown, Eye, Maximize2, RotateCcw, Share2, FolderTree, Code, Terminal, Bot, Network, Database, AlertCircle, CheckCircle, XCircle, Pause, Play, Square, RotateCw, Zap as ZapIcon, Wrench, HardDrive, Cloud, Layers as LayersIcon, Laptop, Smartphone, Tablet, MonitorSmartphone, ExternalLink, Target, MousePointer, Shield, Users, ListChecks, Brain, Loader2, Slash } from 'lucide-react';
+import { Plus, Image, Box, Video, Music, FileText, Download, Trash2, RefreshCw, ChevronLeft, Settings, Zap, Sparkles, Layers, Palette, Circle, Triangle, Gem, Monitor, Cpu, Globe, Check, GitBranch, Activity, MemoryStick, CircuitBoard, Thermometer, Server, BarChart3, TrendingUp, TrendingDown, Eye, Maximize2, RotateCcw, Share2, FolderTree, Code, Terminal, Bot, Network, Database, AlertCircle, CheckCircle, XCircle, Pause, Play, Square, RotateCw, Zap as ZapIcon, Wrench, HardDrive, Cloud, Layers as LayersIcon, Laptop, Smartphone, Tablet, MonitorSmartphone, ExternalLink, Target, MousePointer, Shield, Users, ListChecks, Brain, Loader2, Slash, FileCode, Scale, X, History } from 'lucide-react';
 import { api } from '../api';
 
 export function BrowserView() {
@@ -42,14 +42,19 @@ export function DashboardView() {
         api<any>('/api/agents/pool').catch(() => ({ agents: [] }))
       ]);
       const snap = res.snapshot || {};
-      const cpu = snap.cpu ? Math.min(100, Math.round((snap.cpu.loadAvg || 0) / (snap.cpu.cores || 1) * 100)) : 0;
+      const cpu = snap.cpu?.loadPct ?? (snap.cpu ? Math.min(100, Math.round((snap.cpu.loadAvg || 0) / (snap.cpu.cores || 1) * 100)) : 0);
       const ram = snap.ram?.usedPct ?? 0;
       const vram = snap.vram?.usableMB ?? snap.gpu?.vramMB ?? 0;
       const gpuTemp = snap.gpu?.temperature ?? 0;
       const now = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       setHistory(prev => [...prev.slice(-59), { cpu, ram, vram: Math.round(vram), gpuTemp, time: now }]);
       setMetrics({ cpu: cpu + '%', ram: Math.round(ram) + '%', vram: Math.round(vram) + 'MB', temp: gpuTemp ? gpuTemp + '°C' : 'N/D' });
-      setProviderHealth(prov.providers || {});
+      // Transform provider data: add healthy field based on available === true
+      const providersWithHealth: Record<string, any> = {};
+      for (const [key, p] of Object.entries(prov.providers || {})) {
+        providersWithHealth[key] = { ...p, healthy: p.available === true };
+      }
+      setProviderHealth(providersWithHealth);
       setGitStatus(git);
       setAiUsage(status.aiUsage || {});
       setTasks(t.tasks || []);
@@ -127,10 +132,10 @@ export function DashboardView() {
       </div>
 
       {/* Main Grid */}
-      <div className="flex-1 overflow-auto p-4 grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-5 gap-4">
+      <div className="flex-1 overflow-auto p-4 grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-6 gap-4 min-w-0">
         
         {/* System Overview Card - Wide */}
-        <div className="xl:col-span-3 lg:col-span-2 bg-panel border border-border rounded-xl p-4">
+        <div className="xl:col-span-4 lg:col-span-2 bg-panel border border-border rounded-xl p-4 min-w-[400px]">
           <h3 className="font-bold text-text mb-4 flex items-center gap-2"><Activity size={18} className="text-purple" /> Visão Geral do Sistema</h3>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
             <MetricCard label="CPU" value={metrics.cpu || '0%'} icon={<Cpu size={24} className="text-blue" />} trend={cpuHistory.length > 1 ? cpuHistory[cpuHistory.length - 1] - cpuHistory[cpuHistory.length - 2] : 0} sparkline={areaChart(cpuHistory, '#3B82F6', 100, '#3B82F6')} />
@@ -149,7 +154,7 @@ export function DashboardView() {
         </div>
 
         {/* Providers Card */}
-        <div className="bg-panel border border-border rounded-xl p-4">
+        <div className="xl:col-span-1 bg-panel border border-border rounded-xl p-4 min-w-[280px]">
           <h3 className="font-bold text-text mb-3 flex items-center gap-2"><Server size={18} className="text-purple" /> Provedores de IA</h3>
           <div className="grid grid-cols-3 gap-2 mb-4">
             <div className="bg-bg border border-border rounded-lg p-3 text-center">
@@ -190,7 +195,7 @@ export function DashboardView() {
         </div>
 
         {/* Agents & Tasks Card */}
-        <div className="bg-panel border border-border rounded-xl p-4">
+        <div className="xl:col-span-1 bg-panel border border-border rounded-xl p-4 min-w-[280px]">
           <h3 className="font-bold text-text mb-3 flex items-center gap-2"><Bot size={18} className="text-purple" /> Agentes & Tarefas</h3>
           <div className="grid grid-cols-2 gap-2 mb-4">
             <div className="bg-bg border border-border rounded-lg p-3 text-center">
@@ -231,7 +236,7 @@ export function DashboardView() {
         </div>
 
         {/* Git & AI Usage Card */}
-        <div className="xl:col-span-3 lg:col-span-2 bg-panel border border-border rounded-xl p-4">
+        <div className="xl:col-span-4 lg:col-span-2 bg-panel border border-border rounded-xl p-4 min-w-[400px]">
           <h3 className="font-bold text-text mb-3 flex items-center gap-2"><GitBranch size={18} className="text-purple" /> Git & Uso de IA</h3>
           
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -296,7 +301,7 @@ export function DashboardView() {
         </div>
 
         {/* Recent Tasks Card */}
-        <div className="bg-panel border border-border rounded-xl p-4">
+        <div className="xl:col-span-1 bg-panel border border-border rounded-xl p-4 min-w-[280px]">
           <h3 className="font-bold text-text mb-3 flex items-center gap-2"><Activity size={18} className="text-purple" /> Tarefas Recentes</h3>
           <div className="max-h-80 overflow-auto space-y-2">
             {tasks.length > 0 ? (
@@ -329,14 +334,14 @@ function MetricCard({ label, value, icon, trend, sparkline }: { label: string; v
   const trendColor = t > 0 ? 'text-rose' : t < 0 ? 'text-emerald' : 'text-text-dim';
   const trendIcon = t > 0 ? '↑' : t < 0 ? '↓' : '→';
   return (
-    <div className="bg-bg border border-border rounded-lg p-4">
+    <div className="bg-bg border border-border rounded-lg p-4 min-w-0">
       <div className="flex items-start justify-between mb-2">
-        <div className="w-10 h-10 rounded-lg bg-purple/10 flex items-center justify-center">{icon}</div>
-        {sparkline && <div className="w-28 h-14">{sparkline}</div>}
+        <div className="w-10 h-10 rounded-lg bg-purple/10 flex items-center justify-center flex-shrink-0">{icon}</div>
+        {sparkline && <div className="w-full max-w-32 h-14 flex-shrink-0">{sparkline}</div>}
       </div>
-      <div className="font-bold text-lg text-text">{value}</div>
+      <div className="font-bold text-lg text-text truncate">{value}</div>
       <div className="flex items-center gap-1 text-[11px] text-text-muted mt-1">
-        <span>{label}</span>
+        <span className="truncate">{label}</span>
         <span className={trendColor}>{trendIcon} {Math.abs(t)}</span>
       </div>
     </div>

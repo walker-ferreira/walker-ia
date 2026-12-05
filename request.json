@@ -1,0 +1,8 @@
+{
+  "command": "Desenvolva um sistema completo de incubação de ovos e inventário para Roblox em Luau. O sistema deve incluir: 1) EggService com ovos de diferentes raridades (comum, raro, épico, lendário), tempos de incubação diferentes, chances de hatch por raridade, e pets que nascem dos ovos. 2) InventoryService para gerenciar itens, ovos e pets do jogador com slots limitados, stack de itens iguais, e operações de adicionar/remover/mover. 3) HatchClientController para UI de incubação com animações, progress bars, e feedback visual. 4) Testes unitários para validar a lógica. Use TypeScript strict mode (--!strict) e siga as convenções do Roblox. Salve os arquivos no workspace isolado.",
+  "options": {
+    "mode": "AUTOFREE",
+    "model": "auto",
+    "enableAiAnalysis": true
+  }
+}

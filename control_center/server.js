@@ -17,6 +17,17 @@ const __dirname = path.dirname(__filename);
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const ENV_PATH = path.join(__dirname, '..', '.env');
 
+// Resolve workspace root for a specific project
+function resolveProjectWorkspaceRoot(projectId) {
+  if (!projectId) return resolveWorkspaceRoot();
+  // SKY-HATCH-LEGENDS uses dedicated workspace
+  if (projectId === 'walker-ferreira/SKY-HATCH-LEGENDS' || projectId === 'SKY-HATCH-LEGENDS') {
+    return path.join(__dirname, '..', 'data', 'workspace_skyhatch');
+  }
+  // Default: use project-specific workspace under data/workspace/{projectId}
+  return path.join(__dirname, '..', 'data', 'workspace', projectId.replace('/', '_'));
+}
+
 // Carregamento nativo de .env
 function loadEnvFile() {
   if (fs.existsSync(ENV_PATH)) {
@@ -654,8 +665,9 @@ async function handleRequest(req, res) {
   if (pathname === '/api/fs' && req.method === 'GET') {
     const fs = await import('node:fs');
     const path = await import('node:path');
-    const root = resolveWorkspaceRoot();
     const url = new URL(req.url, `http://${req.headers.host}`);
+    const projectId = url.searchParams.get('project') || undefined;
+    const root = resolveProjectWorkspaceRoot(projectId);
     const rel = url.searchParams.get('path') || '';
     const dir = path.resolve(root, rel);
     if (!dir.startsWith(root) && dir !== root) return sendJson(res, 403, { error: 'Fora do workspace.' });
@@ -672,8 +684,9 @@ async function handleRequest(req, res) {
   if (pathname === '/api/fs/read' && req.method === 'GET') {
     const fs = await import('node:fs');
     const path = await import('node:path');
-    const root = resolveWorkspaceRoot();
     const url = new URL(req.url, `http://${req.headers.host}`);
+    const projectId = url.searchParams.get('project') || undefined;
+    const root = resolveProjectWorkspaceRoot(projectId);
     const rel = url.searchParams.get('path') || '';
     const file = path.resolve(root, rel);
     if (!file.startsWith(root) && file !== root) return sendJson(res, 403, { error: 'Fora do workspace.' });
@@ -689,7 +702,9 @@ async function handleRequest(req, res) {
   if (pathname === '/api/fs/write' && req.method === 'POST') {
     const fs = await import('node:fs');
     const path = await import('node:path');
-    const root = resolveWorkspaceRoot();
+    const url = new URL(req.url, `http://${req.headers.host}`);
+    const projectId = url.searchParams.get('project') || undefined;
+    const root = resolveProjectWorkspaceRoot(projectId);
     try {
       const { path: rel, content } = await parseJsonBody(req);
       if (!rel) return sendJson(res, 400, { error: 'path obrigatorio.' });
@@ -987,7 +1002,8 @@ async function handleRequest(req, res) {
   // 20d. Resource monitor (Fase 8.1 P5) — snapshot + processos pesados
   if (pathname === '/api/resources' && req.method === 'GET') {
     const m = await import('../core/resource_monitor.js');
-    return sendJson(res, 200, { snapshot: m.getResourceSnapshot(), heavy: m.listHeavyProcesses(), canStartHeavy: m.canStartHeavy() });
+    const snapshot = await m.getResourceSnapshot();
+    return sendJson(res, 200, { snapshot, heavy: m.listHeavyProcesses(), canStartHeavy: await m.canStartHeavy() });
   }
 
   // 20e. Provider optimizer (Fase 8.1) — provedores free/custom + limites

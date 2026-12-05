@@ -1,13 +1,22 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
-import { Send, Paperclip, Mic, History, Copy, Check, Square, X, FileText, Image, ChevronDown, Zap, Brain, MessageSquare, Sparkles } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
+import {
+  Send, Paperclip, Mic, History, Copy, Check, X, FileText, Image, ChevronDown,
+  Zap, Brain, MessageSquare, Sparkles, Maximize2, Minimize2, Paperclip as PaperclipIcon,
+  Loader2, Trash2, ChevronUp, ChevronLeft, ChevronRight, Download, Code, Terminal,
+  ArrowUpLeft, ArrowDownRight, Search, Filter, MoreHorizontal, Settings, Save,
+  RotateCcw, Flag, Archive, ExternalLink, Plus, Mic2,
+  Wrench, Terminal as TerminalIcon, FolderOpen, GitBranch, Globe, Database,
+  Play, Pause, Square, AlertTriangle, CheckCircle, Info, Eye, EyeOff,
+  Zap as ZapIcon, Layers, Box, Terminal as TerminalIcon2, Clock
+} from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { api, streamChat } from '../api';
-import type { ChatMessage, ConversationMessage } from '../types';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import { api, streamChat } from '../api';
+import type { ChatMessage, ConversationMessage } from '../types';
 
-interface Props { mode: string; model: string; loadSessionId?: string | null; loadNonce?: number; }
+interface Props { mode: string; model: string; loadSessionId?: string | null; loadNonce?: number; composerSettings?: { fontSize: number; lineHeight: number; tabSize: number; wordWrap: boolean; minimap: boolean; autoSave: boolean }; }
 
 const SUGGESTIONS = [
   { icon: <MessageSquare size={18} />, label: 'Criar aplicação', desc: 'Web, mobile, desktop, CLI', prompt: 'Crie uma aplicação completa com frontend, backend e testes.' },
@@ -18,10 +27,29 @@ const SUGGESTIONS = [
   { icon: <Image size={18} />, label: 'Gerar imagem', desc: 'Texturas, ícones, conceitos', prompt: 'Crie uma textura PBR de pedra para jogo.' },
 ];
 
+const ALLOWED_ATTACHMENT_TYPES = [
+  'image/', 'text/', 'application/json', 'application/javascript',
+  'application/typescript', 'application/x-python', 'text/x-lua',
+  'text/x-luau', 'text/html', 'text/css', 'text/markdown'
+];
+
+const MAX_ATTACHMENT_SIZE = 10 * 1024 * 1024;
+
 let seq = 0;
 const uid = () => `m${Date.now()}_${seq++}`;
 
-export default function ChatView({ mode, model, loadSessionId, loadNonce }: Props) {
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function isAllowedFileType(file: File): boolean {
+  return ALLOWED_ATTACHMENT_TYPES.some(type => file.type.startsWith(type)) ||
+    ['.txt', '.js', '.ts', '.py', '.lua', '.luau', '.json', '.html', '.css', '.md', '.log', '.env'].some(ext => file.name.endsWith(ext));
+}
+
+export default function ChatView({ mode, model, loadSessionId, loadNonce, composerSettings }: Props) {
   const [msgs, setMsgs] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -31,9 +59,14 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce }: Prop
   const [showAttachMenu, setShowAttachMenu] = useState(false);
   const [micOn, setMicOn] = useState(false);
   const [composing, setComposing] = useState(false);
+  const [showExpandedEditor, setShowExpandedEditor] = useState(false);
+  const [expandedInput, setExpandedInput] = useState('');
+  const [attachments, setAttachments] = useState<File[]>([]);
+  const [dragActive, setDragActive] = useState(false);
 
   const boxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const expandedInputRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const recRef = useRef<any>(null);
   const micRef = useRef<HTMLButtonElement>(null);
@@ -51,12 +84,38 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce }: Prop
       .catch(() => {});
   }, [loadSessionId, loadNonce]);
 
+  const saveDraft = useCallback(() => {
+    try { localStorage.setItem('walker:draft', JSON.stringify({ input: expandedInput || input, attachments: attachments.map(f => ({ name: f.name, type: f.type, size: f.size })) })); } catch {}
+  }, [input, expandedInput, attachments]);
+
+  useEffect(() => { saveDraft(); }, [saveDraft]);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('walker:draft');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.input && !input && !expandedInput) {
+          setInput(parsed.input);
+        }
+      }
+    } catch {}
+  }, []);
+
   const send = useCallback(async (preset?: string) => {
-    const text = (preset ?? input).trim();
-    if (!text || busy) return;
+    const text = (preset ?? input ?? expandedInput).trim();
+    if (!text && attachments.length === 0) return;
+    if (busy) return;
+
+    const fullText = attachments.length > 0
+      ? `${text}\n\n[Arquivos anexados: ${attachments.map(f => `${f.name} (${formatFileSize(f.size)})`).join(', ')}]`
+      : text;
+
     setInput('');
+    setExpandedInput('');
+    setAttachments([]);
     const asstId = uid();
-    setMsgs(m => [...m, { id: uid(), role: 'user', text }, { id: asstId, role: 'assistant', text: '', streaming: true }]);
+    setMsgs(m => [...m, { id: uid(), role: 'user', text: fullText }, { id: asstId, role: 'assistant', text: '', streaming: true }]);
     setBusy(true);
     setStreamMeta('Preparando provedor...');
     const ac = new AbortController();
@@ -64,7 +123,7 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce }: Prop
     let acc = '';
     const t0 = Date.now();
     try {
-      await streamChat(text, mode, model, (e) => {
+      await streamChat(fullText, mode, model, (e) => {
         if (e.event === 'progress') {
           setStreamMeta(e.data.message);
           setMsgs(m => m.map(x => x.id === asstId ? { ...x, meta: e.data.message } : x));
@@ -85,19 +144,23 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce }: Prop
       setBusy(false);
       abortRef.current = null;
       setStreamMeta('');
+      saveDraft();
     }
-  }, [input, busy, mode, model]);
+  }, [input, expandedInput, attachments, busy, mode, model, saveDraft]);
 
   const cancel = useCallback(() => { abortRef.current?.abort(); }, []);
 
-  const attach = useCallback(async (f: File) => {
-    if (f.type.startsWith('image/')) {
-      // TODO: handle image upload
-      setInput(v => (v ? v + '\n' : '') + `[Imagem: ${f.name}]\n`);
-    } else {
-      const txt = await f.text();
-      setInput(v => (v ? v + '\n' : '') + `[Arquivo: ${f.name}]\n` + txt.slice(0, 4000));
-    }
+  const handleFiles = useCallback((files: FileList | File[]) => {
+    const validFiles = Array.from(files).filter(f => {
+      if (!isAllowedFileType(f)) { alert(`Tipo de arquivo não suportado: ${f.name}`); return false; }
+      if (f.size > MAX_ATTACHMENT_SIZE) { alert(`Arquivo muito grande: ${f.name} (máx 10MB)`); return false; }
+      return true;
+    });
+    setAttachments(prev => [...prev, ...validFiles]);
+  }, []);
+
+  const removeAttachment = useCallback((index: number) => {
+    setAttachments(prev => prev.filter((_, i) => i !== index));
   }, []);
 
   const toggleMic = useCallback(() => {
@@ -107,31 +170,33 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce }: Prop
     const rec = new SR(); rec.lang = 'pt-BR'; rec.interimResults = true; rec.continuous = true;
     rec.onresult = (e: any) => {
       const transcript = Array.from(e.results).map((r: any) => r[0].transcript).join('');
-      setInput(transcript);
+      if (showExpandedEditor) setExpandedInput(transcript); else setInput(transcript);
     };
     rec.onend = () => setMicOn(false);
     rec.onerror = () => setMicOn(false);
     recRef.current = rec; setMicOn(true); rec.start();
-  }, [micOn]);
+  }, [micOn, showExpandedEditor]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey && !composing) {
       e.preventDefault();
       send();
     }
-  }, [send]);
+  }, [send, composing]);
 
   const handleCompositionStart = () => setComposing(true);
-  const handleCompositionEnd = (e: React.CompositionEvent) => {
-    setComposing(false);
-    if (e.data) setInput(prev => prev + e.data);
-  };
+  const handleCompositionEnd = (e: React.CompositionEvent) => { setComposing(false); if (e.data) setInput(prev => prev + e.data); };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setInput(e.target.value);
-    // Auto-resize
     const ta = inputRef.current;
-    if (ta) { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 180) + 'px'; }
+    if (ta) { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 320) + 'px'; }
+  };
+
+  const handleExpandedInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setExpandedInput(e.target.value);
+    const ta = expandedInputRef.current;
+    if (ta) { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 600) + 'px'; }
   };
 
   const loadHistory = useCallback(async () => {
@@ -144,111 +209,486 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce }: Prop
 
   const MODES = ['AUTOFREE', 'AUTO', 'FAST', 'SMART', 'PRO', 'ULTRA', 'AUTONOMOUS', 'GAME_DEV', 'MULTI_AGENT'];
 
+  const attachmentPreviews = useMemo(() => attachments.map((file, idx) => ({
+    file,
+    idx,
+    isImage: file.type.startsWith('image/'),
+    preview: file.type.startsWith('image/') ? URL.createObjectURL(file) : null
+  })), [attachments]);
+
+  const charCount = (showExpandedEditor ? expandedInput : input).length;
+  const lineCount = (showExpandedEditor ? expandedInput : input).split('\n').length;
+
   return (
     <div className="flex flex-col h-full bg-bg">
       {/* Messages */}
-      <div ref={boxRef} className="flex-1 overflow-auto px-4 py-4 space-y-4">
-          {msgs.length === 0 ? (
-            <WelcomeScreen onPick={send} />
+      <div ref={boxRef} className="flex-1 overflow-auto px-4 py-4 space-y-5">
+        {msgs.length === 0 ? (
+          <WelcomeScreen onPick={send} onNewSession={newSession} />
         ) : (
-          msgs.map(m => <Bubble key={m.id} msg={m} />)
+          msgs.map(m => <Bubble key={m.id} msg={m} onRetry={send} />)
         )}
         {busy && <StreamingIndicator meta={streamMeta} />}
       </div>
 
-      {/* Input Area */}
-      <div className="border-t border-border bg-bg-elev/50 shrink-0">
-        <div className="flex items-center gap-2 p-3">
-          {/* Left: History, Attach, Mic */}
-          <div className="flex items-center gap-1">
-            <button onClick={loadHistory} title="Histórico de conversas" className="toolbar-btn" aria-label="Histórico">
-              <History size={18} />
-            </button>
-            <div className="relative">
-              <button onClick={() => setShowAttachMenu(!showAttachMenu)} className="toolbar-btn" aria-label="Anexar arquivo">
-                <Paperclip size={18} />
-              </button>
-              {showAttachMenu && (
-                <div className="absolute bottom-full left-0 mb-2 w-48 dropdown animate-slide-up">
-                  <button className="dropdown-item flex items-center gap-2" onClick={() => { document.getElementById('file-input')?.click(); setShowAttachMenu(false); }}>
-                    <FileText size={18} /> Arquivo
-                  </button>
-                  <button className="dropdown-item flex items-center gap-2" onClick={() => { document.getElementById('image-input')?.click(); setShowAttachMenu(false); }}>
-                    <Image size={18} /> Imagem
-                  </button>
-                </div>
-              )}
-              <input id="file-input" type="file" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) attach(f); e.target.value = ''; }} />
-              <input id="image-input" type="file" accept="image/*" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) attach(f); e.target.value = ''; }} />
-            </div>
-            <button ref={micRef} onClick={toggleMic} title={micOn ? 'Parar ditado' : 'Ditar (pt-BR)'} className={`toolbar-btn ${micOn ? 'active text-rose-400 animate-pulse' : ''}`} aria-label={micOn ? 'Parar ditado' : 'Ditar'}>
-              <Mic size={18} />
-            </button>
-          </div>
+      {/* Composer */}
+      <Composer
+        input={input}
+        setInput={setInput}
+        expandedInput={expandedInput}
+        setExpandedInput={setExpandedInput}
+        showExpandedEditor={showExpandedEditor}
+        setShowExpandedEditor={setShowExpandedEditor}
+        attachments={attachments}
+        attachmentPreviews={attachmentPreviews}
+        removeAttachment={removeAttachment}
+        handleFiles={handleFiles}
+        dragActive={dragActive}
+        setDragActive={setDragActive}
+        micOn={micOn}
+        toggleMic={toggleMic}
+        busy={busy}
+        cancel={cancel}
+        send={send}
+        mode={mode}
+        model={model}
+        showModelSelect={showModelSelect}
+        setShowModelSelect={setShowModelSelect}
+        showModeSelect={showModeSelect}
+        setShowModeSelect={setShowModeSelect}
+        loadHistory={loadHistory}
+        charCount={charCount}
+        lineCount={lineCount}
+        streamMeta={streamMeta}
+        MODES={MODES}
+        onKeyDown={handleKeyDown}
+        handleInputChange={handleInputChange}
+        handleExpandedInputChange={handleExpandedInputChange}
+        handleCompositionStart={handleCompositionStart}
+        handleCompositionEnd={handleCompositionEnd}
+        inputRef={inputRef}
+        expandedInputRef={expandedInputRef}
+        micRef={micRef}
+        composerSettings={composerSettings}
+      />
+    </div>
+  );
+}
 
-          {/* Center: Model/Mode selectors + Input */}
-          <div className="flex-1 flex items-center gap-2 min-w-0">
+function newSession() {
+  return api<{ id: string }>('/api/conversations/session/new', { method: 'POST', body: JSON.stringify({ title: 'Nova conversa' }) })
+    .then(res => res?.id);
+}
+
+function WelcomeScreen({ onPick, onNewSession }: { onPick: (s: string) => void; onNewSession: () => void }) {
+  return (
+    <div className="h-full flex flex-col items-center justify-center gap-6 p-8 text-center max-w-4xl mx-auto animate-in">
+      <div className="w-24 h-24 rounded-2xl bg-gradient-to-br from-purple-600 to-purple-700 flex items-center justify-center font-extrabold text-white text-4xl shadow-[0_0_30px_rgba(124,58,237,0.3)]">W</div>
+      <div className="text-center">
+        <h1 className="text-5xl font-extrabold bg-gradient-to-r from-white to-purple-300 bg-clip-text text-transparent">WALKER IA</h1>
+        <p className="text-lg text-text-muted mt-2 max-w-xl">Assistente de inteligência artificial autônoma para desenvolvimento, criação e automação.</p>
+      </div>
+      <div className="flex flex-wrap gap-3 justify-center max-w-xl">
+        <button className="btn-primary px-6 py-3 text-base" onClick={onNewSession}><Plus size={18} className="mr-2" /> Nova Conversa</button>
+        <button className="btn-secondary px-6 py-3 text-base" onClick={() => { }}><FileText size={18} className="mr-2" /> Abrir Projeto</button>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 w-full max-w-3xl mt-4">
+        {SUGGESTIONS.map((item, i) => (
+          <button key={i} onClick={() => onPick(item.prompt)} className="card-hover p-5 text-left group border border-border/50">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-xl bg-purple-600/20 flex items-center justify-center text-purple-400 group-hover:scale-110 transition-transform">{item.icon}</div>
+              <div className="flex-1 text-left">
+                <div className="font-semibold text-text">{item.label}</div>
+                <div className="text-[12px] text-text-muted">{item.desc}</div>
+              </div>
+            </div>
+          </button>
+        ))}
+      </div>
+      <div className="mt-8 text-text-dim text-sm">v8.1 · AUTO FREE · Autonomous Intelligence Studio</div>
+    </div>
+  );
+}
+
+function StreamingIndicator({ meta }: { meta: string }) {
+  return (
+    <div className="animate-slide-up px-4 py-3 bg-purple-600/10 border-t border-purple-500/20">
+      <div className="flex items-center gap-3 text-sm text-text-muted">
+        <div className="think-dots"><span></span><span></span><span></span></div>
+        <span className="text-purple-400 font-mono">{meta || 'Processando...'}</span>
+      </div>
+    </div>
+  );
+}
+
+interface ToolCall {
+  name: string;
+  args: Record<string, any>;
+  result?: any;
+  status: 'pending' | 'running' | 'success' | 'error';
+  duration?: number;
+}
+
+function ToolCard({ tool }: { tool: ToolCall }) {
+  const [expanded, setExpanded] = useState(false);
+  const statusColors = {
+    pending: 'text-text-dim border-border/50 bg-panel/50',
+    running: 'text-amber-400 border-amber-500/30 bg-amber-500/10 animate-pulse',
+    success: 'text-success border-success/30 bg-success/10',
+    error: 'text-rose-400 border-rose-500/30 bg-rose-500/10',
+  };
+  const statusIcons = {
+    pending: <Clock size={14} />,
+    running: <Loader2 size={14} className="animate-spin" />,
+    success: <CheckCircle size={14} />,
+    error: <AlertTriangle size={14} />,
+  };
+  const toolIcons: Record<string, React.ReactNode> = {
+    shell: <TerminalIcon size={14} />,
+    file_read: <FileText size={14} />,
+    file_write: <FileText size={14} />,
+    file_edit: <FileText size={14} />,
+    glob: <FolderOpen size={14} />,
+    grep: <Search size={14} />,
+    task: <Layers size={14} />,
+    web_search: <Globe size={14} />,
+    web_fetch: <Globe size={14} />,
+    todo_write: <CheckCircle size={14} />,
+    todo_read: <CheckCircle size={14} />,
+    lsp: <Code size={14} />,
+    patch: <Wrench size={14} />,
+  };
+
+  const Icon = toolIcons[tool.name] || <Box size={14} />;
+  const baseClass = statusColors[tool.status];
+
+  return (
+    <div className={`tool-card ${baseClass} border rounded-lg p-3 my-2 transition-all`}>
+      <div className="flex items-start gap-3">
+        <div className="flex-shrink-0 w-8 h-8 rounded-lg flex items-center justify-center bg-bg-elev border border-border/50">
+          {Icon}
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="font-medium text-sm font-mono">{tool.name}</span>
+            {statusIcons[tool.status]}
+            {tool.duration && <span className="text-[10px] text-text-dim font-mono ml-auto">{tool.duration.toFixed(1)}s</span>}
+          </div>
+          <div className="mt-1 text-[11px] text-text-muted font-mono truncate">
+            {JSON.stringify(tool.args).slice(0, 120)}{JSON.stringify(tool.args).length > 120 ? '...' : ''}
+          </div>
+          {expanded && tool.result !== undefined && (
+            <div className="mt-2 pt-2 border-t border-border/50">
+              <div className="text-[10px] text-text-dim mb-1">Resultado:</div>
+              <pre className="text-[10px] bg-bg p-2 rounded overflow-auto max-h-40 font-mono text-text-muted">
+                {typeof tool.result === 'string' ? tool.result : JSON.stringify(tool.result, null, 2)}
+              </pre>
+            </div>
+          )}
+        </div>
+        <button
+          onClick={() => setExpanded(!expanded)}
+          className="text-text-dim hover:text-white p-1 flex-shrink-0"
+          title={expanded ? 'Recolher' : 'Expandir'}
+        >
+          {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Bubble({ msg, onRetry }: { msg: ChatMessage; onRetry: (preset?: string) => void }) {
+  const [copied, setCopied] = useState(false);
+  const isUser = msg.role === 'user';
+  const tools = msg.tools || [];
+
+  return (
+    <div className={`flex animate-in ${isUser ? 'justify-end' : 'justify-start'}`}>
+      <div className={`message-bubble ${isUser ? 'user' : 'assistant'} max-w-[90%] lg:max-w-[75%] xl:max-w-[65%] `}>
+        {!isUser && msg.streaming && !msg.text ? (
+          <div className="flex items-center gap-2 text-text-muted text-sm">
+            <div className="think-dots"><span></span><span></span><span></span></div>
+            <span>{msg.meta || 'Preparando provedor...'}</span>
+          </div>
+        ) : (
+          <>
+            <div className="md-body">
+              <ReactMarkdown
+                remarkPlugins={[remarkGfm]}
+                components={{
+                  code: ({ node, children, ...props }: any) => {
+                    const lang = (node as any).lang || 'text';
+                    const codeStr = Array.isArray(children) ? children.join('') : String(children || '').replace(/\n$/, '');
+                    return (
+                      <div className="code-block my-2" {...props}>
+                        <div className="code-block-header">
+                          <span>{lang || 'text'}</span>
+                          <div className="code-block-actions">
+                            <button onClick={() => { navigator.clipboard.writeText(codeStr); setCopied(true); setTimeout(() => setCopied(false), 2000); }} title="Copiar">
+                              <Copy size={13} /> {copied ? 'Copiado!' : 'Copiar'}
+                            </button>
+                            <button className="btn-ghost btn-sm" title="Expandir"><Maximize2 size={13} /></button>
+                            <button className="btn-ghost btn-sm" title="Abrir no Editor"><Code size={13} /></button>
+                          </div>
+                        </div>
+                        <SyntaxHighlighter language={lang} style={oneDark} showLineNumbers={true} wrapLines={true} customStyle={{ margin: 0, borderRadius: '0 0 8px 8px' }}>
+                          {codeStr}
+                        </SyntaxHighlighter>
+                      </div>
+                    );
+                  },
+                  pre: ({ children, ...props }: any) => <div {...props} className="my-2">{children}</div>,
+                }}
+              >{msg.text}</ReactMarkdown>
+            </div>
+            {tools.length > 0 && (
+              <div className="mt-3 space-y-2 border-t border-border/50 pt-3">
+                <div className="flex items-center gap-2 text-[11px] text-text-dim">
+                  <ZapIcon size={13} className="text-purple-400" />
+                  <span className="font-medium">Ferramentas executadas ({tools.length})</span>
+                </div>
+                {tools.map((t, i) => <ToolCard key={i} tool={t} />)}
+              </div>
+            )}
+          </>
+        )}
+        {!isUser && msg.text && (
+          <div className="flex items-center justify-between mt-3 pt-3 border-t border-border/50">
+            <span className="text-[11px] text-text-dim font-mono">{msg.meta || ''}</span>
+            <div className="flex items-center gap-2">
+              <button onClick={() => { navigator.clipboard.writeText(msg.text); }} className="text-text-dim hover:text-purple-400 flex items-center gap-1 text-[11px] transition-colors" title="Copiar resposta">
+                <Copy size={12} /> Copiar
+              </button>
+              <button onClick={() => onRetry(msg.text)} className="text-text-dim hover:text-purple-400 flex items-center gap-1 text-[11px] transition-colors" title="Reenviar/Editar">
+                <RotateCcw size={12} /> Reenviar
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+interface ComposerProps {
+  input: string; setInput: (v: string) => void;
+  expandedInput: string; setExpandedInput: (v: string) => void;
+  showExpandedEditor: boolean; setShowExpandedEditor: (v: boolean) => void;
+  attachments: File[]; attachmentPreviews: any[]; removeAttachment: (idx: number) => void;
+  handleFiles: (files: FileList | File[]) => void;
+  dragActive: boolean; setDragActive: (v: boolean) => void;
+  micOn: boolean; toggleMic: () => void;
+  busy: boolean; cancel: () => void; send: () => void;
+  mode: string; model: string;
+  showModelSelect: boolean; setShowModelSelect: (v: boolean) => void;
+  showModeSelect: boolean; setShowModeSelect: (v: boolean) => void;
+  loadHistory: () => void;
+  charCount: number; lineCount: number;
+  streamMeta: string;
+  MODES: string[];
+  onKeyDown: (e: React.KeyboardEvent) => void;
+  handleInputChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void;
+  handleExpandedInputChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void;
+  handleCompositionStart: () => void; handleCompositionEnd: (e: React.CompositionEvent) => void;
+  inputRef: React.RefObject<HTMLTextAreaElement>;
+  expandedInputRef: React.RefObject<HTMLTextAreaElement>;
+  micRef: React.RefObject<HTMLButtonElement>;
+  composerSettings?: { fontSize: number; lineHeight: number; tabSize: number; wordWrap: boolean; minimap: boolean; autoSave: boolean };
+}
+
+function Composer({
+  input, setInput, expandedInput, setExpandedInput, showExpandedEditor, setShowExpandedEditor,
+  attachments, attachmentPreviews, removeAttachment, handleFiles, dragActive, setDragActive,
+  micOn, toggleMic, busy, cancel, send, mode, model, showModelSelect, setShowModelSelect,
+  showModeSelect, setShowModeSelect, loadHistory, charCount, lineCount, streamMeta,
+  MODES, onKeyDown, handleInputChange, handleExpandedInputChange, handleCompositionStart,
+  handleCompositionEnd, inputRef, expandedInputRef, micRef, composerSettings
+}: ComposerProps) {
+  const activeInput = showExpandedEditor ? expandedInput : input;
+
+  const handleDragOver = (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); setDragActive(true); };
+  const handleDragLeave = (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); setDragActive(false); };
+  const handleDrop = (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); setDragActive(false); if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files); };
+
+  const handlePaste = (e: React.ClipboardEvent) => {
+    if (e.clipboardData.files.length) { e.preventDefault(); handleFiles(e.clipboardData.files); }
+  };
+
+  if (showExpandedEditor) {
+    return (
+      <div className="composer-expanded" onKeyDown={(e) => { if (e.key === 'Escape') setShowExpandedEditor(false); if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); send(); } }}>
+        <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-bg-elev/80 backdrop-blur-sm">
+          <div className="flex items-center gap-4">
+            <button onClick={() => setShowExpandedEditor(false)} className="btn-ghost btn-sm" title="Fechar (Esc)"><Minimize2 size={16} /> Fechar Editor</button>
+            <div className="flex items-center gap-2 text-text-muted text-sm">
+              <span className="font-mono">{charCount} caracteres</span>
+              <span className="divider-v h-5"></span>
+              <span className="font-mono">{lineCount} linhas</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
             <div className="relative">
-              <button onClick={() => setShowModeSelect(!showModeSelect)} className="flex items-center gap-1.5 px-2 py-1.5 bg-panel border border-border rounded-lg text-xs text-text-muted hover:border-purple-500/50 hover:text-white transition-colors">
-                <Zap size={13} className="text-amber-400" />
+              <button onClick={() => setShowModelSelect(!showModelSelect)} className="flex items-center gap-1.5 px-3 py-2 bg-panel border border-border rounded-lg text-sm text-text-muted hover:border-purple-500/50 hover:text-white transition-colors">
+                <Brain size={14} className="text-purple-400" />
+                <span className="font-medium max-w-[140px] truncate">{model === 'auto' ? 'Automático' : model}</span>
+                <ChevronDown size={12} className="text-text-dim" />
+              </button>
+              {showModelSelect && <ModelDropdown model={model} onSelect={(m) => { setShowModelSelect(false); }} />}
+            </div>
+            <div className="relative">
+              <button onClick={() => setShowModeSelect(!showModeSelect)} className="flex items-center gap-1.5 px-3 py-2 bg-panel border border-border rounded-lg text-sm text-text-muted hover:border-purple-500/50 hover:text-white transition-colors">
+                <Zap size={14} className="text-amber-400" />
                 <span className="hidden sm:inline font-medium max-w-[100px] truncate">{mode === 'AUTOFREE' ? 'AUTO FREE' : mode}</span>
                 <ChevronDown size={12} className="text-text-dim" />
               </button>
-              {showModeSelect && (
-                <div className="absolute bottom-full left-0 mb-1.5 w-[180px] dropdown animate-slide-up">
-                  {['AUTOFREE', 'AUTO', 'FAST', 'SMART', 'PRO', 'ULTRA', 'AUTONOMOUS', 'GAME_DEV', 'MULTI_AGENT'].map(m => (
-                    <button key={m} onClick={() => { /* onMode(m) */ setShowModeSelect(false); }} className="dropdown-item">{m === 'AUTOFREE' ? 'AUTO FREE' : m}</button>
-                  ))}
-                </div>
-              )}
+              {showModeSelect && <ModeDropdown mode={mode} onSelect={(m) => { setShowModeSelect(false); }} />}
             </div>
-            <div className="relative hidden sm:block">
-              <button onClick={() => setShowModelSelect(!showModelSelect)} className="flex items-center gap-1.5 px-2 py-1.5 bg-panel border border-border rounded-lg text-xs text-text-muted hover:border-purple-500/50 hover:text-white transition-colors">
-                <Brain size={13} className="text-purple-400" />
-                <span className="font-medium max-w-[120px] truncate">{model === 'auto' ? 'Auto' : model}</span>
-                <ChevronDown size={12} className="text-text-dim" />
-              </button>
-              {showModelSelect && (
-                <div className="absolute bottom-full right-0 mb-1.5 w-[220px] dropdown animate-slide-up">
-                  <button className="dropdown-item">Automático</button>
-                  {/* models loaded dynamically */}
-                </div>
-              )}
-            </div>
+          </div>
+        </div>
 
+        <div className="flex-1 flex flex-col p-6 overflow-hidden">
+          {attachments.length > 0 && (
+            <div className="mb-4 p-3 bg-bg-elev/50 border border-border rounded-lg max-h-40 overflow-auto">
+              <div className="flex items-center justify-between mb-2">
+                <span className="font-medium text-text">Anexos ({attachments.length})</span>
+                <button onClick={() => handleFiles([])} className="text-text-dim hover:text-rose-400 text-sm">Limpar todos</button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {attachmentPreviews.map(({ file, idx, isImage, preview }) => (
+                  <div key={idx} className="flex items-center gap-2 px-3 py-2 bg-panel border border-border rounded-lg">
+                    {isImage ? <img src={preview} alt={file.name} className="w-10 h-10 rounded object-cover" /> : <FileText size={16} className="text-text-dim" />}
+                    <div className="flex-1 min-w-0">
+                      <div className="font-medium text-sm truncate">{file.name}</div>
+                      <div className="text-[11px] text-text-muted">{formatFileSize(file.size)} • {file.type || 'arquivo'}</div>
+                    </div>
+                    <button onClick={() => removeAttachment(idx)} className="text-text-dim hover:text-rose-400 p-1"><Trash2 size={14} /></button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <textarea
+            ref={expandedInputRef}
+            value={expandedInput}
+            onChange={handleExpandedInputChange}
+            onKeyDown={onKeyDown}
+            onCompositionStart={handleCompositionStart}
+            onCompositionEnd={handleCompositionEnd}
+            onPaste={handlePaste}
+            placeholder="Editor expandido — Ctrl+Enter para enviar, Esc para fechar sem perder conteúdo"
+            className="flex-1 input-lg resize-none bg-bg/80 placeholder:text-text-dim font-mono text-base"
+            spellCheck={false}
+            aria-label="Prompt expandido"
+            style={{ minHeight: '300px', maxHeight: '600px', fontSize: composerSettings?.fontSize || 14, lineHeight: composerSettings?.lineHeight || 1.6 }}
+          />
+        </div>
+
+        <div className="flex items-center justify-between px-6 py-4 border-t border-border bg-bg-elev/80 backdrop-blur-sm">
+          <div className="flex items-center gap-2">
+            <button onClick={toggleMic} className={`btn-ghost ${micOn ? 'active text-rose-400 animate-pulse' : ''}`} title={micOn ? 'Parar ditado' : 'Ditar (pt-BR)'}><Mic2 size={18} /></button>
+            <label className="btn-ghost" title="Anexar arquivos"><PaperclipIcon size={18} /><input type="file" multiple className="hidden" onChange={e => e.target.files && handleFiles(e.target.files)} /></label>
+          </div>
+          <div className="flex items-center gap-3">
+            {busy ? (
+              <button onClick={cancel} className="btn-danger px-6 gap-2"><X size={16} /> <span>Cancelar</span></button>
+            ) : (
+              <button onClick={send} className="btn-primary px-8 gap-2"><Send size={16} /> <span>Enviar (Ctrl+Enter)</span></button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`composer ${dragActive ? 'border-purple-500/50 bg-purple-500/5' : ''}`}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+      onPaste={handlePaste}
+    >
+      {attachments.length > 0 && (
+        <div className="px-4 py-2 border-b border-border/50 flex items-center gap-2 overflow-x-auto">
+          <span className="text-[11px] text-text-muted font-medium shrink-0">Anexos:</span>
+          {attachmentPreviews.map(({ file, idx, isImage, preview }) => (
+            <div key={idx} className="flex items-center gap-1.5 px-2 py-1 bg-panel border border-border rounded-lg shrink-0">
+              {isImage ? <img src={preview} alt={file.name} className="w-6 h-6 rounded object-cover" /> : <FileText size={12} className="text-text-dim" />}
+              <span className="text-[11px] truncate max-w-[150px]">{file.name}</span>
+              <span className="text-[10px] text-text-dim">{formatFileSize(file.size)}</span>
+              <button onClick={() => removeAttachment(idx)} className="text-text-dim hover:text-rose-400 p-0.5"><Trash2 size={12} /></button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="flex flex-col p-4">
+        <div className="flex items-flex-start gap-3">
+          <div className="flex-1 min-w-0 relative">
             <textarea
               ref={inputRef}
               value={input}
               onChange={handleInputChange}
-              onKeyDown={handleKeyDown}
+              onKeyDown={onKeyDown}
               onCompositionStart={handleCompositionStart}
               onCompositionEnd={handleCompositionEnd}
-              placeholder="Converse com o WALKER IA... (Enter envia, Shift+Enter quebra linha)"
-              className="flex-1 input resize-none bg-panel/80 placeholder:text-text-dim max-h-32 min-h-[44px]"
-              rows={1}
+              onPaste={handlePaste}
+              placeholder="Converse com o WALKER IA... (Enter envia, Shift+Enter quebra linha, clique no ícone de expandir para editor maior)"
+              className="input-lg resize-none bg-transparent placeholder:text-text-dim font-sans text-base w-full"
               spellCheck={false}
               aria-label="Mensagem"
+              rows={1}
+              style={{ minHeight: '100px', maxHeight: '320px', fontSize: composerSettings?.fontSize || 14, lineHeight: composerSettings?.lineHeight || 1.6 }}
             />
+            {dragActive && (
+              <div className="absolute inset-0 bg-purple-500/10 border-2 border-dashed border-purple-500/50 rounded-xl flex items-center justify-center pointer-events-none animate-pulse">
+                <span className="text-purple-400 font-medium">Solte os arquivos aqui</span>
+              </div>
+            )}
           </div>
 
-          {/* Right: Send / Cancel */}
+          <div className="flex flex-col gap-2 shrink-0">
+            <button onClick={() => setShowExpandedEditor(true)} className="btn-ghost p-2" title="Expandir editor (para prompts longos)"><Maximize2 size={18} /></button>
+            <button onClick={toggleMic} ref={micRef} className={`btn-ghost p-2 ${micOn ? 'active text-rose-400 animate-pulse' : ''}`} title={micOn ? 'Parar ditado' : 'Ditar (pt-BR)'}><Mic2 size={18} /></button>
+            <label className="btn-ghost p-2" title="Anexar arquivos"><PaperclipIcon size={18} /><input type="file" multiple accept="image/*,.txt,.js,.ts,.py,.lua,.luau,.json,.html,.css,.md,.log" className="hidden" onChange={e => e.target.files && handleFiles(e.target.files)} /></label>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between mt-3 pt-3 border-t border-border/50">
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="relative">
+              <button onClick={() => setShowModeSelect(!showModeSelect)} className="flex items-center gap-1.5 px-3 py-2 bg-panel border border-border rounded-lg text-sm text-text-muted hover:border-purple-500/50 hover:text-white transition-colors">
+                <Zap size={14} className="text-amber-400" />
+                <span className="hidden sm:inline font-medium max-w-[100px] truncate">{mode === 'AUTOFREE' ? 'AUTO FREE' : mode}</span>
+                <ChevronDown size={12} className="text-text-dim" />
+              </button>
+              {showModeSelect && <ModeDropdown mode={mode} onSelect={(m) => { setShowModeSelect(false); }} />}
+            </div>
+            <div className="relative hidden md:block">
+              <button onClick={() => setShowModelSelect(!showModelSelect)} className="flex items-center gap-1.5 px-3 py-2 bg-panel border border-border rounded-lg text-sm text-text-muted hover:border-purple-500/50 hover:text-white transition-colors">
+                <Brain size={14} className="text-purple-400" />
+                <span className="font-medium max-w-[140px] truncate">{model === 'auto' ? 'Automático' : model}</span>
+                <ChevronDown size={12} className="text-text-dim" />
+              </button>
+              {showModelSelect && <ModelDropdown model={model} onSelect={(m) => { setShowModelSelect(false); }} />}
+            </div>
+            <button onClick={loadHistory} className="btn-ghost p-2" title="Histórico de conversas"><History size={18} /></button>
+            <span className="text-[11px] text-text-dim font-mono hidden sm:block">{charCount} chars · {lineCount} linhas</span>
+          </div>
+
           <div className="flex items-center gap-2">
-            {false /* showModelSelect && <button className="toolbar-btn" onClick={() => setShowModelSelect(false)}><X size={16} /></button> */}
             {busy ? (
-              <button onClick={cancel} className="btn-danger px-4 gap-2" aria-label="Cancelar geração">
-                <Square size={15} /> <span className="hidden sm:inline">Parar</span>
-              </button>
+              <button onClick={cancel} className="btn-danger px-5 gap-2"><X size={15} /> <span className="hidden sm:inline">Parar</span></button>
             ) : (
-              <button onClick={() => send()} className="btn-primary px-5 gap-2" aria-label="Enviar mensagem">
-                <Send size={15} /> <span className="hidden sm:inline">Enviar</span>
-              </button>
+              <button onClick={send} className="btn-primary px-6 gap-2"><Send size={15} /> <span className="hidden sm:inline">Enviar</span></button>
             )}
           </div>
         </div>
 
-        {/* Streaming status bar */}
         {busy && (
-          <div className="px-3 pb-2 animate-slide-down">
+          <div className="mt-2 px-1 animate-slide-down">
             <div className="flex items-center gap-2 text-xs text-text-muted">
               <div className="think-dots"><span></span><span></span><span></span></div>
               <span className="text-purple-400 font-mono">{streamMeta || 'Processando...'}</span>
@@ -260,104 +700,22 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce }: Prop
   );
 }
 
-/* Welcome Screen */
-function WelcomeScreen({ onPick }: { onPick: (s: string) => void }) {
+function ModeDropdown({ mode, onSelect }: { mode: string; onSelect: (m: string) => void }) {
   return (
-    <div className="h-full flex flex-col items-center justify-center gap-6 p-8 text-center max-w-3xl mx-auto animate-in">
-      <div className="w-24 h-24 rounded-2xl bg-gradient-to-br from-purple-600 to-purple-700 flex items-center justify-center font-extrabold text-white text-4xl shadow-glow-lg">W</div>
-      <div className="text-center">
-        <h1 className="text-4xl font-extrabold bg-gradient-to-r from-white to-purple-300 bg-clip-text text-transparent">WALKER IA</h1>
-        <p className="text-lg text-text-muted mt-2">Autonomous Intelligence Studio</p>
-      </div>
-      <div className="flex flex-wrap gap-2 justify-center max-w-xl">
-        <button className="btn-primary px-5" onClick={() => { /* navigate */ }}>Nova Conversa</button>
-        <button className="btn-secondary px-5" onClick={() => { /* navigate */ }}>Abrir Projeto</button>
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 w-full max-w-2xl mt-2">
-        {SUGGESTIONS.map((item, i) => (
-          <button key={i} onClick={() => onPick(item.prompt)} className="card-hover p-4 text-left group">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-purple-600/20 flex items-center justify-center text-purple-400 group-hover:scale-110 transition-transform">{item.icon}</div>
-              <div className="flex-1 text-left">
-                <div className="font-semibold text-text">{item.label}</div>
-                <div className="text-[11px] text-text-muted">{item.desc}</div>
-              </div>
-            </div>
-          </button>
-        ))}
-      </div>
+    <div className="absolute bottom-full left-0 mb-1.5 w-[180px] dropdown animate-slide-up">
+      {['AUTOFREE', 'AUTO', 'FAST', 'SMART', 'PRO', 'ULTRA', 'AUTONOMOUS', 'GAME_DEV', 'MULTI_AGENT'].map(m => (
+        <button key={m} onClick={() => onSelect(m)} className={`dropdown-item ${mode === m ? 'bg-purple-500/10 text-purple-300' : ''}`}>
+          {m === 'AUTOFREE' ? 'AUTO FREE' : m}
+        </button>
+      ))}
     </div>
   );
 }
 
-/* Streaming Indicator */
-function StreamingIndicator({ meta }: { meta: string }) {
+function ModelDropdown({ model, onSelect }: { model: string; onSelect: (m: string) => void }) {
   return (
-    <div className="animate-slide-up px-4 py-2 bg-purple-600/10 border-t border-purple-500/20">
-      <div className="flex items-center gap-2 text-sm text-text-muted">
-        <div className="think-dots"><span></span><span></span><span></span></div>
-        <span className="text-purple-400 font-mono">{meta || 'Processando...'}</span>
-      </div>
-    </div>
-  );
-}
-
-/* Message Bubble */
-function Bubble({ msg }: { msg: ChatMessage }) {
-  const [copied, setCopied] = useState(false);
-  const isUser = msg.role === 'user';
-
-  return (
-    <div className={`flex animate-in ${isUser ? 'justify-end' : 'justify-start'}`}>
-      <div className={`max-w-[85%] rounded-xl px-4 py-3 ${isUser ? 'bg-gradient-to-r from-purple-600/20 to-purple-700/20 border border-purple-500/30' : 'bg-card border border-border shadow-card'}`}>
-        {!isUser && msg.streaming && !msg.text ? (
-          <div className="flex items-center gap-2 text-text-muted text-sm">
-            <div className="think-dots"><span></span><span></span><span></span></div>
-            <span>{msg.meta || 'Preparando provedor...'}</span>
-          </div>
-        ) : (
-          <div className="md-body">
-            <ReactMarkdown
-              remarkPlugins={[remarkGfm]}
-              components={{
-                code: ({ node, children, ...props }: any) => {
-                  const lang = (node as any).lang || 'text';
-                  const codeStr = Array.isArray(children) ? children.join('') : String(children || '').replace(/\n$/, '');
-                  return (
-                    <div className="relative group my-2" {...props}>
-                      <div className="flex items-center justify-between px-3 py-1.5 bg-slate-900/80 border-b border-border text-xs text-text-dim">
-                        <span>{lang || 'text'}</span>
-                        <button
-                          onClick={() => { navigator.clipboard.writeText(codeStr); }}
-                          className="opacity-0 group-hover:opacity-100 text-text-dim hover:text-purple-400 transition-opacity p-1"
-                          title="Copiar"
-                        >
-                          <Copy size={13} />
-                        </button>
-                      </div>
-                      <SyntaxHighlighter language={lang} style={oneDark} showLineNumbers={true} wrapLines={true} customStyle={{ margin: 0, borderRadius: '0 0 8px 8px' }}>
-                        {codeStr}
-                      </SyntaxHighlighter>
-                    </div>
-                  );
-                },
-                pre: ({ children, ...props }: any) => <div {...props} className="my-2">{children}</div>,
-              }}
-            >{msg.text}</ReactMarkdown>
-          </div>
-        )}
-        {!isUser && msg.text && (
-          <div className="flex items-center justify-between mt-2 pt-2 border-t border-border/50">
-            <span className="text-[10px] text-text-dim font-mono">{msg.meta || ''}</span>
-            <button
-              onClick={() => { navigator.clipboard.writeText(msg.text); }}
-              className="text-text-dim hover:text-purple-400 flex items-center gap-1 text-[10px] transition-colors"
-            >
-              <Copy size={12} /> Copiar
-            </button>
-          </div>
-        )}
-      </div>
+    <div className="absolute bottom-full right-0 mb-1.5 w-[220px] dropdown animate-slide-up">
+      <button onClick={() => onSelect('auto')} className={`dropdown-item ${model === 'auto' ? 'bg-purple-500/10 text-purple-300' : ''}`}>Automático</button>
     </div>
   );
 }

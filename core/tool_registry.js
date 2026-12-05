@@ -125,12 +125,11 @@ export class ToolRegistry {
         description: 'Aplica um patch unificado a um arquivo.',
         validate: (a) => ({ ok: !!a?.path && typeof a.patch === 'string', errors: (a?.path && typeof a.patch === 'string') ? [] : ['path e patch obrigatórios'] }),
         run: async function (a) {
-          // Simple: patch is expected to be full new content? We support a marker-based replacement: "---OLD---\n...\n---NEW---\n..."
           const { full, rel } = this._resolve(a.path);
           if (!fs.existsSync(full)) throw new Error(`Arquivo não encontrado: ${a.path}`);
           const content = fs.readFileSync(full, 'utf-8');
           const m = a.patch.match(/^---OLD---\r?\n([\s\S]*?)\r?\n---NEW---\r?\n([\s\S]*)$/);
-          if (!m) throw new Error('Formato de patch inválido. Use ---OLD---\\n...\\n---NEW---\\n...');
+          if (!m) throw new Error('Formato de patch inválido. Use ---OLD---\n...\n---NEW---\n...');
           const oldStr = m[1];
           const newStr = m[2];
           if (!content.includes(oldStr)) throw new Error('Trecho antigo não encontrado.');
@@ -148,7 +147,6 @@ export class ToolRegistry {
           const { full: cwd } = this._resolve(a.cwd || '.');
           const cmd = a.command;
           const shell = a.shell || 'powershell';
-          // reuse toolsManager style via execFile
           const { execFile: ef } = await import('node:child_process');
           const { promisify: pf } = await import('node:util');
           const execAsync = pf(ef);
@@ -244,6 +242,38 @@ export class ToolRegistry {
           return { stdout: r.stdout, stderr: r.stderr };
         }
       },
+      git_log: {
+        description: 'Histórico de commits do git.',
+        validate: (a) => ({ ok: true, errors: [] }),
+        run: async function (a) {
+          const { full: cwd } = this._resolve(a.path || '.');
+          const { execFile: ef } = await import('node:child_process');
+          const { promisify: pf } = await import('node:util');
+          const execAsync = pf(ef);
+          try {
+            const r = await execAsync('git', ['log', '--oneline', '-n', String(a.count || 20)], { cwd, timeout: 15000, windowsHide: true });
+            return { stdout: r.stdout, stderr: r.stderr };
+          } catch (err) {
+            return { error: err.message };
+          }
+        }
+      },
+      git_branch: {
+        description: 'Lista branches do git.',
+        validate: (a) => ({ ok: true, errors: [] }),
+        run: async function (a) {
+          const { full: cwd } = this._resolve(a.path || '.');
+          const { execFile: ef } = await import('node:child_process');
+          const { promisify: pf } = await import('node:util');
+          const execAsync = pf(ef);
+          try {
+            const r = await execAsync('git', ['branch', '-a'], { cwd, timeout: 15000, windowsHide: true });
+            return { stdout: r.stdout, stderr: r.stderr };
+          } catch (err) {
+            return { error: err.message };
+          }
+        }
+      },
       github_read: {
         description: 'Lê um arquivo do GitHub.',
         validate: (a) => ({ ok: !!a?.owner && !!a?.repo && !!a?.path, errors: (a?.owner && a?.repo && a?.path) ? [] : ['owner, repo e path obrigatórios'] }),
@@ -256,7 +286,6 @@ export class ToolRegistry {
         description: 'Cria branch no GitHub.',
         validate: (a) => ({ ok: !!a?.owner && !!a?.repo && !!a?.branchName, errors: (a?.owner && a?.repo && a?.branchName) ? [] : ['owner, repo e branchName obrigatórios'] }),
         run: async function (a) {
-          // needs a sha; fetch base branch sha
           const res = await fetch(`https://api.github.com/repos/${a.owner}/${a.repo}/git/refs/heads/${a.base || 'main'}`, { headers: githubConnector.getHeaders() });
           if (!res.ok) throw new Error(`branch base não encontrada (${res.status})`);
           const sha = (await res.json()).object.sha;
@@ -270,6 +299,108 @@ export class ToolRegistry {
         run: async function (a) {
           const pr = await githubConnector.createPullRequest({ owner: a.owner, repo: a.repo, title: a.title, body: a.body || '', head: a.head, base: a.base || 'main' });
           return { number: pr.number, url: pr.html_url };
+        }
+      },
+      // New tools for enhanced capabilities
+      file_exists: {
+        description: 'Verifica se um arquivo existe.',
+        validate: (a) => ({ ok: !!a?.path, errors: a?.path ? [] : ['path obrigatório'] }),
+        run: async function (a) {
+          const { full } = this._resolve(a.path);
+          const exists = fs.existsSync(full);
+          return { path: a.path, exists, isFile: exists && fs.statSync(full).isFile(), isDir: exists && fs.statSync(full).isDirectory() };
+        }
+      },
+      file_info: {
+        description: 'Obtém informações detalhadas de um arquivo.',
+        validate: (a) => ({ ok: !!a?.path, errors: a?.path ? [] : ['path obrigatório'] }),
+        run: async function (a) {
+          const { full, rel } = this._resolve(a.path);
+          if (!fs.existsSync(full)) throw new Error(`Arquivo não encontrado: ${a.path}`);
+          const stat = fs.statSync(full);
+          return { 
+            path: rel, 
+            size: stat.size, 
+            isFile: stat.isFile(), 
+            isDir: stat.isDirectory(),
+            createdAt: stat.birthtime,
+            modifiedAt: stat.mtime,
+            accessedAt: stat.atime
+          };
+        }
+      },
+      copy_file: {
+        description: 'Copia um arquivo dentro do workspace.',
+        validate: (a) => ({ ok: !!a?.source && !!a?.dest, errors: (a?.source && a?.dest) ? [] : ['source e dest obrigatórios'] }),
+        run: async function (a) {
+          const { full: srcFull } = this._resolve(a.source);
+          const { full: destFull, rel: destRel } = this._resolve(a.dest);
+          if (!fs.existsSync(srcFull)) throw new Error(`Arquivo fonte não encontrado: ${a.source}`);
+          fs.mkdirSync(path.dirname(destFull), { recursive: true });
+          fs.copyFileSync(srcFull, destFull);
+          return { source: a.source, dest: destRel, copied: true };
+        }
+      },
+      move_file: {
+        description: 'Move/renomeia um arquivo dentro do workspace.',
+        validate: (a) => ({ ok: !!a?.source && !!a?.dest, errors: (a?.source && a?.dest) ? [] : ['source e dest obrigatórios'] }),
+        run: async function (a) {
+          const { full: srcFull } = this._resolve(a.source);
+          const { full: destFull, rel: destRel } = this._resolve(a.dest);
+          if (!fs.existsSync(srcFull)) throw new Error(`Arquivo fonte não encontrado: ${a.source}`);
+          fs.mkdirSync(path.dirname(destFull), { recursive: true });
+          fs.renameSync(srcFull, destFull);
+          return { source: a.source, dest: destRel, moved: true };
+        }
+      },
+      delete_file: {
+        description: 'Exclui um arquivo do workspace.',
+        validate: (a) => ({ ok: !!a?.path, errors: a?.path ? [] : ['path obrigatório'] }),
+        run: async function (a) {
+          const { full, rel } = this._resolve(a.path);
+          if (!fs.existsSync(full)) throw new Error(`Arquivo não encontrado: ${a.path}`);
+          fs.unlinkSync(full);
+          return { path: rel, deleted: true };
+        }
+      },
+      mkdir: {
+        description: 'Cria diretório.',
+        validate: (a) => ({ ok: !!a?.path, errors: a?.path ? [] : ['path obrigatório'] }),
+        run: async function (a) {
+          const { full, rel } = this._resolve(a.path);
+          fs.mkdirSync(full, { recursive: true });
+          return { path: rel, created: true };
+        }
+      },
+      find_files: {
+        description: 'Encontra arquivos por padrão glob.',
+        validate: (a) => ({ ok: !!a?.pattern, errors: a?.pattern ? [] : ['pattern obrigatório'] }),
+        run: async function (a) {
+          const { full: rootFull } = this._resolve(a.path || '.');
+          const { glob } = await import('glob');
+          const files = await glob(a.pattern, { cwd: rootFull, nodir: true, ignore: ['node_modules/**', '.git/**'] });
+          return { pattern: a.pattern, files: files.map(f => f.replace(/\\/g, '/')) };
+        }
+      },
+      read_json: {
+        description: 'Lê e parseia um arquivo JSON.',
+        validate: (a) => ({ ok: !!a?.path, errors: a?.path ? [] : ['path obrigatório'] }),
+        run: async function (a) {
+          const { full } = this._resolve(a.path);
+          if (!fs.existsSync(full)) throw new Error(`Arquivo não encontrado: ${a.path}`);
+          const content = fs.readFileSync(full, 'utf-8');
+          return { path: a.path, data: JSON.parse(content) };
+        }
+      },
+      write_json: {
+        description: 'Escreve um objeto como JSON formatado.',
+        validate: (a) => ({ ok: !!a?.path && a.data !== undefined, errors: (a?.path && a.data !== undefined) ? [] : ['path e data obrigatórios'] }),
+        run: async function (a) {
+          const { full, rel } = this._resolve(a.path);
+          fs.mkdirSync(path.dirname(full), { recursive: true });
+          const content = JSON.stringify(a.data, null, a.indent || 2);
+          fs.writeFileSync(full, content, 'utf-8');
+          return { path: rel, bytes: Buffer.byteLength(content, 'utf-8'), written: true };
         }
       }
     };

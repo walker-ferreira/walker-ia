@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, Suspense, lazy } from 'react';
-import { MessageSquare, FileCode, Users, FolderTree, Zap, Monitor, Cpu, GitBranch, Network } from 'lucide-react';
+import { MessageSquare, FileCode, Users, FolderTree, Zap, Monitor, Cpu, GitBranch, Network, Terminal, Globe, Layers, Sparkles, Settings, LayoutDashboard, Code, Database, Wrench, Palette, ArrowRight, ArrowLeft, ChevronDown, Save, Plus, Search, Play, Zap as ZapIcon, Brain, Maximize2, Minimize2, Grid, Layout } from 'lucide-react';
 import Topbar from './components/Topbar';
 import Sidebar, { ViewId } from './components/Sidebar';
 import ChatView from './components/ChatView';
@@ -33,13 +33,34 @@ type EditorHandle = {
 // Extended ViewId for new sidebar items
 type ExtendedViewId = ViewId | 'home' | 'projects' | 'agents' | 'tasks' | 'game' | 'computer' | 'github' | 'dashboard';
 
+type LayoutMode = 'chat' | 'dev' | 'multiagent' | 'dashboard' | 'creative';
+
+const LAYOUTS: { id: LayoutMode; label: string; icon: React.ReactNode; desc: string; shortcut: string }[] = [
+  { id: 'chat', label: 'Chat', icon: <MessageSquare size={16} />, desc: 'Conversa focada com IA', shortcut: '1' },
+  { id: 'dev', label: 'Desenvolvimento', icon: <Code size={16} />, desc: 'IDE + Terminal + Arquivos', shortcut: '2' },
+  { id: 'multiagent', label: 'Multi-Agente', icon: <Users size={16} />, desc: 'Orquestração de agentes', shortcut: '3' },
+  { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={16} />, desc: 'Métricas e visão geral', shortcut: '4' },
+  { id: 'creative', label: 'Criativo', icon: <Sparkles size={16} />, desc: '3D, Design, Game Dev', shortcut: '5' },
+];
+
+const PROJECTS = [
+  { id: 'walker-ferreira/SKY-HATCH-LEGENDS', name: 'SKY-HATCH-LEGENDS', icon: <Monitor size={13} /> },
+  { id: 'default', name: 'Projeto Padrão', icon: <FolderTree size={13} /> },
+];
+
 export default function App() {
-  const [view, setView] = useState<ExtendedViewId>('chat');
+  const [view, setView] = useState<ExtendedViewId>('home');
   const [collapsed, setCollapsed] = useState(false);
   const [mode, setMode] = useState('AUTOFREE');
   const [model, setModel] = useState('auto');
   const [status, setStatus] = useState<StatusData>({ running: false, paused: false, activeMode: 'AUTOFREE', activeModel: 'auto', agents: [], tasks: [] });
   const [autonomy, setAutonomy] = useState('high');
+  const [layout, setLayout] = useState<LayoutMode>('chat');
+  const [layoutMenuOpen, setLayoutMenuOpen] = useState(false);
+  const [project, setProject] = useState('walker-ferreira/SKY-HATCH-LEGENDS');
+  const [projectMenuOpen, setProjectMenuOpen] = useState(false);
+  const [composerSettings, setComposerSettings] = useState({ fontSize: 14, lineHeight: 1.6, tabSize: 2, wordWrap: true, minimap: false, autoSave: true });
+  const [showComposerSettings, setShowComposerSettings] = useState(false);
 
   const editorRef = useRef<EditorHandle | null>(null);
   const [tabs, setTabs] = useState<{ path: string; name: string; language: string }[]>([]);
@@ -54,6 +75,19 @@ export default function App() {
   const [activeSession, setActiveSession] = useState<string | null>(null);
   const [sessionNonce, setSessionNonce] = useState(0);
 
+  // Load saved settings
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('walker:composer');
+      if (saved) setComposerSettings(JSON.parse(saved));
+    } catch {}
+  }, []);
+
+  // Persist composer settings
+  useEffect(() => {
+    try { localStorage.setItem('walker:composer', JSON.stringify(composerSettings)); } catch {}
+  }, [composerSettings]);
+
   // persistência de layout
   useEffect(() => {
     try {
@@ -64,21 +98,44 @@ export default function App() {
         if (l.agentsW) setAgentsW(l.agentsW);
         if (l.bottomH) setBottomH(l.bottomH);
         if (l.collapsed != null) setCollapsed(l.collapsed);
+        if (l.layout) setLayout(l.layout);
       }
     } catch {}
   }, []);
   useEffect(() => {
-    try { localStorage.setItem('walker:layout', JSON.stringify({ explorerW, agentsW, bottomH, collapsed })); } catch {}
-  }, [explorerW, agentsW, bottomH, collapsed]);
+    try { localStorage.setItem('walker:layout', JSON.stringify({ explorerW, agentsW, bottomH, collapsed, layout })); } catch {}
+  }, [explorerW, agentsW, bottomH, collapsed, layout]);
+
+  const applyLayout = (newLayout: LayoutMode) => {
+    setLayout(newLayout);
+    switch (newLayout) {
+      case 'chat':
+        setExplorerW(240); setAgentsW(300); setBottomH(200); setLeftTab('conv'); setView('chat');
+        break;
+      case 'dev':
+        setExplorerW(280); setAgentsW(320); setBottomH(300); setLeftTab('files'); setView('editor');
+        break;
+      case 'multiagent':
+        setExplorerW(200); setAgentsW(400); setBottomH(250); setLeftTab('agents'); setView('autonomous');
+        break;
+      case 'dashboard':
+        setExplorerW(200); setAgentsW(300); setBottomH(150); setLeftTab('files'); setView('dashboard');
+        break;
+      case 'creative':
+        setExplorerW(260); setAgentsW(300); setBottomH(200); setLeftTab('files'); setView('game');
+        break;
+    }
+    setLayoutMenuOpen(false);
+  };
 
   const saveFile = useCallback(async () => {
     if (!activeTab || !editorRef.current) return;
     setSaveState('saving');
     try {
-      await api('/api/fs/write', { method: 'POST', body: JSON.stringify({ path: activeTab, content: editorRef.current.getValue() }) });
+      await api('/api/fs/write?project=' + encodeURIComponent(project), { method: 'POST', body: JSON.stringify({ path: activeTab, content: editorRef.current.getValue() }) });
       setSaveState('saved');
     } catch { setSaveState('dirty'); }
-  }, [activeTab]);
+  }, [activeTab, project]);
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveFile(); } };
@@ -92,6 +149,15 @@ export default function App() {
     tick();
     const id = setInterval(tick, 4000);
     return () => { alive = false; clearInterval(id); };
+  }, []);
+
+  const newSession = useCallback(async () => {
+    const res = await api<{ id: string }>('/api/conversations/session/new', { method: 'POST', body: JSON.stringify({ title: 'Nova conversa' }) });
+    if (res?.id) {
+      setActiveSession(res.id);
+      setSessionNonce(n => n + 1);
+      setView('chat');
+    }
   }, []);
 
   const applyMode = useCallback((m: string, md: string) => {
@@ -122,12 +188,12 @@ export default function App() {
     setSaveState('saved');
     setView('editor');
     if (tabContent.current[path] === undefined) {
-      api<any>('/api/fs/read?path=' + encodeURIComponent(path)).then(d => {
+      api<any>('/api/fs/read?path=' + encodeURIComponent(path) + '&project=' + encodeURIComponent(project)).then(d => {
         tabContent.current[path] = d.content || '';
         setTabContents(c => ({ ...c, [path]: d.content || '' }));
       }).catch(() => { tabContent.current[path] = ''; setTabContents(c => ({ ...c, [path]: '' })); });
     }
-  }, []);
+  }, [project]);
 
   const closeTab = (path: string) => {
     setTabs(t => {
@@ -140,10 +206,10 @@ export default function App() {
   const renderView = () => {
     const Loading = () => <div className="h-full flex items-center justify-center text-text-dim">Carregando...</div>;
     switch (view) {
-      case 'home': return <HomeView />;
-      case 'chat': return <ChatView mode={mode} model={model} loadSessionId={activeSession} loadNonce={sessionNonce} />;
+      case 'home': return <HomeView onNewSession={newSession} onOpenProject={() => setView('projects')} layout={layout} applyLayout={applyLayout} setView={setView} />;
+      case 'chat': return <ChatView mode={mode} model={model} loadSessionId={activeSession} loadNonce={sessionNonce} composerSettings={composerSettings} />;
       case 'projects': return <ProjectsView />;
-      case 'files': return <ExplorerView onOpen={openFile} />;
+      case 'files': return <ExplorerView onOpen={openFile} project={project} />;
       case 'editor': return (
         <div className="flex flex-col h-full">
           <EditorTabs tabs={tabs} activeTab={activeTab} saveState={saveState}
@@ -176,7 +242,7 @@ export default function App() {
       case 'autonomous': return <Suspense fallback={<Loading />}><AutonomousView /></Suspense>;
       case 'audit': return <Suspense fallback={<Loading />}><AuditView /></Suspense>;
       case 'settings': return <Suspense fallback={<Loading />}><SettingsView /></Suspense>;
-      default: return <ChatView mode={mode} model={model} loadSessionId={activeSession} loadNonce={sessionNonce} />;
+      default: return <ChatView mode={mode} model={model} loadSessionId={activeSession} loadNonce={sessionNonce} composerSettings={composerSettings} />;
     }
   };
 
@@ -191,6 +257,8 @@ export default function App() {
         onRun={handleRun}
         onSettings={() => setView('settings')}
         running={status.running}
+        project={project}
+        onProjectChange={setProject}
       />
       <div className="flex flex-1 min-h-0 overflow-hidden">
         <Sidebar
@@ -206,7 +274,7 @@ export default function App() {
             <button onClick={() => setLeftTab('agents')} className={`px-2 py-1 rounded-sm text-sm ${leftTab === 'agents' ? 'text-purple bg-purple/10' : 'text-text-muted hover:text-white'}`}>Agentes</button>
           </div>
           <div className="flex-1 min-h-0 overflow-hidden">
-            {leftTab === 'files' && <ExplorerView onOpen={openFile} />}
+            {leftTab === 'files' && <ExplorerView onOpen={openFile} project={project} />}
             {leftTab === 'conv' && <ConversationsPanel activeId={activeSession} onLoad={id => { setActiveSession(id); setSessionNonce(n => n + 1); setView('chat'); }} />}
             {leftTab === 'agents' && <AgentsPanel agents={status.agents} tasks={status.tasks} />}
           </div>
@@ -266,31 +334,95 @@ function EmptyState({ icon, title, description }: { icon: React.ReactNode; title
   );
 }
 
-function HomeView() {
+function HomeView({ onNewSession, onOpenProject, layout, applyLayout, setView }: { onNewSession: () => void; onOpenProject: () => void; layout: LayoutMode; applyLayout: (l: LayoutMode) => void; setView: (v: ExtendedViewId) => void }) {
   return (
-    <div className="h-full flex flex-col items-center justify-center gap-6 p-8 text-center max-w-3xl mx-auto">
-      <div className="w-24 h-24 rounded-2xl bg-gradient-to-br from-purple-600 to-purple-700 flex items-center justify-center font-extrabold text-white text-4xl shadow-glow-lg animate-in">W</div>
+    <div className="h-full flex flex-col items-center justify-center gap-6 p-8 text-center max-w-4xl mx-auto animate-in">
+      <div className="w-24 h-24 rounded-2xl bg-gradient-to-br from-purple-600 to-purple-700 flex items-center justify-center font-extrabold text-white text-4xl shadow-[0_0_30px_rgba(124,58,237,0.3)]">W</div>
       <div className="text-center">
-        <h1 className="text-4xl font-extrabold bg-gradient-to-r from-white to-purple-300 bg-clip-text text-transparent">WALKER IA</h1>
-        <p className="text-lg text-text-muted mt-2">Autonomous Intelligence Studio</p>
+        <h1 className="text-5xl font-extrabold bg-gradient-to-r from-white to-purple-300 bg-clip-text text-transparent">WALKER IA</h1>
+        <p className="text-lg text-text-muted mt-2 max-w-xl">Assistente de inteligência artificial autônoma para desenvolvimento, criação e automação.</p>
       </div>
-      <div className="flex flex-wrap gap-3 justify-center mt-4">
-        <button className="btn-primary" onClick={() => { /* navigate */ }}>Nova Conversa</button>
-        <button className="btn-secondary" onClick={() => { /* navigate */ }}>Abrir Projeto</button>
-      </div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-8 max-w-2xl w-full">
-        {[
-          { icon: <MessageSquare size={24} />, title: 'Chat Inteligente', desc: 'Streaming real, markdown, código' },
-          { icon: <FileCode size={24} />, title: 'IDE Integrada', desc: 'Editor Monaco, terminal, arquivos' },
-          { icon: <Users size={24} />, title: 'Agentes Autônomos', desc: 'Planejamento, execução, revisão' },
-        ].map((item, i) => (
-          <div key={i} className="card-hover p-5 text-left group">
-            <div className="w-10 h-10 rounded-xl bg-purple-600/20 flex items-center justify-center text-purple-400 group-hover:scale-110 transition-transform">{item.icon}</div>
-            <h3 className="font-bold text-text mt-3">{item.title}</h3>
-            <p className="text-text-muted text-sm mt-1">{item.desc}</p>
+
+      {/* Large Composer on Home */}
+      <div className="w-full max-w-3xl animate-in">
+        <div className="bg-panel/50 border border-border/50 rounded-2xl p-4">
+          <div className="flex items-center gap-2 mb-3">
+            <ZapIcon size={18} className="text-amber-400" />
+            <span className="font-semibold text-text">O que você quer criar hoje?</span>
+            <div className="flex-1" />
+            <span className="text-[11px] text-text-dim">Enter para enviar · Shift+Enter para nova linha</span>
           </div>
-        ))}
+          <textarea
+            placeholder="Descreva sua ideia, tarefa ou problema... (ex: 'Crie um sistema de inventário em Luau para Roblox')"
+            className="w-full bg-bg/80 border border-border/50 rounded-xl px-4 py-4 text-base text-text placeholder:text-text-dim resize-none font-sans focus:border-purple-500/50 focus:outline-none"
+            rows={3}
+            spellCheck={false}
+            onKeyDown={e => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                onNewSession();
+              }
+            }}
+          />
+          <div className="flex items-center justify-between mt-3 pt-3 border-t border-border/50">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-[11px] text-text-dim">Modo:</span>
+              <select className="bg-bg border border-border rounded-lg px-3 py-1.5 text-sm text-text outline-none focus:border-purple-500/50">
+                <option value="AUTOFREE">AUTO FREE</option>
+                <option value="AUTO">AUTO</option>
+                <option value="GAME_DEV">GAME_DEV</option>
+                <option value="MULTI_AGENT">MULTI_AGENT</option>
+              </select>
+            </div>
+            <button onClick={onNewSession} className="btn-primary px-6 py-2.5 gap-2">
+              <ArrowRight size={16} /> <span>Iniciar Conversa</span>
+            </button>
+          </div>
+        </div>
       </div>
+
+      {/* Quick Actions / Shortcuts */}
+      <div className="w-full max-w-3xl">
+        <h3 className="text-sm font-semibold text-text-muted mb-3 flex items-center gap-2">
+          <Sparkles size={14} className="text-purple-400" /> Atalhos Rápidos
+        </h3>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {[
+            { icon: <MessageSquare size={20} />, label: 'Nova Conversa', desc: 'Chat livre', action: onNewSession, color: 'from-purple-600 to-purple-700' },
+            { icon: <Code size={20} />, label: 'Desenvolver', desc: 'Código, testes, debug', action: () => { setView('editor'); onOpenProject(); }, color: 'from-blue-600 to-blue-700' },
+            { icon: <Terminal size={20} />, label: 'Terminal', desc: 'Shell integrado', action: () => { setView('terminal'); }, color: 'from-green-600 to-green-700' },
+            { icon: <Users size={20} />, label: 'Multi-Agente', desc: 'Orquestração', action: () => { setView('autonomous'); }, color: 'from-cyan-600 to-cyan-700' },
+          ].map((item, i) => (
+            <button key={i} onClick={item.action} className="card-hover p-4 text-left group h-full">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br group-hover:scale-110 transition-transform flex items-center justify-center text-white">{item.icon}</div>
+              <h4 className="font-semibold text-text mt-3">{item.label}</h4>
+              <p className="text-text-muted text-sm mt-1">{item.desc}</p>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Layout Switcher */}
+      <div className="w-full max-w-3xl">
+        <h3 className="text-sm font-semibold text-text-muted mb-3 flex items-center gap-2">
+          <Layout size={14} className="text-purple-400" /> Layouts Inteligentes
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-2">
+          {LAYOUTS.map((l, i) => (
+            <button key={l.id} onClick={() => applyLayout(l.id)} className={`card-hover p-3 text-left group flex items-center gap-3 ${layout === l.id ? 'border-purple-500/50 bg-purple-600/10' : ''}`}>
+              <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${layout === l.id ? 'bg-purple-600/30' : 'bg-panel/50'} text-white`}>
+                {l.icon}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="font-medium text-sm text-text truncate">{l.label}</div>
+                <div className="text-[10px] text-text-dim truncate">{l.desc}</div>
+              </div>
+              <kbd className="px-1.5 py-0.5 bg-bg rounded text-[10px] text-text-dim font-mono">{l.shortcut}</kbd>
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="mt-8 text-text-dim text-sm">v8.1 · AUTO FREE · Autonomous Intelligence Studio</div>
     </div>
   );

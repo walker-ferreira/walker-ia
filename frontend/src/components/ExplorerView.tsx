@@ -3,20 +3,22 @@ import { Folder, FileText, ChevronUp } from 'lucide-react';
 import { api } from '../api';
 import type { FsData } from '../types';
 
-interface Props { onOpen: (path: string, name: string) => void; }
+interface Props { onOpen: (path: string, name: string) => void; project?: string; }
 
-export default function ExplorerView({ onOpen }: Props) {
+export default function ExplorerView({ onOpen, project }: Props) {
   const [path, setPath] = useState('');
   const [entries, setEntries] = useState<FsData['entries']>([]);
   const [err, setErr] = useState('');
 
   useEffect(() => {
     let alive = true;
-    api<FsData>('/api/fs' + (path ? `?path=${encodeURIComponent(path)}` : ''))
+    const query = path ? `?path=${encodeURIComponent(path)}` : '?';
+    const projectParam = project ? `${query}project=${encodeURIComponent(project)}` : query;
+    api<FsData>('/api/fs' + projectParam)
       .then(d => { if (alive) { setEntries(d.entries || []); setErr(''); } })
       .catch(e => { if (alive) setErr(e.message); });
     return () => { alive = false; };
-  }, [path]);
+  }, [path, project]);
 
   const parent = () => setPath(p => p.split(/[\\/]/).slice(0, -1).join('/'));
 

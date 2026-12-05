@@ -1,0 +1,1 @@
+{"code": "--!strict\nlocal function test()\n\tprint(\"hello\")\nend\nreturn test"}

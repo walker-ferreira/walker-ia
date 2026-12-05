@@ -3,6 +3,7 @@ import { securityGuard } from '../core/security_guard.js';
 import { modelRouter } from '../core/model_router.js';
 import { aiCache } from '../core/ai_cache.js';
 import { markLimited, detectLimitError, isLimited } from '../core/provider_optimizer.js';
+import { hardware } from '../core/hardware.js';
 
 const DEFAULT_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS) || 45_000;
 const DEFAULT_MAX_RETRIES = Number(process.env.AI_MAX_RETRIES) || 1;

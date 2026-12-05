@@ -14,6 +14,7 @@ import { authorizationManager } from './authorization.js';
 import { PullRequestReviewer } from './pr_reviewer.js';
 import { classifyCommand, interpretCommand } from './command_interpreter.js';
 import { buildPlan } from './planner.js';
+import { resolveWorkspaceRoot } from './workspace.js';
 
 export class NexusOrchestrator {
   constructor() {
@@ -160,6 +161,7 @@ export class NexusOrchestrator {
 
   /**
    * Chat inteligente com memória de curto/longo prazo e roteamento multimodelos.
+   * Suporte a planejamento iterativo com análise de resultados.
    */
   async chat({ message, mode = this.activeMode, model = this.activeModel }) {
     const sec = this.security.inspectPrompt(message);
@@ -168,21 +170,81 @@ export class NexusOrchestrator {
     }
 
     const resolvedMode = this.router.resolveMode(mode, message);
+    const workspaceRoot = resolveWorkspaceRoot();
 
     // FASE 8.1: Walker Intelligence Core — IA planeja ferramentas e encadeia tarefas
+    // Com análise iterativa de resultados
     let toolResult = null;
     try {
-      const { planTools } = await import('./ai_tool_planner.js');
-      const plan = await planTools(this.ai, message, { mode: resolvedMode });
-      if (plan.needsTools && plan.steps.length > 0) {
-        const { executeTool } = await import('./tool_executor.js');
+      const { planTools, analyzeToolResults } = await import('./ai_tool_planner.js');
+      const { executeTool } = await import('./tool_executor.js');
+      
+      const context = this.memory.retrieveRelevantContext(message);
+      const contextSummary = context.recentMessages.slice(-5).map(m => 
+        `${m.role === 'user' ? 'Usuário' : 'Walker'}: ${m.text.slice(0, 300)}`
+      ).join('\n');
+
+      // Planejamento inicial
+      let plan = await planTools(this.ai, message, { mode: resolvedMode, context: contextSummary });
+      
+      let allResults = [];
+      let finalAnswer = null;
+      let maxIterations = 3; // Evita loops infinitos
+      
+      for (let iteration = 0; iteration < maxIterations && plan.needsTools && plan.steps.length > 0; iteration++) {
         const results = [];
         for (const step of plan.steps) {
-          results.push(await executeTool({ tool: step.tool, args: step.args || {} }, process.cwd()));
+          // Verifica dependências
+          if (step.dependsOn && step.dependsOn.length > 0) {
+            const depsOk = step.dependsOn.every(idx => 
+              allResults[idx] && allResults[idx].ok === true
+            );
+            if (!depsOk) {
+              results.push({ ok: false, tool: step.tool, error: 'Dependência falhou', skipped: true });
+              continue;
+            }
+          }
+          
+          const result = await executeTool({ tool: step.tool, args: step.args || {} }, workspaceRoot);
+          results.push(result);
+          allResults.push(result);
         }
-        toolResult = { source: plan.source, steps: results, finalAnswer: plan.finalAnswer };
+
+        // Análise dos resultados pelo modelo
+        const analysis = await analyzeToolResults(this.ai, plan, results, message, { mode: resolvedMode });
+        
+        if (analysis.needsFix && analysis.fixAction) {
+          // Auto-correção: executa action de correção
+          const fixResult = await executeTool(analysis.fixAction, workspaceRoot);
+          allResults.push({ ok: true, tool: 'auto_fix', result: fixResult });
+        }
+
+        finalAnswer = analysis.finalAnswer;
+        
+        if (analysis.needsMoreSteps && analysis.additionalSteps && analysis.additionalSteps.length > 0) {
+          // Continua com steps adicionais
+          plan = { 
+            needsTools: true, 
+            steps: analysis.additionalSteps, 
+            source: 'ai_continuation',
+            finalAnswer: analysis.finalAnswer
+          };
+        } else {
+          // Plano completo
+          plan = { needsTools: false, steps: [] };
+        }
       }
-    } catch { /* planejamento de ferramenta é best-effort */ }
+
+      toolResult = { 
+        source: 'ai_iterative', 
+        steps: allResults, 
+        finalAnswer: finalAnswer || plan.finalAnswer,
+        iterations: maxIterations
+      };
+    } catch (e) { 
+      console.error('[orchestrator] Tool planning error:', e.message);
+      /* planejamento de ferramenta é best-effort */ 
+    }
 
     const context = this.memory.retrieveRelevantContext(message);
 

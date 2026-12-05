@@ -9,12 +9,29 @@ import os from 'node:os';
 import { execSync } from 'node:child_process';
 import { detectHardware, vramBudget } from './hardware.js';
 
-export function getResourceSnapshot() {
-  const hw = detectHardware();
-  const vram = vramBudget();
+function getCpuLoad() {
+  // On Windows, os.loadavg() returns [0,0,0], so use wmic
+  if (os.platform() === 'win32') {
+    try {
+      const out = execSync('wmic cpu get loadpercentage /value', { encoding: 'utf-8', timeout: 3000, stdio: ['ignore', 'pipe', 'ignore'] });
+      const match = out.match(/LoadPercentage=(\d+)/);
+      if (match) return parseInt(match[1], 10);
+    } catch {}
+    return 0;
+  }
+  return os.loadavg()[0];
+}
+
+export async function getResourceSnapshot() {
+  const hw = await detectHardware();
+  const vram = await vramBudget();
+  const cpuLoad = getCpuLoad();
+  const cpuCores = hw.cpu.cores || 1;
+  // Normalize to percentage (loadAvg is per-core on Unix, total on Windows wmic)
+  const cpuPct = os.platform() === 'win32' ? cpuLoad : Math.min(100, Math.round((cpuLoad / cpuCores) * 100));
   return {
     ram: hw.ram,
-    cpu: { model: hw.cpu.model, cores: hw.cpu.cores, loadAvg: os.loadavg()[0] },
+    cpu: { model: hw.cpu.model, cores: cpuCores, loadAvg: cpuLoad, loadPct: cpuPct },
     gpu: hw.gpu,
     vram,
     freeMemGB: hw.ram.freeGB,
@@ -36,8 +53,8 @@ export function listHeavyProcesses() {
 }
 
 /** Decide se pode iniciar mais um processo pesado (evita OOM). */
-export function canStartHeavy() {
-  const snap = getResourceSnapshot();
+export async function canStartHeavy() {
+  const snap = await getResourceSnapshot();
   const heavy = listHeavyProcesses().filter(p => p.mb > 200);
   // 8GB RAM: se livre < 1.5GB ou >1 pesado ativo, nao inicia outro.
   if (snap.freeMemGB < 1.5) return { ok: false, reason: `RAM livre ${snap.freeMemGB}GB < 1.5GB` };

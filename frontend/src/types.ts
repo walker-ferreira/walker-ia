@@ -26,7 +26,7 @@ export interface StatusData {
 
 export interface ResourceSnapshot {
   ram?: { totalGB: number; freeGB: number; usedPct: number };
-  cpu?: { model: string; cores: number; loadAvg: number };
+  cpu?: { model: string; cores: number; loadAvg: number; loadPct?: number };
   gpu?: { vendor: string; name: string; vramMB: number; temperature?: number };
   vram?: { vramMB: number; usableMB: number; canRunLocalLLM: boolean };
   pressure?: string;
@@ -57,10 +57,19 @@ export interface ConversationMessage {
   ts?: string;
 }
 
+export interface ToolCall {
+  name: string;
+  args: Record<string, any>;
+  result?: any;
+  status: 'pending' | 'running' | 'success' | 'error';
+  duration?: number;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   text: string;
   meta?: string;
   streaming?: boolean;
+  tools?: ToolCall[];
 }

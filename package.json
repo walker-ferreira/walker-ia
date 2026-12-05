@@ -19,5 +19,8 @@
     "automation"
   ],
   "author": "Antigravity & User",
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
 }

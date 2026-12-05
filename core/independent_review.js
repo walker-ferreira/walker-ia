@@ -7,6 +7,7 @@
  * Não inventa: se IA indisponível, retorna limitação honesta.
  */
 import { auditLogger } from './audit_logger.js';
+import { MegaPromptBuilder } from './mega_prompts.js';
 
 let _ai = null;
 async function ai() {
@@ -45,7 +46,7 @@ export async function independentReview(report, { excludeModel = null, maxTokens
     const summary = summarize(report);
     const reply = await connector.generateText({
       prompt: `Revise criticamente este resultado de pipeline de desenvolvimento.\n${summary}\n\nAponte problemas reais e veredito (APROVADO / REVISAR / REPROVADO) com justificativa objetiva.`,
-      systemPrompt: 'Você é um revisor independente sênior. Seja crítico e objetivo. Responda em pt-BR.',
+      systemPrompt: MegaPromptBuilder.forCodeReview('ULTRA'),
       mode: 'SMART',
       preferredModel: preferred,
       taskHint: 'revisao_independente',

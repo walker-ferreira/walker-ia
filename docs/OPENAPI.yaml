@@ -1,0 +1,1720 @@
+openapi: 3.0.3
+info:
+  title: Walker IA API
+  version: 9.0.0
+  description: |
+    API REST + WebSocket para o Walker IA - Plataforma Multiagente Autônoma de Desenvolvimento.
+    
+    Base URL: `http://127.0.0.1:3750`
+    
+    Autenticação: Token via header `X-Walker-Token` ou query param `?token=` para SSE/WebSocket.
+    
+    O token é gerado automaticamente em `data/.walker_token` na inicialização.
+servers:
+  - url: http://127.0.0.1:3750
+    description: Servidor local Walker IA
+security:
+  - WalkerToken: []
+
+components:
+  securitySchemes:
+    WalkerToken:
+      type: apiKey
+      in: header
+      name: X-Walker-Token
+      description: Token de autenticação local
+    WalkerTokenQuery:
+      type: apiKey
+      in: query
+      name: token
+      description: Token para SSE/WebSocket
+
+  schemas:
+    # ===== Common =====
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        details:
+          type: string
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: object
+
+    # ===== Chat =====
+    ChatRequest:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          description: Mensagem do usuário
+        mode:
+          type: string
+          enum: [AUTO, FAST, SMART, PRO, ULTRA, AUTONOMOUS, GAME_DEV, MULTI_AGENT, AUTOFREE]
+          default: AUTO
+        model:
+          type: string
+          default: auto
+        project:
+          type: string
+          default: default
+        sessionId:
+          type: string
+        attachments:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              originalName:
+                type: string
+              savedPath:
+                type: string
+              mime:
+                type: string
+              size:
+                type: integer
+              base64:
+                type: string
+
+    ChatStreamEvent:
+      type: object
+      discriminator:
+        propertyName: event
+        mapping:
+          progress: ProgressEvent
+          chunk: ChunkEvent
+          tool: ToolEvent
+          done: DoneEvent
+          error: ErrorEvent
+      oneOf:
+        - $ref: '#/components/schemas/ProgressEvent'
+        - $ref: '#/components/schemas/ChunkEvent'
+        - $ref: '#/components/schemas/ToolEvent'
+        - $ref: '#/components/schemas/DoneEvent'
+        - $ref: '#/components/schemas/ErrorEvent'
+
+    ProgressEvent:
+      type: object
+      properties:
+        event:
+          type: string
+          enum: [progress]
+        data:
+          type: object
+          properties:
+            stage:
+              type: string
+            message:
+              type: string
+
+    ChunkEvent:
+      type: object
+      properties:
+        event:
+          type: string
+          enum: [chunk]
+        data:
+          type: object
+          properties:
+            text:
+              type: string
+
+    ToolEvent:
+      type: object
+      properties:
+        event:
+          type: string
+          enum: [tool]
+        data:
+          type: object
+          properties:
+            name:
+              type: string
+            args:
+              type: object
+            status:
+              type: string
+              enum: [running, success, error]
+            result:
+              type: string
+
+    DoneEvent:
+      type: object
+      properties:
+        event:
+          type: string
+          enum: [done]
+        data:
+          type: object
+          properties:
+            model:
+              type: string
+            provider:
+              type: string
+            full:
+              type: string
+
+    ErrorEvent:
+      type: object
+      properties:
+        event:
+          type: string
+          enum: [error]
+        data:
+          type: object
+          properties:
+            message:
+              type: string
+
+    ChatResponse:
+      type: object
+      properties:
+        reply:
+          type: string
+        sessionId:
+          type: string
+        mode:
+          type: string
+        model:
+          type: string
+        provider:
+          type: string
+        usage:
+          type: object
+        tool:
+          type: object
+
+    # ===== Command =====
+    CommandRequest:
+      type: object
+      required: [command]
+      properties:
+        command:
+          type: string
+        project:
+          type: string
+          default: default
+        mode:
+          type: string
+          enum: [AUTO, FAST, SMART, PRO, ULTRA, AUTONOMOUS, GAME_DEV, MULTI_AGENT, AUTOFREE]
+          default: AUTONOMOUS
+
+    CommandResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        taskId:
+          type: string
+        report:
+          type: object
+
+    # ===== File System =====
+    FSEntry:
+      type: object
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+          enum: [file, directory]
+        path:
+          type: string
+        size:
+          type: integer
+        modified:
+          type: string
+        language:
+          type: string
+
+    FSListResponse:
+      type: object
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/FSEntry'
+        path:
+          type: string
+
+    FSReadResponse:
+      type: object
+      properties:
+        content:
+          type: string
+        size:
+          type: integer
+        path:
+          type: string
+        language:
+          type: string
+
+    FSWriteRequest:
+      type: object
+      required: [path, content]
+      properties:
+        path:
+          type: string
+        content:
+          type: string
+
+    # ===== Git =====
+    GitStatusResponse:
+      type: object
+      properties:
+        branch:
+          type: string
+        short:
+          type: string
+        files:
+          type: array
+          items:
+            type: object
+            properties:
+              path:
+                type: string
+              status:
+                type: string
+        clean:
+          type: boolean
+
+    # ===== Providers =====
+    ProviderInfo:
+      type: object
+      properties:
+        configured:
+          type: boolean
+        label:
+          type: string
+        style:
+          type: string
+        free:
+          type: boolean
+        knownLimit:
+          type: string
+        baseUrl:
+          type: string
+        defaultModel:
+          type: string
+        latencyMs:
+          type: integer
+        available:
+          type: boolean
+        health:
+          type: object
+
+    ProvidersResponse:
+      type: object
+      properties:
+        providers:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/ProviderInfo'
+        freeModels:
+          type: array
+          items:
+            type: string
+        ollama:
+          type: object
+        budget:
+          type: object
+
+    # ===== Dashboard =====
+    DashboardResponse:
+      type: object
+      properties:
+        uptime:
+          type: integer
+        uptimeFormatted:
+          type: string
+        system:
+          type: object
+          properties:
+            running:
+              type: boolean
+            totalExecutions:
+              type: integer
+            successful:
+              type: integer
+            failed:
+              type: integer
+            successRate:
+              type: integer
+            avgDurationMs:
+              type: integer
+        agents:
+          type: array
+        tasks:
+          type: array
+        apis:
+          type: object
+        tokens:
+          type: object
+        costs:
+          type: object
+        history:
+          type: array
+        alerts:
+          type: array
+        recovery:
+          type: object
+        auditEntries:
+          type: array
+        resources:
+          type: object
+        providers:
+          type: array
+        freeModels:
+          type: array
+        budget:
+          type: object
+
+    # ===== Hardware =====
+    HardwareResponse:
+      type: object
+      properties:
+        hardware:
+          type: object
+          properties:
+            cpu:
+              type: object
+              properties:
+                cores:
+                  type: integer
+                model:
+                  type: string
+            ram:
+              type: object
+              properties:
+                totalGB:
+                  type: number
+                freeGB:
+                  type: number
+                usedPct:
+                  type: number
+            gpus:
+              type: array
+              items:
+                type: object
+                properties:
+                  name:
+                    type: string
+                  vramMB:
+                    type: integer
+        vram:
+          type: object
+          properties:
+            vramMB:
+              type: integer
+            usableMB:
+              type: integer
+            canRunLocalLLM:
+              type: boolean
+        concurrency:
+          type: object
+
+    # ===== Agents =====
+    AgentInfo:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        specialties:
+          type: array
+          items:
+            type: string
+        patterns:
+          type: array
+          items:
+            type: string
+        skills:
+          type: array
+          items:
+            type: string
+
+    AgentsRegistryResponse:
+      type: object
+      properties:
+        agents:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/AgentInfo'
+
+    AgentSelectRequest:
+      type: object
+      required: [command]
+      properties:
+        command:
+          type: string
+
+    AgentSelectResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        agents:
+          type: array
+          items:
+            type: string
+        reasoning:
+          type: string
+
+    # ===== Model Selection =====
+    ModelSelectRequest:
+      type: object
+      properties:
+        taskHint:
+          type: string
+        maxCostPer1M:
+          type: number
+        excludeProviders:
+          type: array
+          items:
+            type: string
+
+    ModelSelectResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        model:
+          type: string
+        provider:
+          type: string
+        reason:
+          type: string
+        candidates:
+          type: array
+
+    # ===== Terminal =====
+    TerminalWSMessage:
+      type: object
+      discriminator:
+        propertyName: type
+        mapping:
+          input: TerminalInput
+          resize: TerminalResize
+          ping: TerminalPing
+          output: TerminalOutput
+          error: TerminalError
+          exit: TerminalExit
+          pong: TerminalPong
+      oneOf:
+        - $ref: '#/components/schemas/TerminalInput'
+        - $ref: '#/components/schemas/TerminalResize'
+        - $ref: '#/components/schemas/TerminalPing'
+        - $ref: '#/components/schemas/TerminalOutput'
+        - $ref: '#/components/schemas/TerminalError'
+        - $ref: '#/components/schemas/TerminalExit'
+        - $ref: '#/components/schemas/TerminalPong'
+
+    TerminalInput:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [input]
+        data:
+          type: string
+
+    TerminalResize:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [resize]
+        cols:
+          type: integer
+        rows:
+          type: integer
+
+    TerminalPing:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [ping]
+
+    TerminalOutput:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [output]
+        data:
+          type: string
+
+    TerminalError:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [error]
+        data:
+          type: string
+
+    TerminalExit:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [exit]
+        code:
+          type: integer
+
+    TerminalPong:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [pong]
+
+    # ===== Upload =====
+    UploadResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        files:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              originalName:
+                type: string
+              savedPath:
+                type: string
+              mime:
+                type: string
+              size:
+                type: integer
+        project:
+          type: string
+
+    # ===== Project Memory =====
+    MemoryRecordRequest:
+      type: object
+      required: [error, solution]
+      properties:
+        error:
+          type: string
+        solution:
+          type: string
+        success:
+          type: boolean
+
+    MemorySolutionsResponse:
+      type: object
+      properties:
+        solutions:
+          type: array
+          items:
+            type: object
+            properties:
+              error:
+                type: string
+              solution:
+                type: string
+              timestamp:
+                type: string
+
+    # ===== Session Recovery =====
+    SessionRecoverySaveRequest:
+      type: object
+      properties:
+        mode:
+          type: string
+        model:
+          type: string
+        lastMessage:
+          type: string
+        tool:
+          type: string
+
+    SessionRecoveryLoadResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        session:
+          type: object
+
+    # ===== AI Connector =====
+    GenerateTextRequest:
+      type: object
+      required: [prompt]
+      properties:
+        prompt:
+          type: string
+        systemPrompt:
+          type: string
+        temperature:
+          type: number
+          default: 0.2
+        mode:
+          type: string
+        preferredModel:
+          type: string
+        taskHint:
+          type: string
+        maxTokens:
+          type: integer
+          default: 4096
+
+    GenerateTextResponse:
+      type: object
+      properties:
+        text:
+          type: string
+        model:
+          type: string
+        provider:
+          type: string
+        usage:
+          type: object
+
+    # ===== Audit =====
+    AuditLogEntry:
+      type: object
+      properties:
+        timestamp:
+          type: string
+        category:
+          type: string
+        action:
+          type: string
+        level:
+          type: string
+          enum: [info, warning, error, success]
+        metadata:
+          type: object
+
+paths:
+  # ===== Chat =====
+  /api/chat/stream:
+    post:
+      summary: Streaming chat com IA
+      description: |
+        Endpoint Server-Sent Events (SSE) para chat em tempo real.
+        Suporta multipart/form-data para anexos.
+        Eventos: progress, chunk, tool, done, error
+      security:
+        - WalkerToken: []
+        - WalkerTokenQuery: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                message:
+                  type: string
+                mode:
+                  type: string
+                model:
+                  type: string
+                project:
+                  type: string
+                sessionId:
+                  type: string
+                files:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+      responses:
+        '200':
+          description: Stream SSE
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/ChatStreamEvent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ===== Command =====
+  /api/command:
+    post:
+      summary: Executa comando autônomo
+      description: Inicia pipeline de autonomia para tarefas complexas
+      security:
+        - WalkerToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommandRequest'
+      responses:
+        '200':
+          description: Comando aceito
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ===== File System =====
+  /api/fs:
+    get:
+      summary: Lista diretório
+      security:
+        - WalkerToken: []
+      parameters:
+        - name: path
+          in: query
+          schema:
+            type: string
+          description: Caminho relativo ao workspace root
+        - name: project
+          in: query
+          schema:
+            type: string
+            default: default
+      responses:
+        '200':
+          description: Lista de arquivos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FSListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/fs/read:
+    get:
+      summary: Lê arquivo
+      security:
+        - WalkerToken: []
+      parameters:
+        - name: path
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: project
+          in: query
+          schema:
+            type: string
+            default: default
+      responses:
+        '200':
+          description: Conteúdo do arquivo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FSReadResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/fs/write:
+    post:
+      summary: Escreve arquivo
+      security:
+        - WalkerToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FSWriteRequest'
+      responses:
+        '200':
+          description: Arquivo escrito
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ===== Git =====
+  /api/git/status:
+    get:
+      summary: Status do Git
+      security:
+        - WalkerToken: []
+      parameters:
+        - name: project
+          in: query
+          schema:
+            type: string
+            default: default
+      responses:
+        '200':
+          description: Status do repositório
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitStatusResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ===== Providers =====
+  /api/providers/manager:
+    get:
+      summary: Gerenciador de provedores
+      description: Lista provedores, modelos gratuitos, Ollama e orçamento
+      security:
+        - WalkerToken: []
+      responses:
+        '200':
+          description: Info dos provedores
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProvidersResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/providers/optimized:
+    get:
+      summary: Provedores otimizados
+      description: Lista de provedores com modelos recomendados por especialidade
+      security:
+        - WalkerToken: []
+      responses:
+        '200':
+          description: Provedores otimizados
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/providers/budget:
+    post:
+      summary: Define orçamento de tokens/custo
+      security:
+        - WalkerToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                maxTokensPerSession:
+                  type: integer
+                maxCostUsd:
+                  type: number
+      responses:
+        '200':
+          description: Orçamento atualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ===== Models =====
+  /api/models/select:
+    post:
+      summary: Seleção inteligente de modelo
+      security:
+        - WalkerToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModelSelectRequest'
+      responses:
+        '200':
+          description: Modelo selecionado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelSelectResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ===== Agents =====
+  /api/agents/registry:
+    get:
+      summary: Registry de agentes especializados
+      security:
+        - WalkerToken: []
+      responses:
+        '200':
+          description: Lista de agentes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentsRegistryResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/agents/select:
+    post:
+      summary: Seleciona agentes para comando
+      security:
+        - WalkerToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentSelectRequest'
+      responses:
+        '200':
+          description: Agentes selecionados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentSelectResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ===== Dashboard =====
+  /api/dashboard:
+    get:
+      summary: Dashboard de métricas completo
+      description: Snapshot completo para monitoramento
+      security:
+        - WalkerToken: []
+      responses:
+        '200':
+          description: Métricas do dashboard
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ===== Hardware =====
+  /api/hardware:
+    get:
+      summary: Informações de hardware
+      description: CPU, RAM, GPU, VRAM, concorrência adaptativa
+      security:
+        - WalkerToken: []
+      responses:
+        '200':
+          description: Hardware detectado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HardwareResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ===== Resources =====
+  /api/resources:
+    get:
+      summary: Snapshot de recursos do sistema
+      security:
+        - WalkerToken: []
+      responses:
+        '200':
+          description: CPU, RAM, GPU, processos pesados
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ===== Status =====
+  /api/status:
+    get:
+      summary: Status geral do sistema
+      security:
+        - WalkerToken: []
+      responses:
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ===== Tasks =====
+  /api/tasks:
+    get:
+      summary: Lista tarefas ativas
+      security:
+        - WalkerToken: []
+      responses:
+        '200':
+          description: Tarefas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tasks:
+                    type: array
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/tasks/pause:
+    post:
+      summary: Pausa execução
+      security:
+        - WalkerToken: []
+      responses:
+        '200':
+          $ref: '#/components/responses/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/tasks/resume:
+    post:
+      summary: Retoma execução
+      security:
+        - WalkerToken: []
+      responses:
+        '200':
+          $ref: '#/components/responses/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/stop:
+    post:
+      summary: Para execução
+      security:
+        - WalkerToken: []
+      responses:
+        '200':
+          $ref: '#/components/responses/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ===== Terminal WebSocket =====
+  /api/terminal/ws:
+    get:
+      summary: WebSocket para terminal interativo
+      description: |
+        Conexão WebSocket para terminal xterm.js.
+        Autenticação via query param `?token=`.
+        
+        Mensagens cliente -> servidor:
+        - {type: 'input', data: 'comando\r\n'}
+        - {type: 'resize', cols: 80, rows: 24}
+        - {type: 'ping'}
+        
+        Mensagens servidor -> cliente:
+        - {type: 'output', data: '...'}
+        - {type: 'error', data: '...'}
+        - {type: 'exit', code: 0}
+        - {type: 'pong'}
+      security:
+        - WalkerTokenQuery: []
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '101':
+          description: Switching Protocols
+        '4001':
+          description: Unauthorized
+
+  # ===== Upload =====
+  /api/upload:
+    post:
+      summary: Upload de arquivos (multipart)
+      security:
+        - WalkerToken: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                files:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+                project:
+                  type: string
+      responses:
+        '200':
+          description: Arquivos salvos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: Payload too large (max 50 MB)
+
+  # ===== Project Memory =====
+  /api/memory/record:
+    post:
+      summary: Registra solução na memória do projeto
+      security:
+        - WalkerToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemoryRecordRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/memory/solutions:
+    get:
+      summary: Recupera soluções para erro
+      security:
+        - WalkerToken: []
+      parameters:
+        - name: error
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: project
+          in: query
+          schema:
+            type: string
+            default: default
+      responses:
+        '200':
+          description: Soluções comprovadas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemorySolutionsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ===== Session Recovery =====
+  /api/session/save:
+    post:
+      summary: Salva sessão para recuperação
+      security:
+        - WalkerToken: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionRecoverySaveRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/session/load:
+    get:
+      summary: Carrega última sessão salva
+      security:
+        - WalkerToken: []
+      responses:
+        '200':
+          description: Sessão recuperada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionRecoveryLoadResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/session/clear:
+    post:
+      summary: Limpa sessão salva
+      security:
+        - WalkerToken: []
+      responses:
+        '200':
+          $ref: '#/components/responses/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/sessions:
+    get:
+      summary: Lista sessões salvas
+      security:
+        - WalkerToken: []
+      responses:
+        '200':
+          description: Lista de sessões
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sessions:
+                    type: array
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ===== Audit =====
+  /api/audit:
+    get:
+      summary: Logs de auditoria
+      security:
+        - WalkerToken: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+      responses:
+        '200':
+          description: Entradas de auditoria
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AuditLogEntry'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ===== Auth/Config =====
+  /api/auth/token:
+    get:
+      summary: Obtém token de autenticação (apenas local)
+      description: Retorna o token atual para uso em desenvolvimento
+      responses:
+        '200':
+          description: Token
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+
+  /api/config/env:
+    get:
+      summary: Lê variáveis de ambiente (não sensíveis)
+      security:
+        - WalkerToken: []
+      responses:
+        '200':
+          description: Configuração
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/config/env:
+    post:
+      summary: Atualiza variável de ambiente
+      security:
+        - WalkerToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                githubToken:
+                  type: string
+                githubRepo:
+                  type: string
+                githubOwner:
+                  type: string
+                geminiKey:
+                  type: string
+                openaiKey:
+                  type: string
+                anthropicKey:
+                  type: string
+                freellmKey:
+                  type: string
+                robloxKey:
+                  type: string
+                universeId:
+                  type: string
+                placeId:
+                  type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/SuccessResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ===== AI Connector =====
+  /api/ai/generate:
+    post:
+      summary: Gera texto via AI Connector
+      security:
+        - WalkerToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateTextRequest'
+      responses:
+        '200':
+          description: Texto gerado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerateTextResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '502':
+          description: Todos os provedores falharam
+
+  /api/ai/usage:
+    get:
+      summary: Estatísticas de uso da IA
+      security:
+        - WalkerToken: []
+      responses:
+        '200':
+          description: Uso de tokens e custo
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ===== GitHub =====
+  /api/github/repo:
+    get:
+      summary: Info do repositório GitHub
+      security:
+        - WalkerToken: []
+      responses:
+        '200':
+          description: Info do repo
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/github/branches:
+    get:
+      summary: Lista branches
+      security:
+        - WalkerToken: []
+      responses:
+        '200':
+          description: Branches
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/github/commits:
+    get:
+      summary: Lista commits
+      security:
+        - WalkerToken: []
+      parameters:
+        - name: branch
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 30
+      responses:
+        '200':
+          description: Commits
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/github/workflows:
+    get:
+      summary: Lista workflows
+      security:
+        - WalkerToken: []
+      responses:
+        '200':
+          description: Workflows
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/github/trigger-workflow:
+    post:
+      summary: Dispara workflow
+      security:
+        - WalkerToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [workflowId]
+              properties:
+                workflowId:
+                  type: string
+                ref:
+                  type: string
+                inputs:
+                  type: object
+      responses:
+        '200':
+          $ref: '#/components/responses/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/github/prs:
+    get:
+      summary: Lista PRs
+      security:
+        - WalkerToken: []
+      responses:
+        '200':
+          description: PRs
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/github/sync:
+    post:
+      summary: Sincroniza com GitHub
+      security:
+        - WalkerToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                pushToGithub:
+                  type: boolean
+                message:
+                  type: string
+      responses:
+        '200':
+          description: Resultado do sync
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/github/autosync:
+    get:
+      summary: Status do auto-sync
+      security:
+        - WalkerToken: []
+      responses:
+        '200':
+          $ref: '#/components/responses/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/github/autosync:
+    post:
+      summary: Configura auto-sync
+      security:
+        - WalkerToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled:
+                  type: boolean
+      responses:
+        '200':
+          $ref: '#/components/responses/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ===== Roblox =====
+  /api/roblox/status:
+    get:
+      summary: Status Roblox Open Cloud
+      security:
+        - WalkerToken: []
+      responses:
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/roblox/luau-analyze:
+    post:
+      summary: Analisa código Luau
+      security:
+        - WalkerToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code:
+                  type: string
+                path:
+                  type: string
+      responses:
+        '200':
+          description: Resultado da análise
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/roblox/deploy:
+    post:
+      summary: Deploy para Roblox
+      security:
+        - WalkerToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                placeId:
+                  type: string
+                files:
+                  type: array
+                  items:
+                    type: object
+      responses:
+        '200':
+          description: Resultado do deploy
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ===== Files =====
+  /api/files:
+    get:
+      summary: Lista arquivos no context bus
+      security:
+        - WalkerToken: []
+      responses:
+        '200':
+          description: Arquivos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  files:
+                    type: array
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ===== Recovery =====
+  /api/recovery/status:
+    get:
+      summary: Status do recovery system
+      security:
+        - WalkerToken: []
+      responses:
+        '200':
+          description: Status de recovery
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+responses:
+  BadRequest:
+    description: Requisição inválida
+    content:
+      application/json:
+        schema:
+          $ref: '#/components/schemas/ErrorResponse'
+  Unauthorized:
+    description: Token inválido ou ausente
+    content:
+      application/json:
+        schema:
+          $ref: '#/components/schemas/ErrorResponse'
+  NotFound:
+    description: Recurso não encontrado
+    content:
+      application/json:
+        schema:
+          $ref: '#/components/schemas/ErrorResponse'

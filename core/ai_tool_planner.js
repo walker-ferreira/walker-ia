@@ -15,6 +15,7 @@
  */
 import { ToolRegistry } from './tool_registry.js';
 import { detectToolIntent } from './tool_router.js';
+import { MegaPromptBuilder } from './mega_prompts.js';
 
 const CREATIVE_TOOLS = [
   'tts', 'screenshot', 'click', 'move', 'type', 'model3d', 'image'
@@ -118,9 +119,9 @@ export async function analyzeToolResults(ai, originalPlan, results, userMessage,
   try {
     const r = await ai.generateJson({
       prompt,
-      systemPrompt: 'Você é o analisador de resultados do WALKER IA. Avalie execução real e determine próximos passos. Responda só JSON.',
+      systemPrompt: MegaPromptBuilder.forToolAnalysis(opts.mode || 'FAST'),
       temperature: 0,
-      mode,
+      mode: opts.mode || 'FAST',
       taskHint: 'análise de resultados de ferramentas',
       schemaHint: JSON.stringify({
         type: 'object',
@@ -186,7 +187,7 @@ export async function planTools(ai, message, opts = {}) {
   try {
     const r = await ai.generateJson({
       prompt,
-      systemPrompt: 'Você é o planejador de ferramentas do WALKER IA. Selecione ferramentas reais e encadeie tarefas. Responda só JSON.',
+      systemPrompt: MegaPromptBuilder.forToolPlanning(opts.mode || 'FAST'),
       temperature: 0,
       mode: opts.mode || 'FAST',
       taskHint: 'planejamento de ferramentas por IA',

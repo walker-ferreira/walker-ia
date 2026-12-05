@@ -44,14 +44,7 @@ export async function generateCodeChanges({ command, intent, plan, contextFiles 
   const relevant = selectRelevantFiles(contextFiles, command);
   const contextSummary = relevant.map(f => `### ${f.path}\n${(f.content || '').slice(0, 4000)}`).join('\n\n') || 'Nenhum arquivo no contexto.';
 
-  const systemPrompt = [
-    'Você é o WALKER IA, engenheiro de software autônomo.',
-    'Gere alterações reais de código em JSON válido, conforme o esquema.',
-    'REGRA ABSOLUTA: nunca instrua a abrir o Roblox Studio.',
-    'Use apenas caminhos relativos seguros dentro do workspace.',
-    'Para arquivos Luau, use --!strict e tipagem.',
-    'Não inclua markdown fora do JSON.'
-  ].join(' ');
+  const systemPrompt = MegaPromptBuilder.forCodeGeneration(intent?.mode || 'PRO');
 
   let attempt = 0;
   let lastErrors = [];

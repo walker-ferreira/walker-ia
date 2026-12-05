@@ -11,6 +11,8 @@ import { resolveWorkspaceRoot } from '../core/workspace.js';
 import { eventBus } from '../core/events.js';
 import { getAuthToken, getTokenPath, isAuthorizedRequest, isAllowedHost } from '../core/auth.js';
 import { execSync } from 'node:child_process';
+import { WebSocketServer } from 'ws';
+import { spawn } from 'node:child_process';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -176,6 +178,75 @@ function parseJsonBody(req, { limit = 16 * 1024 * 1024 } = {}) {
   });
 }
 
+// Multipart/form-data parser for file uploads
+function parseMultipartBody(req, { limit = 50 * 1024 * 1024 } = {}) {
+  return new Promise((resolve, reject) => {
+    const contentType = req.headers['content-type'] || '';
+    const match = contentType.match(/boundary=(.+)/);
+    if (!match) return reject(new Error('Missing boundary'));
+    const boundary = match[1];
+
+    const chunks = [];
+    let received = 0;
+    req.on('data', chunk => {
+      received += chunk.length;
+      if (received > limit) return reject(new Error('Payload too large (max 50 MB)'));
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      try {
+        const buffer = Buffer.concat(chunks);
+        const boundaryBuffer = Buffer.from(`\r\n--${boundary}`);
+        const parts = [];
+        let start = 0;
+
+        while (true) {
+          const idx = buffer.indexOf(boundaryBuffer, start);
+          if (idx === -1) break;
+          const part = buffer.slice(start, idx);
+          start = idx + boundaryBuffer.length;
+          if (part.length > 0) parts.push(part);
+        }
+
+        const files = {};
+        const fields = {};
+
+        for (const part of parts) {
+          const headerEnd = part.indexOf('\r\n\r\n');
+          if (headerEnd === -1) continue;
+          const headers = part.slice(0, headerEnd).toString('utf-8');
+          const content = part.slice(headerEnd + 4);
+
+          const nameMatch = headers.match(/name="([^"]+)"/);
+          if (!nameMatch) continue;
+          const name = nameMatch[1];
+
+          const filenameMatch = headers.match(/filename="([^"]*)"/);
+          if (filenameMatch) {
+            const filename = filenameMatch[1];
+            const mimeMatch = headers.match(/Content-Type: ([^\r\n]+)/);
+            const mime = mimeMatch ? mimeMatch[1].trim() : 'application/octet-stream';
+            files[name] = {
+              filename,
+              mime,
+              size: content.length,
+              buffer: content,
+              base64: content.toString('base64')
+            };
+          } else {
+            fields[name] = content.toString('utf-8');
+          }
+        }
+
+        resolve({ files, fields });
+      } catch (err) {
+        reject(err);
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
 function sendJson(res, statusCode, data) {
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -246,6 +317,8 @@ async function handleRequest(req, res) {
 
   // 3. Executar comando/pipeline autônomo
   if (pathname === '/api/command' && req.method === 'POST') {
+    const abortController = new AbortController();
+    res.once('close', () => abortController.abort());
     try {
       const { command, options = {} } = await parseJsonBody(req);
       if (!command) return sendJson(res, 400, { error: 'Comando em português obrigatório.' });
@@ -253,9 +326,43 @@ async function handleRequest(req, res) {
       // Nenhuma credencial/repositório é extraída automaticamente do texto.
       // Repositório e IDs só são usados quando enviados explicitamente em options.
       const safeOptions = sanitizeCommandOptions(options);
-      const result = await orchestrator.runCommand(command, safeOptions);
+      const result = await orchestrator.runCommand(command, { ...safeOptions, signal: abortController.signal });
       return sendJson(res, 200, { success: true, result });
     } catch (err) {
+      console.error('[WALKER IA] /api/command error:', err);
+      if (err.name === 'AbortError' || err.message?.includes('cancelado') || err.message?.includes('Cancelado')) {
+        return sendJson(res, 499, { success: false, aborted: true, error: err.message });
+      }
+      return sendJson(res, 500, { error: err.message });
+    }
+  }
+
+  // 3b. Upload de arquivos (multipart/form-data) — anexos para chat/IA
+  if (pathname === '/api/upload' && req.method === 'POST') {
+    try {
+      const { files, fields } = await parseMultipartBody(req);
+      const project = fields.project || 'default';
+      const workspaceRoot = resolveProjectWorkspaceRoot(project);
+      const uploadDir = path.join(workspaceRoot, '.walker', 'uploads');
+      fs.mkdirSync(uploadDir, { recursive: true });
+
+      const results = [];
+      for (const [fieldName, file] of Object.entries(files)) {
+        const safeName = path.basename(file.filename).replace(/[^a-zA-Z0-9._-]/g, '_');
+        const savedPath = path.join(uploadDir, `${Date.now()}_${safeName}`);
+        fs.writeFileSync(savedPath, file.buffer);
+        results.push({
+          field: fieldName,
+          originalName: file.filename,
+          savedPath: path.relative(workspaceRoot, savedPath),
+          mime: file.mime,
+          size: file.size,
+          base64: file.base64
+        });
+      }
+      return sendJson(res, 200, { success: true, files: results, project });
+    } catch (err) {
+      console.error('[WALKER IA] /api/upload error:', err);
       return sendJson(res, 500, { error: err.message });
     }
   }
@@ -269,7 +376,44 @@ async function handleRequest(req, res) {
     let heartbeat;
     const { auditLogger } = await import('../core/audit_logger.js');
     try {
-      const { message, mode, model, project, sessionId } = await parseJsonBody(req);
+      const contentType = req.headers['content-type'] || '';
+      let message, mode, model, project, sessionId, attachments = [];
+      
+      if (contentType.includes('multipart/form-data')) {
+        const { files, fields } = await parseMultipartBody(req);
+        message = fields.message || '';
+        mode = fields.mode;
+        model = fields.model;
+        project = fields.project;
+        sessionId = fields.sessionId;
+        // Convert uploaded files to attachment format and save them
+        const workspaceRoot = resolveProjectWorkspaceRoot(project);
+        const uploadDir = path.join(workspaceRoot, '.walker', 'uploads');
+        fs.mkdirSync(uploadDir, { recursive: true });
+        
+        for (const [fieldName, file] of Object.entries(files)) {
+          const safeName = path.basename(file.filename).replace(/[^a-zA-Z0-9._-]/g, '_');
+          const savedPath = path.join(uploadDir, `${Date.now()}_${safeName}`);
+          fs.writeFileSync(savedPath, file.buffer);
+          attachments.push({
+            field: fieldName,
+            originalName: file.filename,
+            savedPath: path.relative(workspaceRoot, savedPath),
+            mime: file.mime,
+            size: file.size,
+            base64: file.base64
+          });
+        }
+      } else {
+        const parsed = await parseJsonBody(req);
+        message = parsed.message;
+        mode = parsed.mode;
+        model = parsed.model;
+        project = parsed.project;
+        sessionId = parsed.sessionId;
+        attachments = parsed.attachments || [];
+      }
+      
       if (typeof message !== 'string' || !message.trim()) return sendJson(res, 400, { error: 'Mensagem obrigatória.' });
       const workspaceRoot = resolveProjectWorkspaceRoot(project);
       if (sessionId && !orchestrator.memory.listSessions().some(s => s.id === sessionId)) return sendJson(res, 400, { error: 'Sessão inexistente.' });
@@ -285,7 +429,7 @@ async function handleRequest(req, res) {
       }
       auditLogger.log('chat', 'request', 'info', { project: project || 'default', sessionId });
       report('progress', { stage: 'planning', message: 'Analisando comando e ferramentas disponíveis...' });
-      const result = await orchestrator.chat({ message, mode, model, project: project || 'default', workspaceRoot, sessionId, onEvent: report, signal: controller.signal });
+      const result = await orchestrator.chat({ message, mode, model, project: project || 'default', workspaceRoot, sessionId, onEvent: report, signal: controller.signal, attachments });
       auditLogger.log('chat', 'complete', 'success', { project: project || 'default', sessionId });
       if (streaming) {
         report('chunk', { text: result.reply });
@@ -1029,6 +1173,40 @@ async function handleRequest(req, res) {
     return sendJson(res, 404, { error: `Rota de API não encontrada: ${req.method} ${pathname}` });
   }
 
+  // OpenAPI Spec
+  if (pathname === '/docs/OPENAPI.yaml' || pathname === '/openapi.yaml') {
+    const specPath = path.join(__dirname, '..', 'docs', 'OPENAPI.yaml');
+    if (fs.existsSync(specPath)) {
+      const content = fs.readFileSync(specPath, 'utf-8');
+      res.writeHead(200, {
+        'Content-Type': 'application/yaml; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'X-Frame-Options': 'DENY',
+        'Referrer-Policy': 'no-referrer'
+      });
+      return res.end(content);
+    }
+    return sendJson(res, 404, { error: 'OpenAPI spec not found' });
+  }
+
+  // Swagger UI
+  if (pathname === '/api-docs' || pathname === '/api-docs/') {
+    const htmlPath = path.join(PUBLIC_DIR, 'api-docs.html');
+    if (fs.existsSync(htmlPath)) {
+      const content = fs.readFileSync(htmlPath, 'utf-8').replaceAll('__WALKER_TOKEN__', getAuthToken());
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'X-Frame-Options': 'DENY',
+        'Referrer-Policy': 'no-referrer'
+      });
+      return res.end(content);
+    }
+    return sendJson(res, 404, { error: 'API docs not found' });
+  }
+
   // Arquivos Estáticos (Frontend)
   const requestedPath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
   let filePath = path.resolve(PUBLIC_DIR, requestedPath);
@@ -1085,6 +1263,102 @@ const server = http.createServer((req, res) => {
       res.end();
     }
   });
+});
+
+// WebSocket Terminal Server (Fase 17)
+const wss = new WebSocketServer({ server, path: '/api/terminal/ws' });
+
+const terminalSessions = new Map();
+
+function createTerminalSession(ws, req) {
+  const workspaceRoot = process.env.WALKER_WORKSPACE_ROOT ? resolveWorkspaceRoot() : path.join(__dirname, '..', 'data', 'workspace');
+  
+  // Spawn cmd.exe on Windows
+  const shell = process.platform === 'win32' ? 'cmd.exe' : process.env.SHELL || '/bin/bash';
+  const shellArgs = process.platform === 'win32' ? [] : ['-l'];
+  
+  const term = spawn(shell, shellArgs, {
+    cwd: workspaceRoot,
+    env: { ...process.env, TERM: 'xterm-256color', COLUMNS: '80', LINES: '24' },
+    windowsHide: false
+  });
+
+  const sessionId = `term_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+  terminalSessions.set(sessionId, { ws, term, cwd: workspaceRoot });
+
+  console.log(`[TERMINAL] Nova sessão: ${sessionId}`);
+
+  term.stdout.on('data', (data) => {
+    if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'output', data: data.toString() }));
+  });
+
+  term.stderr.on('data', (data) => {
+    if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'error', data: data.toString() }));
+  });
+
+  term.on('exit', (code) => {
+    if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'exit', code }));
+    terminalSessions.delete(sessionId);
+    console.log(`[TERMINAL] Sessão encerrada: ${sessionId} (code: ${code})`);
+  });
+
+  term.on('error', (err) => {
+    if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'error', data: err.message }));
+    terminalSessions.delete(sessionId);
+  });
+
+  ws.on('message', (message) => {
+    try {
+      const msg = JSON.parse(message.toString());
+      switch (msg.type) {
+        case 'input':
+          if (term.stdin.writable) term.stdin.write(msg.data);
+          break;
+        case 'resize':
+          // Note: true resize requires pty; this is a best-effort
+          term.stdin.write(`\x1b[8;${msg.rows};${msg.cols}t`);
+          break;
+        case 'ping':
+          ws.send(JSON.stringify({ type: 'pong' }));
+          break;
+      }
+    } catch (e) {
+      console.error('[TERMINAL] Erro ao processar mensagem:', e.message);
+    }
+  });
+
+  ws.on('close', () => {
+    term.kill('SIGTERM');
+    terminalSessions.delete(sessionId);
+  });
+
+  // Send welcome message
+  ws.send(JSON.stringify({ 
+    type: 'output', 
+    data: `\r\n\x1b[90mWALKER IA Terminal - Sessão ${sessionId}\x1b[0m\r\n\x1b[90mCWD: ${workspaceRoot}\x1b[0m\r\n\r\n` 
+  }));
+}
+
+wss.on('connection', (ws, req) => {
+  // Verify auth token
+  const url = new URL(req.url, `http://${req.headers.host}`);
+  const token = url.searchParams.get('token');
+  const authToken = getAuthToken();
+  
+  if (!token || token !== authToken) {
+    ws.close(4001, 'Unauthorized');
+    return;
+  }
+
+  createTerminalSession(ws, req);
+});
+
+// Cleanup on shutdown
+process.on('SIGINT', () => {
+  for (const [id, session] of terminalSessions) {
+    session.term.kill('SIGTERM');
+  }
+  terminalSessions.clear();
 });
 
 export function startControlCenter(port = PORT, host = HOST) {

@@ -21,18 +21,30 @@ export type ChatEvent =
   | { event: 'tool'; data: { name: string; args: Record<string, any>; status: 'running' | 'success' | 'error'; result?: any } }
   | { event: 'error'; data: { message: string } };
 
+export type Attachment = {
+  file: File;
+  preview?: string;
+  base64?: string;
+};
+
 export async function streamChat(
   message: string,
   mode: string,
   model: string,
   onEvent: (e: ChatEvent) => void,
   signal?: AbortSignal,
-  context?: { project?: string; sessionId?: string | null }
+  context?: { project?: string; sessionId?: string | null },
+  attachments?: Attachment[]
 ): Promise<void> {
+  const isMultipart = attachments && attachments.length > 0;
+  const body = isMultipart ? createFormData(message, mode, model, context, attachments) : JSON.stringify({ message, mode, model, ...context });
+  const headers: Record<string, string> = { 'X-Walker-Token': TOKEN };
+  if (!isMultipart) headers['Content-Type'] = 'application/json';
+  
   const res = await fetch('/api/chat/stream', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Walker-Token': TOKEN },
-    body: JSON.stringify({ message, mode, model, ...context }),
+    headers,
+    body,
     signal
   });
   if (!res.ok || !res.body) { const error = await res.json().catch(() => ({})); throw new Error(error.error || `HTTP ${res.status}`); }
@@ -61,4 +73,17 @@ export async function streamChat(
   }
   if (!completed) throw new Error('Conexão encerrada antes da conclusão. Confira os logs antes de reenviar.');
   } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
+}
+
+function createFormData(message: string, mode: string, model: string, context: any, attachments: Attachment[]): FormData {
+  const form = new FormData();
+  form.append('message', message);
+  form.append('mode', mode);
+  form.append('model', model);
+  if (context?.project) form.append('project', context.project);
+  if (context?.sessionId) form.append('sessionId', context.sessionId);
+  for (const att of attachments) {
+    form.append('files', att.file, att.file.name);
+  }
+  return form;
 }

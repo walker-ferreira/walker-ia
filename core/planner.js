@@ -1,4 +1,5 @@
 import { isSafeRepoPath } from '../connectors/github_connector.js';
+import { MegaPromptBuilder } from './mega_prompts.js';
 
 const PLAN_SCHEMA = `{
   "objective": "string (objetivo claro do comando)",
@@ -114,7 +115,7 @@ export async function buildPlan({ command, intent, contextFiles = [], availableT
     'Produza um plano executável estruturado em JSON conforme o esquema. Não inclua texto fora do JSON.'
   ].join('\n');
 
-  const systemPrompt = 'Você é o planejador do WALKER IA. Responda apenas com JSON válido. REGRA ABSOLUTA: nunca instrua a abrir o Roblox Studio.';
+  const systemPrompt = MegaPromptBuilder.forPlanning(intent?.mode || 'PRO');
 
   let attempt = 0;
   let lastErrors = [];

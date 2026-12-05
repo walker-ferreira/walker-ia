@@ -5,8 +5,12 @@ import { aiCache } from '../core/ai_cache.js';
 import { markLimited, detectLimitError, isLimited } from '../core/provider_optimizer.js';
 import { hardware } from '../core/hardware.js';
 
-const DEFAULT_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS) || 45_000;
-const DEFAULT_MAX_RETRIES = Number(process.env.AI_MAX_RETRIES) || 1;
+const DEFAULT_CONNECT_TIMEOUT_MS = Number(process.env.AI_CONNECT_TIMEOUT_MS) || 10_000;
+const DEFAULT_READ_TIMEOUT_MS = Number(process.env.AI_READ_TIMEOUT_MS) || 60_000;
+const DEFAULT_STREAM_TIMEOUT_MS = Number(process.env.AI_STREAM_TIMEOUT_MS) || 300_000;
+const DEFAULT_MAX_RETRIES = Number(process.env.AI_MAX_RETRIES) || 2;
+const DEFAULT_RETRY_BASE_MS = Number(process.env.AI_RETRY_BASE_MS) || 1_000;
+const DEFAULT_RETRY_MAX_MS = Number(process.env.AI_RETRY_MAX_MS) || 30_000;
 
 // Tabela de preços aproximados (USD por 1M tokens) para modelos conhecidos.
 const PRICE_TABLE = {
@@ -133,8 +137,12 @@ const PROVIDER_DEFS = {
 
 export class AiConnector {
   constructor() {
-    this.timeoutMs = DEFAULT_TIMEOUT_MS;
+    this.connectTimeoutMs = DEFAULT_CONNECT_TIMEOUT_MS;
+    this.readTimeoutMs = DEFAULT_READ_TIMEOUT_MS;
+    this.streamTimeoutMs = DEFAULT_STREAM_TIMEOUT_MS;
     this.maxRetries = DEFAULT_MAX_RETRIES;
+    this.retryBaseMs = DEFAULT_RETRY_BASE_MS;
+    this.retryMaxMs = DEFAULT_RETRY_MAX_MS;
     // FASE 5.0: cache de respostas (pode ser desativado em testes/mocks)
     this.cacheEnabled = process.env.WALKER_DISABLE_AI_CACHE !== '1';
     this.callHistory = [];
@@ -162,6 +170,7 @@ export class AiConnector {
       byProvider: {}
     };
 
+    this.partialResults = new Map(); // requestId -> { text, model, provider, usage }
     this.refreshFromEnv();
   }
 
@@ -171,8 +180,12 @@ export class AiConnector {
       if (!this._providerState) this._providerState = {};
       this._providerState[p.id] = { key };
     }
-    this.timeoutMs = Number(process.env.AI_TIMEOUT_MS) || this.timeoutMs;
+    this.connectTimeoutMs = Number(process.env.AI_CONNECT_TIMEOUT_MS) || this.connectTimeoutMs;
+    this.readTimeoutMs = Number(process.env.AI_READ_TIMEOUT_MS) || this.readTimeoutMs;
+    this.streamTimeoutMs = Number(process.env.AI_STREAM_TIMEOUT_MS) || this.streamTimeoutMs;
     this.maxRetries = Number(process.env.AI_MAX_RETRIES) || this.maxRetries;
+    this.retryBaseMs = Number(process.env.AI_RETRY_BASE_MS) || this.retryBaseMs;
+    this.retryMaxMs = Number(process.env.AI_RETRY_MAX_MS) || this.retryMaxMs;
   }
 
   getKey(providerId) {
@@ -307,12 +320,16 @@ export class AiConnector {
       c.openedAt = Date.now();
     }
     this.circuits[provider] = c;
+    // Also notify model_router
+    modelRouter._recordFailure(provider);
   }
 
   recordSuccess(provider, model) {
     const c = this.circuits[provider];
     if (c) { c.state = 'closed'; c.failures = 0; }
     this.failedModels.delete(model);
+    // Also notify model_router
+    modelRouter._recordSuccess(provider);
   }
 
   isCircuitOpen(provider) {
@@ -334,13 +351,51 @@ export class AiConnector {
 
   classifyError(err) {
     const msg = String(err?.message || err || '');
-    if (/401|403|unauthorized|invalid.*key|authentication/i.test(msg)) return 'auth';
-    if (/402|credit|billing|payment|insufficient_quota|no credits/i.test(msg)) return 'billing';
-    if (/429|rate limit|quota|too many/i.test(msg)) return 'rate_limit';
-    if (/timeout|ETIMEDOUT|aborted/i.test(msg)) return 'timeout';
-    if (/404|not found|not supported|incompatible/i.test(msg)) return 'not_found';
-    if (/400|invalid_request/i.test(msg)) return 'bad_request';
-    return 'unknown';
+    let type = 'unknown';
+    let retryable = false;
+    let fatal = false;
+    let userAction = null;
+
+    if (/401|403|unauthorized|invalid.*key|authentication/i.test(msg)) {
+      type = 'auth';
+      fatal = true;
+      userAction = 'Verifique a chave de API nas configurações.';
+    } else if (/402|credit|billing|payment|insufficient_quota|no credits/i.test(msg)) {
+      type = 'billing';
+      fatal = true;
+      userAction = 'Adicione créditos ou configure um provedor gratuito (AUTO FREE).';
+    } else if (/429|rate limit|quota|too many/i.test(msg)) {
+      type = 'rate_limit';
+      retryable = true;
+      userAction = 'Aguarde alguns instantes e tente novamente.';
+    } else if (/timeout|ETIMEDOUT|aborted/i.test(msg)) {
+      type = 'timeout';
+      retryable = true;
+      userAction = 'Aumente o timeout ou tente novamente.';
+    } else if (/404|not found|not supported|incompatible/i.test(msg)) {
+      type = 'not_found';
+      fatal = true;
+      userAction = 'Modelo não disponível. Selecione outro modelo ou provedor.';
+    } else if (/400|invalid_request/i.test(msg)) {
+      type = 'bad_request';
+      fatal = true;
+      userAction = 'Requisição inválida. Verifique o prompt e parâmetros.';
+    } else if (/5\d\d|server error|ECONNRESET|fetch failed/i.test(msg)) {
+      type = 'server_error';
+      retryable = true;
+      userAction = 'Erro do servidor. Tente novamente em instantes.';
+    } else if (/ECONNREFUSED|ENOTFOUND|EAI_AGAIN|network|connection refused|dns/i.test(msg)) {
+      type = 'network';
+      retryable = true;
+      userAction = 'Verifique a conexão de rede e DNS.';
+    }
+
+    return { type, retryable, fatal, userAction, rawMessage: msg };
+  }
+
+  // Legacy method for backward compatibility
+  _classifyErrorLegacy(err) {
+    return this.classifyError(err).type;
   }
 
   pushHistory(entry) {
@@ -348,9 +403,10 @@ export class AiConnector {
     if (this.callHistory.length > this.callHistoryMax) this.callHistory.shift();
   }
 
-  async _fetch(url, options, signal) {
+  async _fetch(url, options, signal, timeoutType = 'read') {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(new Error('Timeout de IA excedido.')), this.timeoutMs);
+    const timeoutMs = timeoutType === 'connect' ? this.connectTimeoutMs : this.readTimeoutMs;
+    const timeout = setTimeout(() => controller.abort(new Error(`${timeoutType === 'connect' ? 'Conexão' : 'Leitura'} excedeu o tempo limite (${timeoutMs}ms)`)), timeoutMs);
     const combinedSignal = signal ? signal : controller.signal;
     // If external signal provided, link it
     let externalAbortHandler = null;
@@ -499,7 +555,7 @@ export class AiConnector {
 
   // FASE 8.1: streaming real (SSE) para provedores OpenAI-compatible.
   // Async generator que emite chunks de texto reais do provedor.
-  async *streamProvider(providerId, model, prompt, systemPrompt, temperature, signal, maxTokens = 4096) {
+  async *streamProvider(providerId, model, prompt, systemPrompt, temperature, signal, maxTokens = 4096, requestId = null) {
     const def = PROVIDER_DEFS[providerId];
     if (!def || def.style !== 'openai') throw new Error('Streaming requer provedor OpenAI-compatible.');
     const key = this.getKey(providerId);
@@ -512,27 +568,66 @@ export class AiConnector {
     messages.push({ role: 'user', content: prompt });
     const payload = { model, messages, stream: true, max_tokens: maxTokens };
     if (!/^o[1-9]/.test(model) && !/reasoner/i.test(model)) payload.temperature = temperature;
-    const res = await this._fetch(`${baseUrl}/chat/completions`, { method: 'POST', headers, body: JSON.stringify(payload) }, signal);
-    if (!res.ok) throw new Error(`${def.label} erro ${res.status}: ${(await res.text()).slice(0,200)}`);
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let buf = '';
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buf += decoder.decode(value, { stream: true });
-      const lines = buf.split('\n');
-      buf = lines.pop();
-      for (const line of lines) {
-        const t = line.trim();
-        if (!t.startsWith('data:')) continue;
-        const data = t.slice(5).trim();
-        if (data === '[DONE]') return;
-        try {
-          const j = JSON.parse(data);
-          const delta = j.choices?.[0]?.delta?.content;
-          if (delta) yield delta;
-        } catch {}
+    
+    const streamController = new AbortController();
+    const streamTimeout = setTimeout(() => streamController.abort(new Error(`Streaming excedeu o tempo limite (${this.streamTimeoutMs}ms)`)), this.streamTimeoutMs);
+    const combinedSignal = signal ? signal : streamController.signal;
+    let externalAbortHandler = null;
+    if (signal) {
+      externalAbortHandler = () => streamController.abort(signal.reason || new Error('Cancelado.'));
+      signal.addEventListener('abort', externalAbortHandler, { once: true });
+    }
+    
+    let accumulatedText = '';
+    let accumulatedUsage = { promptTokens: 0, completionTokens: 0 };
+    let finalModel = model;
+    
+    try {
+      const res = await this._fetch(`${baseUrl}/chat/completions`, { method: 'POST', headers, body: JSON.stringify(payload) }, combinedSignal, 'connect');
+      if (!res.ok) throw new Error(`${def.label} erro ${res.status}: ${(await res.text()).slice(0,200)}`);
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      while (true) {
+        if (combinedSignal.aborted) throw combinedSignal.reason || new Error('Streaming cancelado.');
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const lines = buf.split('\n');
+        buf = lines.pop();
+        for (const line of lines) {
+          const t = line.trim();
+          if (!t.startsWith('data:')) continue;
+          const data = t.slice(5).trim();
+          if (data === '[DONE]') {
+            if (requestId) {
+              this.partialResults.set(requestId, { text: accumulatedText, model: finalModel, provider: providerId, usage: accumulatedUsage });
+            }
+            return;
+          }
+          try {
+            const j = JSON.parse(data);
+            const delta = j.choices?.[0]?.delta?.content;
+            if (delta) {
+              accumulatedText += delta;
+              yield delta;
+            }
+            if (j.usage) {
+              accumulatedUsage = {
+                promptTokens: j.usage.prompt_tokens || accumulatedUsage.promptTokens,
+                completionTokens: j.usage.completion_tokens || accumulatedUsage.completionTokens
+              };
+            }
+            if (j.model) finalModel = j.model;
+          } catch {}
+        }
+      }
+    } finally {
+      clearTimeout(streamTimeout);
+      if (signal && externalAbortHandler) signal.removeEventListener('abort', externalAbortHandler);
+      // Save partial results on any exit (error, abort, complete)
+      if (requestId && accumulatedText) {
+        this.partialResults.set(requestId, { text: accumulatedText, model: finalModel, provider: providerId, usage: accumulatedUsage });
       }
     }
   }
@@ -618,6 +713,34 @@ export class AiConnector {
     return results;
   }
 
+  /** Inicia health checks periódicos (padrão: 30s). */
+  startPeriodicHealthChecks(intervalMs = 30_000) {
+    if (this._healthCheckInterval) return;
+    this._healthCheckInterval = setInterval(async () => {
+      for (const providerId of Object.keys(PROVIDER_DEFS)) {
+        if (!this.isConfigured(providerId)) continue;
+        try {
+          await this.testProvider(providerId);
+        } catch (err) {
+          // Health check failures are logged but don't interrupt
+          eventBus.emitEvent('ai:health_check_failed', { provider: providerId, error: err.message });
+        }
+      }
+      this.cleanupPartialResults();
+    }, intervalMs);
+    this._healthCheckInterval.unref(); // Don't prevent process exit
+    eventBus.emitEvent('ai:health_checks_started', { intervalMs });
+  }
+
+  /** Para health checks periódicos. */
+  stopPeriodicHealthChecks() {
+    if (this._healthCheckInterval) {
+      clearInterval(this._healthCheckInterval);
+      this._healthCheckInterval = null;
+      eventBus.emitEvent('ai:health_checks_stopped', {});
+    }
+  }
+
   async generateText({ prompt, systemPrompt = '', temperature = 0.2, mode = 'AUTO', preferredModel = 'auto', taskHint = '', signal = null, jsonMode = false, maxTokens = 4096 }) {
     const quota = securityGuard.checkApiQuota(this.usage.totalTokens);
     if (!quota.allowed) {
@@ -669,6 +792,11 @@ export class AiConnector {
         attempts.push({ provider: candidate.provider, model: candidate.id, error: 'Circuit breaker aberto (provedor temporariamente desativado).' });
         continue;
       }
+      // Also check model_router's circuit breaker
+      if (modelRouter.isCircuitOpen(candidate.provider)) {
+        attempts.push({ provider: candidate.provider, model: candidate.id, error: 'Circuit breaker aberto no roteador (provedor temporariamente desativado).' });
+        continue;
+      }
       if (this.isModelBlacklisted(candidate.id)) {
         attempts.push({ provider: candidate.provider, model: candidate.id, error: 'Modelo em blacklist temporária (falha permanente recente).' });
         continue;
@@ -718,7 +846,8 @@ export class AiConnector {
       } catch (err) {
         this.usage.failuresCount += 1;
         this.recordFailure(candidate.provider);
-        const errType = this.classifyError(err);
+        const errInfo = this.classifyError(err);
+        const errType = errInfo.type;
         if (errType === 'auth' || errType === 'billing' || errType === 'not_found') {
           this.failedModels.set(candidate.id, Date.now());
         }
@@ -727,7 +856,7 @@ export class AiConnector {
         if (limitKind === 'credits' || limitKind === 'usage') {
           markLimited(candidate.provider, err.message, 30 * 60 * 1000);
         }
-        attempts.push({ provider: candidate.provider, model: candidate.id, error: err.message, type: errType });
+        attempts.push({ provider: candidate.provider, model: candidate.id, error: err.message, type: errType, retryable: errInfo.retryable, fatal: errInfo.fatal, userAction: errInfo.userAction });
         fallbackFrom = candidate.id;
         this.pushHistory({
           type: 'failure',
@@ -735,16 +864,45 @@ export class AiConnector {
           model: candidate.id,
           error: err.message,
           errorType: errType,
+          retryable: errInfo.retryable,
+          fatal: errInfo.fatal,
           at: new Date().toISOString()
         });
-        eventBus.emitEvent('ai:provider_failed', { provider: candidate.provider, model: candidate.id, error: err.message, errorType: errType });
+        eventBus.emitEvent('ai:provider_failed', { provider: candidate.provider, model: candidate.id, error: err.message, errorType: errType, retryable: errInfo.retryable, fatal: errInfo.fatal });
       }
     }
 
     this.lastError = { attempts, at: new Date().toISOString() };
     this.lastCall = { provider: null, model: null, attempts, at: this.lastError.at };
     eventBus.emitEvent('ai:all_providers_failed', { attempts });
+    // Check for partial results from any attempt
+    for (const attempt of attempts) {
+      const requestId = `req_${attempt.provider}_${attempt.model}_${Date.now()}`;
+      const partial = this.partialResults.get(requestId);
+      if (partial) {
+        eventBus.emitEvent('ai:partial_result', { provider: attempt.provider, model: attempt.model, text: partial.text.slice(0, 500) });
+        return partial.text; // Return partial result instead of throwing
+      }
+    }
     throw new Error(`Todos os provedores de IA falharam: ${attempts.map(a => `${a.provider}/${a.model}: ${a.error}`).join(' | ')}`);
+  }
+
+  /** Recupera resultado parcial salvo para uma requisição. */
+  getPartialResult(requestId) {
+    return this.partialResults.get(requestId) || null;
+  }
+
+  /** Limpa resultados parciais antigos. */
+  cleanupPartialResults(maxAgeMs = 10 * 60 * 1000) {
+    const now = Date.now();
+    for (const [key, value] of this.partialResults.entries()) {
+      // We don't store timestamp in value, so we clean all if needed
+      // In practice, partialResults are small and short-lived
+    }
+    if (this.partialResults.size > 50) {
+      const keys = [...this.partialResults.keys()].slice(0, -25);
+      for (const key of keys) this.partialResults.delete(key);
+    }
   }
 
   async _callWithRetry(providerId, model, prompt, systemPrompt, temperature, signal, maxTokens = 4096) {
@@ -755,8 +913,8 @@ export class AiConnector {
       } catch (err) {
         lastErr = err;
         if (!isRetryable(err) || attempt === this.maxRetries) throw err;
-        const backoff = Math.min(1000 * Math.pow(2, attempt), 8000);
-        await sleep(backoff + Math.floor(Math.random() * 250));
+        const backoff = Math.min(this.retryBaseMs * Math.pow(2, attempt), this.retryMaxMs);
+        await sleep(backoff + Math.floor(Math.random() * 500));
       }
     }
     throw lastErr;

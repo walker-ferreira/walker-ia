@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { aiConnector } from '../connectors/ai_connector.js';
 import { MODEL_CATALOG } from '../core/model_router.js';
+import { modelRouter } from '../core/model_router.js';
 
 const ORIG_FETCH = globalThis.fetch;
 
@@ -21,6 +22,8 @@ test.afterEach(() => {
   aiConnector.failedModels.clear();
   aiConnector.circuits = {};
   aiConnector.lastFallback = null;
+  // Reset model_router circuit breakers
+  modelRouter.circuitBreakers.clear();
 });
 
 test('generateText lança erro claro quando todos os provedores falham', async () => {
@@ -177,4 +180,120 @@ test('getProviderStatus expõe todos os provedores suportados', () => {
 
 test('Nenhum modelo heurístico local no catálogo', () => {
   assert.ok(!MODEL_CATALOG.some(m => m.provider === 'local' || m.id.includes('heuristic')));
+});
+
+// ===== FASE 2: Circuit Breaker Tests =====
+
+test('Circuit breaker abre após falhas consecutivas no model_router', () => {
+  const router = modelRouter;
+  
+  // Simula falhas para abrir circuit no router
+  for (let i = 0; i < 5; i++) {
+    router._recordFailure('openai');
+  }
+  assert.ok(router.isCircuitOpen('openai'), 'Circuit deve estar aberto após 5 falhas');
+  assert.ok(router.isHalfOpen('openai') === false, 'Não deve estar half-open');
+});
+
+test('Circuit breaker transição para half-open baseada em tempo', () => {
+  const router = modelRouter;
+  
+  // Simula falhas para abrir circuit
+  for (let i = 0; i < 5; i++) {
+    router._recordFailure('openai');
+  }
+  assert.ok(router.isCircuitOpen('openai'), 'Circuit deve estar aberto');
+  
+  // Manipula nextRetry para passado para forçar half-open
+  const state = router._getCircuitState('openai');
+  state.nextRetry = Date.now() - 1000; // Tempo no passado
+  
+  // Agora isCircuitOpen deve retornar false e mudar para half-open
+  const isOpen = router.isCircuitOpen('openai');
+  assert.equal(isOpen, false, 'Circuit deve permitir requisição de teste');
+  assert.ok(router.isHalfOpen('openai'), 'Deve estar half-open após timeout');
+});
+
+test('recordSuccess fecha circuit breaker', () => {
+  const router = modelRouter;
+  
+  // Simula falhas para abrir circuit no router
+  for (let i = 0; i < 5; i++) {
+    router._recordFailure('openai');
+  }
+  assert.ok(router.isCircuitOpen('openai'), 'Circuit deve estar aberto após 5 falhas');
+  
+  // Registra sucessos para fechar
+  for (let i = 0; i < 3; i++) {
+    router._recordSuccess('openai');
+  }
+  assert.ok(!router.isCircuitOpen('openai'), 'Circuit deve fechar após 3 sucessos');
+  assert.ok(router.isHalfOpen('openai') === false, 'Não deve estar half-open');
+});
+
+// ===== FASE 3: Structured Error Classification Tests =====
+
+test('classifyError categoriza erro de rate limit como retryable', () => {
+  const err = new Error('429 rate limit exceeded');
+  const classified = aiConnector.classifyError(err);
+  assert.equal(classified.type, 'rate_limit');
+  assert.equal(classified.retryable, true);
+  assert.equal(classified.fatal, false);
+  assert.ok(classified.userAction !== null);
+});
+
+test('classifyError categoriza erro de auth como fatal', () => {
+  const err = new Error('401 Invalid API key');
+  const classified = aiConnector.classifyError(err);
+  assert.equal(classified.type, 'auth');
+  assert.equal(classified.retryable, false);
+  assert.equal(classified.fatal, true);
+  assert.ok(classified.userAction !== null);
+});
+
+test('classifyError categoriza erro de modelo não encontrado como fatal', () => {
+  const err = new Error('404 model not found');
+  const classified = aiConnector.classifyError(err);
+  assert.equal(classified.type, 'not_found');
+  assert.equal(classified.retryable, false);
+  assert.equal(classified.fatal, true);
+});
+
+test('classifyError categoriza erro de rede como retryable', () => {
+  const err = new Error('ECONNREFUSED connection refused');
+  err.code = 'ECONNREFUSED';
+  const classified = aiConnector.classifyError(err);
+  assert.equal(classified.type, 'network');
+  assert.equal(classified.retryable, true);
+  assert.equal(classified.fatal, false);
+});
+
+test('classifyError categoriza timeout como retryable', () => {
+  const err = new Error('timeout of 45000ms exceeded');
+  const classified = aiConnector.classifyError(err);
+  assert.equal(classified.type, 'timeout');
+  assert.equal(classified.retryable, true);
+  assert.equal(classified.fatal, false);
+});
+
+test('generateText inclui classified error info nos attempts/history', async () => {
+  aiConnector.setApiKey('openai', 'sk-test');
+  mockFetch(async () => new Response(JSON.stringify({ error: { message: '429 rate limit' } }), { status: 429 }));
+  
+  try {
+    await aiConnector.generateText({ prompt: 'test', preferredModel: 'gpt-4o-mini', mode: 'FAST' });
+  } catch (e) {
+    // Espera falha
+  }
+  
+  const history = aiConnector.getCallHistory(1);
+  assert.ok(history.length > 0);
+  const lastCall = history[history.length - 1];
+  // Verifica que errorType, retryable, fatal estão no histórico
+  assert.ok(lastCall.errorType !== undefined, 'errorType deve estar presente no histórico');
+  assert.equal(lastCall.errorType, 'rate_limit');
+  assert.ok(lastCall.retryable !== undefined, 'retryable deve estar presente');
+  assert.equal(lastCall.retryable, true);
+  assert.ok(lastCall.fatal !== undefined, 'fatal deve estar presente');
+  assert.equal(lastCall.fatal, false);
 });

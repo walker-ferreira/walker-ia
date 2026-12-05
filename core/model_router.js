@@ -103,6 +103,59 @@ export const MODEL_CATALOG = [
 ];
 
 export class ModelRouter {
+  constructor() {
+    // Circuit breaker state per provider
+    this.circuitBreakers = new Map();
+    this.CIRCUIT_FAILURE_THRESHOLD = 3;
+    this.CIRCUIT_RESET_TIMEOUT_MS = 60_000; // 1 minute
+  }
+
+  _getCircuitState(provider) {
+    if (!this.circuitBreakers.has(provider)) {
+      this.circuitBreakers.set(provider, {
+        failures: 0,
+        state: 'closed', // closed, open, half-open
+        lastFailure: 0,
+        nextRetry: 0
+      });
+    }
+    return this.circuitBreakers.get(provider);
+  }
+
+  _recordSuccess(provider) {
+    const state = this._getCircuitState(provider);
+    state.failures = 0;
+    state.state = 'closed';
+  }
+
+  _recordFailure(provider) {
+    const state = this._getCircuitState(provider);
+    state.failures += 1;
+    state.lastFailure = Date.now();
+    if (state.failures >= this.CIRCUIT_FAILURE_THRESHOLD) {
+      state.state = 'open';
+      state.nextRetry = Date.now() + this.CIRCUIT_RESET_TIMEOUT_MS;
+    }
+  }
+
+  isCircuitOpen(provider) {
+    const state = this._getCircuitState(provider);
+    if (state.state === 'open') {
+      // Check if we should transition to half-open
+      if (Date.now() >= state.nextRetry) {
+        state.state = 'half-open';
+        return false; // Allow one test request
+      }
+      return true;
+    }
+    return false;
+  }
+
+  isHalfOpen(provider) {
+    const state = this._getCircuitState(provider);
+    return state.state === 'half-open';
+  }
+
   /**
    * Detecta automaticamente o melhor modo de operação se mode === 'AUTO'.
    */
@@ -173,8 +226,10 @@ export class ModelRouter {
       if (!status) return false;
       // Se available === null, o health check ainda não rodou; considerar como potencialmente disponível
       // Se available === false, falhou explicitamente no health check
-      // Se limited ou circuitOpen, desativado temporariamente
-      return (status.available === true || status.available === null) && !status.limited && !status.circuitOpen;
+      // Se limited, desativado temporariamente
+      // Também verifica circuit breaker do model_router
+      if (this.isCircuitOpen(provider)) return false;
+      return (status.available === true || status.available === null) && !status.limited;
     };
 
     const available = MODEL_CATALOG.filter(m => isConfigured(m.provider) && isAvailable(m.provider));

@@ -52,7 +52,8 @@ export function DashboardView() {
       // Transform provider data: add healthy field based on available === true
       const providersWithHealth: Record<string, any> = {};
       for (const [key, p] of Object.entries(prov.providers || {})) {
-        providersWithHealth[key] = { ...p, healthy: p.available === true };
+        const provider = p as Record<string, any>;
+        providersWithHealth[key] = { ...provider, healthy: provider.available === true };
       }
       setProviderHealth(providersWithHealth);
       setGitStatus(git);
@@ -1215,11 +1216,11 @@ function AssetLibraryPro({ assets, allAssets, selected, onSelect, onDelete, onPr
 
   const stats = {
     total: allAssets.length,
-    images: allAssets.filter(a => a.category === 'image').length,
-    textures: allAssets.filter(a => a.category === 'texture').length,
-    models: allAssets.filter(a => a.category === 'model').length,
-    videos: allAssets.filter(a => a.category === 'video').length,
-    size: allAssets.reduce((sum, a) => sum + (a.bytes || 0), 0),
+    images: allAssets.filter((a: any) => a.category === 'image').length,
+    textures: allAssets.filter((a: any) => a.category === 'texture').length,
+    models: allAssets.filter((a: any) => a.category === 'model').length,
+    videos: allAssets.filter((a: any) => a.category === 'video').length,
+    size: allAssets.reduce((sum: number, a: any) => sum + (a.bytes || 0), 0),
   };
 
   const formatBytes = (bytes: number) => {
@@ -1655,10 +1656,10 @@ export function GameEngineView() {
       {/* Main Tabs */}
       <div className="flex gap-0.5 px-3 py-2 bg-bg-elev/50 border-b border-border shrink-0 overflow-x-auto">
         {[
-          { id: 'generate', icon: <Zap size={16} />, label: 'Gerar Sistema' },
-          { id: 'templates', icon: <Box size={16} />, label: 'Templates' },
-          { id: 'project', icon: <FolderTree size={16} />, label: 'Projeto' },
-          { id: 'rojo', icon: <Wrench size={16} />, label: 'Rojo Tools' },
+          { id: 'generate' as const, icon: <Zap size={16} />, label: 'Gerar Sistema' },
+          { id: 'templates' as const, icon: <Box size={16} />, label: 'Templates' },
+          { id: 'project' as const, icon: <FolderTree size={16} />, label: 'Projeto' },
+          { id: 'rojo' as const, icon: <Wrench size={16} />, label: 'Rojo Tools' },
         ].map(t => (
           <button
             key={t.id}
@@ -1973,11 +1974,11 @@ export function AutonomousView() {
   };
 
   const tabs = [
-    { id: 'tasks', label: 'Fila de Tarefas', icon: <ListChecks size={16} /> },
-    { id: 'autonomy', label: 'Nível de Autonomia', icon: <Brain size={16} /> },
-    { id: 'approvals', label: 'Aprovações Pendentes', icon: <AlertCircle size={16} /> },
-    { id: 'memory', label: 'Memória Compartilhada', icon: <Database size={16} /> },
-    { id: 'recovery', label: 'Recuperação', icon: <RotateCcw size={16} /> },
+    { id: 'tasks' as const, label: 'Fila de Tarefas', icon: <ListChecks size={16} /> },
+    { id: 'autonomy' as const, label: 'Nível de Autonomia', icon: <Brain size={16} /> },
+    { id: 'approvals' as const, label: 'Aprovações Pendentes', icon: <AlertCircle size={16} /> },
+    { id: 'memory' as const, label: 'Memória Compartilhada', icon: <Database size={16} /> },
+    { id: 'recovery' as const, label: 'Recuperação', icon: <RotateCcw size={16} /> },
   ];
 
   return (

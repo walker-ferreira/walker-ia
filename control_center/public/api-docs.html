@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Walker IA API - OpenAPI Documentation</title>
+  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.11.0/swagger-ui.css">
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #0b0b12; color: #c8d0e0; }
+    #swagger-ui { background: #0b0b12; }
+    .topbar { display: none !important; }
+    .swagger-ui .scheme-container { background: #16161f; border-color: #2a2a3e; }
+    .swagger-ui .opblock-tag { background: #16161f; border-color: #2a2a3e; }
+    .swagger-ui .opblock { border-color: #2a2a3e; }
+    .swagger-ui .opblock-summary { border-color: #2a2a3e; }
+    .swagger-ui .btn { border-radius: 4px; }
+    .swagger-ui .execute-wrapper { background: #16161f; }
+  </style>
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <script src="https://unpkg.com/swagger-ui-dist@5.11.0/swagger-ui-bundle.js"></script>
+  <script src="https://unpkg.com/swagger-ui-dist@5.11.0/swagger-ui-standalone-preset.js"></script>
+  <script>
+    window.onload = function() {
+      const ui = SwaggerUIBundle({
+        url: '/docs/OPENAPI.yaml',
+        dom_id: '#swagger-ui',
+        deepLinking: true,
+        presets: [
+          SwaggerUIBundle.presets.apis,
+          SwaggerUIStandalonePreset
+        ],
+        layout: "StandaloneLayout",
+        tryItOutEnabled: true,
+        requestInterceptor: (req) => {
+          // Auto-inject token for local testing
+          const token = localStorage.getItem('walker_token') || 
+            document.querySelector('meta[name="walker-token"]')?.content;
+          if (token) {
+            req.headers['X-Walker-Token'] = token;
+          }
+          return req;
+        }
+      });
+      window.ui = ui;
+    };
+  </script>
+</body>
+</html>

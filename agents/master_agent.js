@@ -142,7 +142,10 @@ export class MasterAgent extends BaseAgent {
     const intent = options.intent || await interpretCommand(commandText, aiConnector);
     const resolvedMode = (intent && intent.mode) ? intent.mode : modelRouter.resolveMode(options.mode || 'AUTO', commandText);
     const preferredModel = options.model || 'auto';
-    const taskCtx = resilienceManager.createTaskContext(taskId, shortTitle, options.timeoutMs || 180_000);
+    // Use provided signal or create new task context
+    const taskCtx = options.signal 
+      ? { controller: { signal: options.signal } }
+      : resilienceManager.createTaskContext(taskId, shortTitle, options.timeoutMs || 180_000);
 
     // FASE 4.5: Decomposição de comandos complexos em subtarefas
     const existingFiles = contextBus.getAllFiles().map(f => f.path);

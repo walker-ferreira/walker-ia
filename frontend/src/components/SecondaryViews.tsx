@@ -17,378 +17,21 @@ export function BrowserView() {
 }
 
 export function DashboardView() {
-  const [metrics, setMetrics] = useState<any>({});
-  const [providerHealth, setProviderHealth] = useState<any>({});
-  const [history, setHistory] = useState<Array<{cpu: number, ram: number, vram: number, gpuTemp: number, time: string}>>([]);
-  const [gitStatus, setGitStatus] = useState<any>(null);
-  const [aiUsage, setAiUsage] = useState<any>({});
-  const [tasks, setTasks] = useState<any[]>([]);
-  const [agentPool, setAgentPool] = useState<any[]>([]);
-
-  useEffect(() => {
-    loadAll();
-    const id = setInterval(loadAll, 5000);
-    return () => clearInterval(id);
-  }, []);
-
-  const loadAll = async () => {
-    try {
-      const [res, prov, git, status, t, agents] = await Promise.all([
-        api<any>('/api/resources').catch(() => ({})),
-        api<any>('/api/providers/optimized').catch(() => ({})),
-        api<any>('/api/git/status').catch(() => ({})),
-        api<any>('/api/status').catch(() => ({})),
-        api<any>('/api/tasks').catch(() => ({ tasks: [] })),
-        api<any>('/api/agents/pool').catch(() => ({ agents: [] }))
-      ]);
-      const snap = res.snapshot || {};
-      const cpu = snap.cpu?.loadPct ?? (snap.cpu ? Math.min(100, Math.round((snap.cpu.loadAvg || 0) / (snap.cpu.cores || 1) * 100)) : 0);
-      const ram = snap.ram?.usedPct ?? 0;
-      const vram = snap.vram?.usableMB ?? snap.gpu?.vramMB ?? 0;
-      const gpuTemp = snap.gpu?.temperature ?? 0;
-      const now = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      setHistory(prev => [...prev.slice(-59), { cpu, ram, vram: Math.round(vram), gpuTemp, time: now }]);
-      setMetrics({ cpu: cpu + '%', ram: Math.round(ram) + '%', vram: Math.round(vram) + 'MB', temp: gpuTemp ? gpuTemp + '°C' : 'N/D' });
-      // Transform provider data: add healthy field based on available === true
-      const providersWithHealth: Record<string, any> = {};
-      for (const [key, p] of Object.entries(prov.providers || {})) {
-        const provider = p as Record<string, any>;
-        providersWithHealth[key] = { ...provider, healthy: provider.available === true };
-      }
-      setProviderHealth(providersWithHealth);
-      setGitStatus(git);
-      setAiUsage(status.aiUsage || {});
-      setTasks(t.tasks || []);
-      setAgentPool(agents.agents || []);
-    } catch {}
-  };
-
-  const formatBytes = (bytes: number) => {
-    if (!bytes) return '0 B';
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-  };
-
-  const areaChart = (data: number[], color: string, max: number, fillColor: string) => {
-    if (data.length < 2) return <svg width="100%" height="80" />;
-    const w = 100 / (data.length - 1);
-    const points = data.map((v, i) => `${i * w}%,${80 - (v / max) * 70}%`).join(' ');
-    const fillPoints = `0,80 ${points} 100,80`;
-    return (
-      <svg width="100%" height="80" viewBox="0 0 100 80" className="text-text-dim">
-        <defs>
-          <linearGradient id={`grad-${color}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={fillColor} stopOpacity="0.3" />
-            <stop offset="100%" stopColor={fillColor} stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <path fill={`url(#grad-${color})`} stroke="none" d={fillPoints} />
-        <polyline fill="none" stroke={color} strokeWidth="2" points={points} />
-      </svg>
-    );
-  };
-
-  const cpuHistory = history.map(h => h.cpu);
-  const ramHistory = history.map(h => h.ram);
-  const vramHistory = history.map(h => h.vram);
-  const gpuTempHistory = history.map(h => h.gpuTemp);
-
-  const providers = Object.entries(providerHealth);
-  const configuredCount = providers.filter(([_, p]: [string, any]) => p.configured).length;
-  const healthyCount = providers.filter(([_, p]: [string, any]) => p.healthy !== false).length;
-  const runningTasks = tasks.filter(t => t.status === 'running').length;
-  const pendingTasks = tasks.filter(t => t.status === 'pending').length;
-  const idleAgents = agentPool.filter(a => a.status === 'idle').length;
-  const busyAgents = agentPool.filter(a => a.status !== 'idle').length;
-
-  return (
-    <div className="flex flex-col h-full bg-bg">
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 bg-bg-elev border-b border-border shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-600 to-purple-700 flex items-center justify-center text-white font-bold">
-            <Activity size={20} />
-          </div>
-          <div>
-            <h2 className="font-bold text-text">Dashboard</h2>
-            <p className="text-[11px] text-text-muted">Métricas em tempo real, saúde do sistema, provedores e agentes</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-3 text-sm">
-          <span className="px-2 py-0.5 rounded-full bg-emerald/15 text-emerald font-mono">
-            {metrics.cpu || '0%'} CPU
-          </span>
-          <span className="px-2 py-0.5 rounded-full bg-blue/15 text-blue font-mono">
-            {metrics.ram || '0%'} RAM
-          </span>
-          <span className="px-2 py-0.5 rounded-full bg-purple/15 text-purple font-mono">
-            {metrics.vram || '0MB'} VRAM
-          </span>
-          <span className="px-2 py-0.5 rounded-full bg-amber/15 text-amber font-mono">
-            {metrics.temp || 'N/D'}
-          </span>
-        </div>
-      </div>
-
-      {/* Main Grid */}
-      <div className="flex-1 overflow-auto p-4 grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-6 gap-4 min-w-0">
-        
-        {/* System Overview Card - Wide */}
-        <div className="xl:col-span-4 lg:col-span-2 bg-panel border border-border rounded-xl p-4 min-w-[400px]">
-          <h3 className="font-bold text-text mb-4 flex items-center gap-2"><Activity size={18} className="text-purple" /> Visão Geral do Sistema</h3>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-            <MetricCard label="CPU" value={metrics.cpu || '0%'} icon={<Cpu size={24} className="text-blue" />} trend={cpuHistory.length > 1 ? cpuHistory[cpuHistory.length - 1] - cpuHistory[cpuHistory.length - 2] : 0} sparkline={areaChart(cpuHistory, '#3B82F6', 100, '#3B82F6')} />
-            <MetricCard label="RAM" value={metrics.ram || '0%'} icon={<MemoryStick size={24} className="text-green" />} trend={ramHistory.length > 1 ? ramHistory[ramHistory.length - 1] - ramHistory[ramHistory.length - 2] : 0} sparkline={areaChart(ramHistory, '#22C55E', 100, '#22C55E')} />
-            <MetricCard label="VRAM" value={metrics.vram || '0MB'} icon={<CircuitBoard size={24} className="text-purple" />} trend={vramHistory.length > 1 ? vramHistory[vramHistory.length - 1] - vramHistory[vramHistory.length - 2] : 0} sparkline={areaChart(vramHistory, '#7C3AED', 8192, '#7C3AED')} />
-            <MetricCard label="GPU Temp" value={metrics.temp || 'N/D'} icon={<Thermometer size={24} className="text-amber" />} trend={gpuTempHistory.length > 1 ? gpuTempHistory[gpuTempHistory.length - 1] - gpuTempHistory[gpuTempHistory.length - 2] : 0} sparkline={areaChart(gpuTempHistory, '#F59E0B', 100, '#F59E0B')} />
-          </div>
-          
-          {/* History Charts - Full Width */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <AreaChartCard title="CPU History (last 60s)" color="#3B82F6" fillColor="#3B82F6" data={cpuHistory} max={100} unit="%" />
-            <AreaChartCard title="RAM History (last 60s)" color="#22C55E" fillColor="#22C55E" data={ramHistory} max={100} unit="%" />
-            <AreaChartCard title="VRAM History (last 60s)" color="#7C3AED" fillColor="#7C3AED" data={vramHistory} max={8192} unit="MB" />
-            <AreaChartCard title="GPU Temp (last 60s)" color="#F59E0B" fillColor="#F59E0B" data={gpuTempHistory} max={100} unit="°C" />
-          </div>
-        </div>
-
-        {/* Providers Card */}
-        <div className="xl:col-span-1 bg-panel border border-border rounded-xl p-4 min-w-[280px]">
-          <h3 className="font-bold text-text mb-3 flex items-center gap-2"><Server size={18} className="text-purple" /> Provedores de IA</h3>
-          <div className="grid grid-cols-3 gap-2 mb-4">
-            <div className="bg-bg border border-border rounded-lg p-3 text-center">
-              <div className="text-2xl font-bold text-emerald">{configuredCount}</div>
-              <div className="text-[10px] text-text-muted">Configurados</div>
-            </div>
-            <div className="bg-bg border border-border rounded-lg p-3 text-center">
-              <div className="text-2xl font-bold text-green">{healthyCount}</div>
-              <div className="text-[10px] text-text-muted">Saudáveis</div>
-            </div>
-            <div className="bg-bg border border-border rounded-lg p-3 text-center">
-              <div className="text-2xl font-bold text-purple">{providers.length}</div>
-              <div className="text-[10px] text-text-muted">Total</div>
-            </div>
-          </div>
-          <div className="max-h-60 overflow-auto">
-            {providers.length === 0 ? (
-              <p className="text-text-dim text-sm">Carregando...</p>
-            ) : (
-              <div className="space-y-2">
-                {providers.map(([key, p]: [string, any]) => (
-                  <div key={key} className="flex items-center justify-between p-2 bg-bg border border-border rounded-lg">
-                    <div className="flex items-center gap-2">
-                      <span className={`w-2 h-2 rounded-full ${p.configured ? (p.healthy !== false ? 'bg-emerald' : 'bg-amber') : 'bg-text-dim'}`} />
-                      <span className="font-medium text-sm">{p.label || key}</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-[11px] text-text-muted">
-                      <span className={`px-1.5 py-0.5 rounded ${p.free ? 'bg-green/15 text-green' : 'bg-amber/15 text-amber'}`}>
-                        {p.free ? 'Free' : 'Paid'}
-                      </span>
-                      {p.defaultModel && <span className="font-mono">{p.defaultModel}</span>}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Agents & Tasks Card */}
-        <div className="xl:col-span-1 bg-panel border border-border rounded-xl p-4 min-w-[280px]">
-          <h3 className="font-bold text-text mb-3 flex items-center gap-2"><Bot size={18} className="text-purple" /> Agentes & Tarefas</h3>
-          <div className="grid grid-cols-2 gap-2 mb-4">
-            <div className="bg-bg border border-border rounded-lg p-3 text-center">
-              <div className="text-2xl font-bold text-emerald">{idleAgents}</div>
-              <div className="text-[10px] text-text-muted">Ociosos</div>
-            </div>
-            <div className="bg-bg border border-border rounded-lg p-3 text-center">
-              <div className="text-2xl font-bold text-amber">{busyAgents}</div>
-              <div className="text-[10px] text-text-muted">Ocupados</div>
-            </div>
-            <div className="bg-bg border border-border rounded-lg p-3 text-center">
-              <div className="text-2xl font-bold text-blue">{runningTasks}</div>
-              <div className="text-[10px] text-text-muted">Executando</div>
-            </div>
-            <div className="bg-bg border border-border rounded-lg p-3 text-center">
-              <div className="text-2xl font-bold text-text-dim">{pendingTasks}</div>
-              <div className="text-[10px] text-text-muted">Pendentes</div>
-            </div>
-          </div>
-          <div className="max-h-60 overflow-auto space-y-2">
-            {agentPool.length > 0 ? (
-              agentPool.map((a: any) => (
-                <div key={a.id || a.name} className="flex items-center justify-between p-2 bg-bg border border-border rounded-lg">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-lg bg-purple/10 flex items-center justify-center text-purple"><Bot size={16} /></div>
-                    <div>
-                      <span className="font-medium text-text text-sm">{a.name}</span>
-                      <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-emerald/15 text-emerald">{a.status || 'idle'}</span>
-                    </div>
-                  </div>
-                  <span className="text-[11px] text-text-dim font-mono">Tarefas: {a.tasksCompleted || 0}</span>
-                </div>
-              ))
-            ) : (
-              <p className="text-text-dim text-sm py-4 text-center">Nenhum agente no pool</p>
-            )}
-          </div>
-        </div>
-
-        {/* Git & AI Usage Card */}
-        <div className="xl:col-span-4 lg:col-span-2 bg-panel border border-border rounded-xl p-4 min-w-[400px]">
-          <h3 className="font-bold text-text mb-3 flex items-center gap-2"><GitBranch size={18} className="text-purple" /> Git & Uso de IA</h3>
-          
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {/* Git Status */}
-            <div className="space-y-3">
-              {gitStatus && !gitStatus.error ? (
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2 mb-3">
-                    <GitBranch size={16} className="text-purple" />
-                    <span className="font-medium text-text">{gitStatus.branch}</span>
-                    <span className="text-text-dim font-mono">@{gitStatus.short}</span>
-                    {gitStatus.clean && <span className="px-2 py-0.5 rounded text-xs bg-emerald/15 text-emerald">limpo</span>}
-                  </div>
-                  {gitStatus.files && gitStatus.files.length > 0 ? (
-                    <div className="max-h-40 overflow-auto space-y-1">
-                      {gitStatus.files.slice(0, 10).map((f: any, i: number) => (
-                        <div key={i} className="flex gap-2 text-[11px] px-2 py-1 bg-bg border border-border rounded">
-                          <span className="text-amber shrink-0 w-6 font-mono">{f.code}</span>
-                          <span className="text-text-muted truncate font-mono">{f.file}</span>
-                        </div>
-                      ))}
-                      {gitStatus.files.length > 10 && (
-                        <div className="text-[11px] text-text-dim text-center py-1">+{gitStatus.files.length - 10} mais...</div>
-                      )}
-                    </div>
-                  ) : (
-                    <p className="text-text-dim text-sm py-4 text-center">Working tree limpo</p>
-                  )}
-                </div>
-              ) : (
-                <p className="text-text-dim text-sm py-4 text-center">Carregando status do Git...</p>
-              )}
-            </div>
-
-            {/* AI Usage */}
-            <div className="space-y-3">
-              <h4 className="font-medium text-text mb-2 flex items-center gap-2"><Zap size={16} className="text-purple" /> Uso de IA (Sessão)</h4>
-              <div className="bg-bg border border-border rounded-lg p-4 space-y-3">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <div className="text-3xl font-bold text-purple font-mono">{aiUsage.totalTokens ? aiUsage.totalTokens.toLocaleString() : '0'}</div>
-                    <div className="text-[10px] text-text-muted">Total Tokens</div>
-                  </div>
-                  <div>
-                    <div className="text-3xl font-bold text-blue font-mono">{aiUsage.total || 0}</div>
-                    <div className="text-[10px] text-text-muted">Requisições</div>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4 border-t border-border pt-3">
-                  <div>
-                    <div className="font-bold text-text">{aiUsage.lastModel || '—'}</div>
-                    <div className="text-[10px] text-text-muted">Modelo Ativo</div>
-                  </div>
-                  <div>
-                    <div className="font-bold text-text">{aiUsage.lastProvider || '—'}</div>
-                    <div className="text-[10px] text-text-muted">Provedor</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Recent Tasks Card */}
-        <div className="xl:col-span-1 bg-panel border border-border rounded-xl p-4 min-w-[280px]">
-          <h3 className="font-bold text-text mb-3 flex items-center gap-2"><Activity size={18} className="text-purple" /> Tarefas Recentes</h3>
-          <div className="max-h-80 overflow-auto space-y-2">
-            {tasks.length > 0 ? (
-              tasks.slice(0, 10).map(t => (
-                <div key={t.id} className="flex items-center justify-between p-2 bg-bg border border-border rounded-lg">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className={`w-2 h-2 rounded-full ${t.status === 'running' ? 'bg-amber animate-pulse' : t.status === 'completed' ? 'bg-emerald' : t.status === 'failed' ? 'bg-rose' : t.status === 'interrupted' ? 'bg-amber' : 'bg-text-dim'}`} />
-                    <div>
-                      <span className="font-medium text-text text-sm truncate block max-w-xs">{t.title}</span>
-                      <span className="text-[10px] text-text-muted font-mono">{t.agent} • P{t.priority}</span>
-                    </div>
-                  </div>
-                  <span className={`text-[10px] font-mono ${t.status === 'running' ? 'text-amber' : t.status === 'completed' ? 'text-emerald' : t.status === 'failed' ? 'text-rose' : 'text-text-dim'}`}>
-                    {t.status}
-                  </span>
-                </div>
-              ))
-            ) : (
-              <p className="text-text-dim text-sm py-4 text-center">Nenhuma tarefa na fila</p>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function MetricCard({ label, value, icon, trend, sparkline }: { label: string; value: string; icon: React.ReactNode; trend?: number; sparkline?: React.ReactNode }) {
-  const t = trend ?? 0;
-  const trendColor = t > 0 ? 'text-rose' : t < 0 ? 'text-emerald' : 'text-text-dim';
-  const trendIcon = t > 0 ? '↑' : t < 0 ? '↓' : '→';
-  return (
-    <div className="bg-bg border border-border rounded-lg p-4 min-w-0">
-      <div className="flex items-start justify-between mb-2">
-        <div className="w-10 h-10 rounded-lg bg-purple/10 flex items-center justify-center flex-shrink-0">{icon}</div>
-        {sparkline && <div className="w-full max-w-32 h-14 flex-shrink-0">{sparkline}</div>}
-      </div>
-      <div className="font-bold text-lg text-text truncate">{value}</div>
-      <div className="flex items-center gap-1 text-[11px] text-text-muted mt-1">
-        <span className="truncate">{label}</span>
-        <span className={trendColor}>{trendIcon} {Math.abs(t)}</span>
-      </div>
-    </div>
-  );
-}
-
-function AreaChartCard({ title, color, fillColor, data, max, unit }: { title: string; color: string; fillColor: string; data: number[]; max: number; unit: string }) {
-  if (data.length < 2) {
-    return (
-      <div className="bg-bg border border-border rounded-lg p-4 h-40">
-        <h4 className="font-medium text-text mb-3">{title}</h4>
-        <div className="h-full flex items-center justify-center text-text-dim">Aguardando dados...</div>
-      </div>
-    );
-  }
-  const w = 100 / (data.length - 1);
-  const points = data.map((v, i) => `${i * w}%,${80 - (v / max) * 70}%`).join(' ');
-  const fillPoints = `0,80 ${points} 100,80`;
-  const current = data[data.length - 1];
-  const avg = data.reduce((a, b) => a + b, 0) / data.length;
-  const min = Math.min(...data);
-  const maxVal = Math.max(...data);
-
-  return (
-    <div className="bg-bg border border-border rounded-lg p-4">
-      <h4 className="font-medium text-text mb-3">{title}</h4>
-      <div className="h-32 relative mb-2">
-        <svg width="100%" height="100%" viewBox="0 0 100 80" className="text-text-dim">
-          <defs>
-            <linearGradient id={`grad-${title.replace(/\s+/g, '-')}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={fillColor} stopOpacity="0.3" />
-              <stop offset="100%" stopColor={fillColor} stopOpacity="0" />
-            </linearGradient>
-          </defs>
-          <path fill={`url(#grad-${title.replace(/\s+/g, '-')})`} stroke="none" d={fillPoints} />
-          <polyline fill="none" stroke={color} strokeWidth="2" points={points} />
-        </svg>
-      </div>
-      <div className="grid grid-cols-4 gap-2 text-[10px]">
-        <div><span className="text-text-dim">Atual</span><div className="font-mono text-text">{current.toFixed(1)}{unit}</div></div>
-        <div><span className="text-text-dim">Média</span><div className="font-mono text-text">{avg.toFixed(1)}{unit}</div></div>
-        <div><span className="text-text-dim">Mín</span><div className="font-mono text-emerald">{min.toFixed(1)}{unit}</div></div>
-        <div><span className="text-text-dim">Máx</span><div className="font-mono text-rose">{maxVal.toFixed(1)}{unit}</div></div>
-      </div>
-    </div>
-  );
+ const [data,setData]=useState<Record<string,any>>({});
+ const [errors,setErrors]=useState<string[]>([]);
+ const [history,setHistory]=useState<{cpu:number|null;ram:number|null}[]>([]);
+ const [updated,setUpdated]=useState('');
+ useEffect(()=>{let alive=true;let pending=false;const load=async()=>{if(pending)return;pending=true;const endpoints={resources:'/api/resources',providers:'/api/providers/optimized',status:'/api/status',dashboard:'/api/dashboard'};const result=await Promise.allSettled(Object.entries(endpoints).map(async ([k,url])=>[k,await api<any>(url)] as const));if(alive){const next:Record<string,any>={};const failures:string[]=[];result.forEach((v,i)=>{if(v.status==='fulfilled')next[v.value[0]]=v.value[1];else failures.push(Object.keys(endpoints)[i]);});setData(next);setErrors(failures);setUpdated(new Date().toLocaleTimeString('pt-BR'));setHistory(h=>[...h.slice(-35),{cpu:typeof next.resources?.snapshot?.cpu?.loadPct==='number'?next.resources.snapshot.cpu.loadPct:null,ram:typeof next.resources?.snapshot?.ram?.usedPct==='number'?next.resources.snapshot.ram.usedPct:null}]);}pending=false;};void load();const id=setInterval(load,8000);return()=>{alive=false;clearInterval(id)}},[]);
+ const snap=data.resources?.snapshot;const status=data.status;const providers=Object.entries(data.providers?.providers||{}) as [string,any][];
+ const fmt=(v:unknown,suffix='')=>typeof v==='number'&&Number.isFinite(v)?Math.round(v*10)/10+suffix:'—';
+ const agents=Array.isArray(status?.agents)?status.agents:[];const tasks=Array.isArray(status?.tasks)?status.tasks:[];
+ const graph=(key:'cpu'|'ram',color:string)=>{const points=history.flatMap((h,i)=>h[key]===null?[]:[(i/Math.max(1,history.length-1)*300)+','+(72-Math.max(0,Math.min(100,h[key]!))*.65)]);return <svg viewBox="0 0 300 80" width="100%" height="80" aria-label={'Histórico '+key}><path d="M0 20H300 M0 45H300 M0 72H300" stroke="#292b3d" fill="none"/>{points.length>1&&<polyline points={points.join(' ')} stroke={color} strokeWidth="2" fill="none"/>}</svg>};
+ return <div className="h-full overflow-auto p-4 md:p-6"><div className="flex flex-wrap justify-between items-center gap-3 mb-5"><div><h2 className="text-2xl font-bold">Central de monitoramento</h2><p className="text-text-muted text-xs mt-1">Telemetria real do servidor · atualização a cada 8 segundos</p></div><span className="text-xs text-text-muted">{updated?'Atualizado às '+updated:'Carregando...'}</span></div>
+ {errors.length>0&&<div role="alert" className="mb-4 p-3 border border-amber-500/30 rounded-lg text-amber-300 text-xs">Dados indisponíveis: {errors.join(', ')}. Valores ausentes não são estimados.</div>}
+ <div className="premium-dashboard-grid">{[{label:'CPU',value:fmt(snap?.cpu?.loadPct,'%'),detail:snap?.cpu?.model,chart:graph('cpu','#a78bfa')},{label:'Memória RAM',value:fmt(snap?.ram?.usedPct,'%'),detail:fmt(snap?.ram?.totalGB,' GB total'),chart:graph('ram','#60a5fa')},{label:'VRAM total',value:fmt(snap?.vram?.vramMB??snap?.gpu?.vramMB,' MB'),detail:snap?.gpu?.name},{label:'Temperatura GPU',value:fmt(snap?.gpu?.temperature,' °C'),detail:'Sensor do hardware'}].map(m=><div className="premium-metric-card" key={m.label}><small>{m.label}</small><strong>{m.value}</strong><p>{m.detail||'Não informado'}</p>{m.chart}</div>)}</div>
+ <div className="premium-dashboard-grid mt-4">{[{label:'Agentes ativos',value:status?agents.filter((a:any)=>['working','running','busy'].includes(a.status)).length:null},{label:'Tarefas em execução',value:status?tasks.filter((t:any)=>t.status==='running').length:null},{label:'Provedores disponíveis',value:data.providers?providers.filter(([,p])=>p.configured&&p.available===true).length:null},{label:'Tokens registrados',value:status?.aiUsage?.totalTokens}].map(m=><div className="premium-metric-card" key={m.label}><small>{m.label}</small><strong>{fmt(m.value)}</strong></div>)}</div>
+ <section className="premium-metric-card mt-4"><h3 className="font-semibold mb-3">Provedores de inteligência</h3>{providers.length?providers.map(([id,p])=><div key={id} className="premium-task-row"><strong>{p.label||id}</strong><span>{p.configured?(p.available===true?'Disponível':p.available===false?'Indisponível':'Não verificado'):'Não configurado'}</span><span>{p.free===true?'Gratuito':p.free===false?'Pago':'Custo não informado'}</span></div>):<p className="text-text-muted text-xs">Nenhum dado de provedor recebido.</p>}</section>
+ <section className="premium-metric-card mt-4"><h3 className="font-semibold mb-3">Tarefas registradas</h3>{tasks.length?tasks.slice(-20).map((t:any,i:number)=><div className="premium-task-row" key={i}><strong>{t.label||t.currentStep||t.id||'Tarefa'}</strong><span>{t.status||'Não informado'}</span><span>{fmt(t.progress,'%')}</span></div>):<p className="text-text-muted text-xs">{status?'Nenhuma tarefa registrada.':'Dados indisponíveis.'}</p>}</section></div>;
 }
 
 export function View3DView() {
@@ -926,7 +569,7 @@ function ImageGeneratorPro({ prompt, setPrompt, generating, onGenerate, results,
         <div className="flex items-center justify-between mb-3">
           <h3 className="font-bold text-text">Resultados Recentes</h3>
           {results.length > 0 && (
-            <button onClick={() => {}} className="btn-sm btn-secondary">Exportar Todos</button>
+            <button disabled title="Exportação em lote indisponível" className="btn-sm btn-secondary">Exportar Todos</button>
           )}
         </div>
         {results.length === 0 ? (
@@ -1468,14 +1111,15 @@ export function GameEngineView() {
     } catch {}
   };
 
-  const generateSystem = async (systemId: string) => {
+  const generateSystem = async (systemId: string, engine = selectedEngine) => {
+    setSelectedEngine(engine);
     setSelectedSystem(systemId);
     setGeneratedCode('Gerando...');
     setValidationResult(null);
     try {
       const res = await api<any>('/api/game/generate', {
         method: 'POST',
-        body: JSON.stringify({ systemId, engine: selectedEngine })
+        body: JSON.stringify({ systemId, engine })
       });
       if (res.code) {
         setGeneratedCode(res.code);
@@ -1509,12 +1153,14 @@ export function GameEngineView() {
     const system = systems.find(s => s === selectedSystem) || selectedSystem;
     const ext = selectedEngine === 'roblox' ? '.luau' : selectedEngine === 'unity' ? '.cs' : selectedEngine === 'godot' ? '.gd' : selectedEngine === 'unreal' ? '.cpp' : '.js';
     const path = `src/${system}${ext}`;
+    if(!/^[a-zA-Z0-9_-]+$/.test(system)||!window.confirm('Salvar '+path+' no workspace padrão? Isso pode substituir um arquivo existente.'))return;
     try {
-      await api('/api/fs/write', {
+      const saved=await api<{success?:boolean;ok?:boolean;error?:string}>('/api/fs/write', {
         method: 'POST',
         body: JSON.stringify({ path, content: generatedCode })
       });
-      alert('Salvo em: ' + path);
+      if(saved.success===false||saved.ok===false)throw new Error(saved.error||'Salvamento recusado');
+      alert('Salvo no workspace padrão: ' + path);
       loadProjectStructure();
     } catch (err: any) {
       alert('Erro ao salvar: ' + (err?.message || String(err)));
@@ -1524,7 +1170,8 @@ export function GameEngineView() {
   const runRojoBuild = async () => {
     try {
       const res = await api<any>('/api/game/rojo/build', { method: 'POST' });
-      alert(res.message || 'Build completed');
+      if(res.ok===false||res.success===false||res.error)throw new Error(res.error||res.message||'Build falhou');
+      alert(res.message || 'Solicitação de build concluída; confira o resultado.');
       loadRojoStatus();
     } catch (err: any) {
       alert('Erro no build: ' + (err?.message || String(err)));
@@ -1534,7 +1181,8 @@ export function GameEngineView() {
   const runRojoServe = async () => {
     try {
       const res = await api<any>('/api/game/rojo/serve', { method: 'POST' });
-      alert(res.message || 'Rojo serve started');
+      if(res.ok===false||res.success===false||res.error)throw new Error(res.error||res.message||'Serve falhou');
+      alert(res.message || 'Solicitação de serve enviada; confira o status.');
       loadRojoStatus();
     } catch (err: any) {
       alert('Erro no serve: ' + (err?.message || String(err)));
@@ -1544,7 +1192,8 @@ export function GameEngineView() {
   const createRojoProject = async () => {
     try {
       const res = await api<any>('/api/game/rojo/init', { method: 'POST' });
-      alert(res.message || 'Projeto Rojo criado');
+      if(res.ok===false||res.success===false||res.error)throw new Error(res.error||res.message||'Inicialização falhou');
+      alert(res.message || 'Inicialização solicitada; confira o status.');
       loadRojoStatus();
       loadProjectStructure();
     } catch (err: any) {
@@ -1578,8 +1227,8 @@ export function GameEngineView() {
       </div>
       <div className="mt-auto pt-3 border-t border-border">
         <select
-          value={selectedSystem === id ? selectedSystem : ''}
-          onChange={e => { if (e.target.value) generateSystem(e.target.value); }}
+          value={selectedEngine === id ? selectedSystem : ''}
+          onChange={e => { if (e.target.value) void generateSystem(e.target.value, id); }}
           className="w-full input-sm bg-bg border border-border rounded text-text"
         >
           <option value="">Selecione um sistema...</option>
@@ -1741,7 +1390,7 @@ export function GameEngineView() {
                     return (
                       <button
                         key={t.id}
-                        onClick={() => { setSelectedEngine(t.engine); generateSystem(t.id); setActiveTab('generate'); }}
+                        onClick={() => { setSelectedEngine(t.engine); generateSystem(t.id, t.engine); setActiveTab('generate'); }}
                         className="bg-panel border border-border rounded-xl p-4 hover:border-purple-500/50 hover:bg-panel transition-colors h-full flex flex-col"
                       >
                         <div className="flex items-center gap-3 mb-3">

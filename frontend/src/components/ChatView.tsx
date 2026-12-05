@@ -127,15 +127,23 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce, compos
         if (e.event === 'progress') {
           setStreamMeta(e.data.message);
           setMsgs(m => m.map(x => x.id === asstId ? { ...x, meta: e.data.message } : x));
+        } else if (e.event === 'tool') {
+          setMsgs(m => m.map(x => {
+            if (x.id !== asstId) return x;
+            const tools = [...(x.tools || [])];
+            const idx = tools.findIndex(t => t.name === e.data.name && t.status === 'running');
+            if (idx >= 0) tools[idx] = e.data; else tools.push(e.data);
+            return { ...x, tools };
+          }));
         } else if (e.event === 'chunk') {
           acc += e.data.text;
           setMsgs(m => m.map(x => x.id === asstId ? { ...x, text: acc, meta: `${((Date.now() - t0) / 1000).toFixed(1)}s` } : x));
         } else if (e.event === 'done') {
-          setMsgs(m => m.map(x => x.id === asstId ? { ...x, streaming: false, meta: `${e.data.provider}/${e.data.model} • ${((Date.now() - t0) / 1000).toFixed(1)}s` } : x));
+          setMsgs(m => m.map(x => x.id === asstId ? { ...x, text: e.data.full || acc, streaming: false, meta: `${e.data.provider}/${e.data.model} • ${((Date.now() - t0) / 1000).toFixed(1)}s` } : x));
         } else if (e.event === 'error') {
           throw new Error(e.data.message);
         }
-      }, ac.signal);
+      }, ac.signal, { project, sessionId: loadSessionId });
       setMsgs(m => m.map(x => x.id === asstId ? { ...x, streaming: false } : x));
     } catch (err: any) {
       const msg = ac.signal.aborted ? 'Geração cancelada.' : friendly(err);
@@ -146,7 +154,7 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce, compos
       setStreamMeta('');
       saveDraft();
     }
-  }, [input, expandedInput, showExpandedEditor, attachments, busy, mode, model, saveDraft]);
+  }, [input, expandedInput, showExpandedEditor, attachments, busy, mode, model, saveDraft, project, loadSessionId]);
 
   const cancel = useCallback(() => { abortRef.current?.abort(); }, []);
 

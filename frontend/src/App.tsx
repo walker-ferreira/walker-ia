@@ -174,12 +174,7 @@ export default function App() {
     api('/api/mode', { method: 'POST', body: JSON.stringify({ mode: m, model: md }) }).catch(() => {});
   }, []);
 
-  const handleRun = useCallback(async () => {
-    await api('/api/command', {
-      method: 'POST',
-      body: JSON.stringify({ command: '', options: { mode, model, enableAiAnalysis: true } })
-    }).catch(() => {});
-  }, [mode, model]);
+  const handleRun = useCallback(() => { setView('chat'); setLeftTab('conv'); }, []);
 
   const handlePause = useCallback(async () => {
     await api('/api/tasks/pause', { method: 'POST' }).catch(() => {});

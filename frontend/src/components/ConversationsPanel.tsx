@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, Search, Trash2, Pencil, MessageSquare, Clock, Pin, PinOff, MoreVertical, Check, X, Archive, Download, RotateCcw, Filter } from 'lucide-react';
+import { Plus, Search, Trash2, Pencil, MessageSquare, Clock, Pin, PinOff, MoreVertical, Check, X, Archive, Download, RotateCcw, Filter, Loader2, Copy } from 'lucide-react';
 import { api } from '../api';
 
 interface Session { id: string; title: string; updatedAt: string; messages: number; pinned?: boolean; archived?: boolean; }
@@ -224,5 +224,3 @@ function ConversationItem({
     </div>
   );
 }
-
-import { Loader2, Copy } from 'lucide-react';

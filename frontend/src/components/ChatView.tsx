@@ -237,6 +237,11 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce, compos
 
   const MODES = ['AUTOFREE', 'AUTO', 'FAST', 'SMART', 'PRO', 'ULTRA', 'AUTONOMOUS', 'GAME_DEV', 'MULTI_AGENT'];
 
+  const newSession = async () => {
+    const res = await api<{ id: string }>('/api/conversations/session/new', { method: 'POST', body: JSON.stringify({ title: 'Nova conversa' }) });
+    return res?.id;
+  };
+
   const attachmentPreviews = useMemo(() => attachments.map((file, idx) => ({
     file,
     idx,

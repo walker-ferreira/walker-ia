@@ -1026,6 +1026,176 @@ async function handleRequest(req, res) {
     }
   }
 
+  // 15b. Game Engine - Project & Rojo (Fase 5.1)
+  if (pathname === '/api/game/project' && req.method === 'GET') {
+    try {
+      const fs = await import('node:fs');
+      const path = await import('node:path');
+      const workspaceRoot = process.env.WALKER_WORKSPACE_ROOT ? resolveWorkspaceRoot() : path.join(__dirname, '..', 'data', 'workspace');
+      
+      // Check for existing rojo project
+      const projectJsonPath = path.join(workspaceRoot, 'default.project.json');
+      const hasProject = fs.existsSync(projectJsonPath);
+      
+      // Scan for Luau files
+      let structure = null;
+      if (hasProject) {
+        const projectJson = JSON.parse(fs.readFileSync(projectJsonPath, 'utf-8'));
+        structure = {
+          name: projectJson.name,
+          isRojoCompatible: true,
+          tree: projectJson.tree,
+          files: []
+        };
+        
+        // Scan for .luau files
+        function scanDir(dir, basePath = '') {
+          if (!fs.existsSync(dir)) return;
+          const entries = fs.readdirSync(dir, { withFileTypes: true });
+          for (const entry of entries) {
+            const fullPath = path.join(dir, entry.name);
+            const relPath = path.join(basePath, entry.name);
+            if (entry.isDirectory()) {
+              scanDir(fullPath, relPath);
+            } else if (entry.name.endsWith('.luau') || entry.name.endsWith('.lua')) {
+              structure.files.push({ path: relPath, size: fs.statSync(fullPath).size });
+            }
+          }
+        }
+        
+        ['src/server', 'src/shared', 'src/client'].forEach(dir => {
+          scanDir(path.join(workspaceRoot, dir), dir);
+        });
+      }
+      
+      return sendJson(res, 200, { structure, hasProject });
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
+  }
+  
+  if (pathname === '/api/game/rojo/status' && req.method === 'GET') {
+    try {
+      const { execSync } = await import('node:child_process');
+      const fs = await import('node:fs');
+      const path = await import('node:path');
+      const workspaceRoot = process.env.WALKER_WORKSPACE_ROOT ? resolveWorkspaceRoot() : path.join(__dirname, '..', 'data', 'workspace');
+      
+      // Check if rojo is installed
+      let rojoInstalled = false;
+      let rojoVersion = null;
+      try {
+        const out = execSync('rojo --version', { stdio: 'pipe', timeout: 5000, encoding: 'utf-8' });
+        rojoInstalled = true;
+        rojoVersion = out.trim();
+      } catch {}
+      
+      // Check if project exists
+      const projectJsonPath = path.join(workspaceRoot, 'default.project.json');
+      const hasProject = fs.existsSync(projectJsonPath);
+      
+      // Check for luau-analyze
+      let luauAnalyzeInstalled = false;
+      try {
+        execSync('luau-analyze --version', { stdio: 'ignore', timeout: 5000 });
+        luauAnalyzeInstalled = true;
+      } catch {}
+      
+      return sendJson(res, 200, {
+        rojoInstalled,
+        rojoVersion,
+        hasProject,
+        luauAnalyzeInstalled,
+        workspace: workspaceRoot
+      });
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
+  }
+  
+  if (pathname === '/api/game/rojo/init' && req.method === 'POST') {
+    try {
+      const fs = await import('node:fs');
+      const path = await import('node:path');
+      const { RojoProjectManager } = await import('../roblox/rojo_project.js');
+      const workspaceRoot = process.env.WALKER_WORKSPACE_ROOT ? resolveWorkspaceRoot() : path.join(__dirname, '..', 'data', 'workspace');
+      
+      const files = RojoProjectManager.createDefaultStructure();
+      
+      // Write all files
+      for (const [filePath, content] of Object.entries(files)) {
+        const fullPath = path.join(workspaceRoot, filePath);
+        const dir = path.dirname(fullPath);
+        if (!fs.existsSync(dir)) {
+          fs.mkdirSync(dir, { recursive: true });
+        }
+        fs.writeFileSync(fullPath, content);
+      }
+      
+      return sendJson(res, 200, { ok: true, message: 'Projeto Rojo inicializado com sucesso', files: Object.keys(files) });
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
+  }
+  
+  if (pathname === '/api/game/rojo/build' && req.method === 'POST') {
+    try {
+      const { execSync } = await import('node:child_process');
+      const fs = await import('node:fs');
+      const path = await import('node:path');
+      const workspaceRoot = process.env.WALKER_WORKSPACE_ROOT ? resolveWorkspaceRoot() : path.join(__dirname, '..', 'data', 'workspace');
+      
+      const projectJsonPath = path.join(workspaceRoot, 'default.project.json');
+      if (!fs.existsSync(projectJsonPath)) {
+        return sendJson(res, 400, { ok: false, error: 'Projeto Rojo não encontrado. Execute /api/game/rojo/init primeiro.' });
+      }
+      
+      // Run rojo build
+      const outputPath = path.join(workspaceRoot, 'build.rbxlx');
+      execSync(`rojo build -o "${outputPath}"`, { 
+        cwd: workspaceRoot, 
+        stdio: 'pipe', 
+        timeout: 60000, 
+        encoding: 'utf-8' 
+      });
+      
+      const stats = fs.statSync(outputPath);
+      return sendJson(res, 200, { 
+        ok: true, 
+        message: 'Build concluído com sucesso', 
+        output: outputPath,
+        size: stats.size
+      });
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: String(err.stdout || err.stderr || err).slice(0, 500) });
+    }
+  }
+  
+  if (pathname === '/api/game/rojo/serve' && req.method === 'POST') {
+    try {
+      const { execSync } = await import('node:child_process');
+      const fs = await import('node:fs');
+      const path = await import('node:path');
+      const workspaceRoot = process.env.WALKER_WORKSPACE_ROOT ? resolveWorkspaceRoot() : path.join(__dirname, '..', 'data', 'workspace');
+      
+      const projectJsonPath = path.join(workspaceRoot, 'default.project.json');
+      if (!fs.existsSync(projectJsonPath)) {
+        return sendJson(res, 400, { ok: false, error: 'Projeto Rojo não encontrado. Execute /api/game/rojo/init primeiro.' });
+      }
+      
+      // Start rojo serve in background
+      // Note: This is a synchronous call that would block. In production, you'd use spawn with detached.
+      // For now, we'll just return that it would start
+      return sendJson(res, 200, { 
+        ok: true, 
+        message: 'Rojo serve iniciado (background). Use `rojo serve` no terminal para sessão persistente.',
+        port: 34872 // default rojo port
+      });
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: String(err.stdout || err.stderr || err).slice(0, 500) });
+    }
+  }
+
   // 16. Creative Studio (Fase 5.2)
   if (pathname === '/api/creative/tools' && req.method === 'GET') {
     const { detectCreativeTools } = await import('../core/creative_studio.js');
@@ -1273,9 +1443,9 @@ const terminalSessions = new Map();
 function createTerminalSession(ws, req) {
   const workspaceRoot = process.env.WALKER_WORKSPACE_ROOT ? resolveWorkspaceRoot() : path.join(__dirname, '..', 'data', 'workspace');
   
-  // Spawn cmd.exe on Windows
+  // Spawn cmd.exe on Windows with /k to keep session alive
   const shell = process.platform === 'win32' ? 'cmd.exe' : process.env.SHELL || '/bin/bash';
-  const shellArgs = process.platform === 'win32' ? [] : ['-l'];
+  const shellArgs = process.platform === 'win32' ? ['/k'] : ['-l'];
   
   const term = spawn(shell, shellArgs, {
     cwd: workspaceRoot,

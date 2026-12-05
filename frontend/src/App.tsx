@@ -112,7 +112,7 @@ export default function App() {
     setLayout(newLayout);
     switch (newLayout) {
       case 'chat':
-        setExplorerW(240); setAgentsW(300); setBottomH(200); setLeftTab('conv'); setView('chat');
+        setExplorerW(240); setAgentsW(300); setBottomH(200); setLeftTab('conv'); if (activeSession) setView('chat'); else void newSession();
         break;
       case 'dev':
         setExplorerW(280); setAgentsW(320); setBottomH(300); setLeftTab('files'); setView('editor');
@@ -174,7 +174,7 @@ export default function App() {
     api('/api/mode', { method: 'POST', body: JSON.stringify({ mode: m, model: md }) }).catch(() => {});
   }, []);
 
-  const handleRun = useCallback(() => { setView('chat'); setLeftTab('conv'); }, []);
+  const handleRun = useCallback(() => { if (activeSession) { setView('chat'); setLeftTab('conv'); } else void newSession(); }, [activeSession, newSession]);
 
   const handlePause = useCallback(async () => {
     await api('/api/tasks/pause', { method: 'POST' }).catch(() => {});
@@ -212,7 +212,7 @@ export default function App() {
     const Loading = () => <div className="h-full flex items-center justify-center text-text-dim">Carregando...</div>;
     switch (view) {
       case 'home': return <HomeView onNewSession={newSession} onOpenProject={() => setView('projects')} layout={layout} applyLayout={applyLayout} setView={setView} />;
-      case 'chat': return <ChatView key={`${project}:${activeSession}:${sessionNonce}`} mode={mode} model={model} project={project} initialPrompt={initialPrompt} onNewSession={() => newSession()} onOpenProject={() => setView('projects')} onModeChange={m => { setMode(m); applyMode(m, model); }} onModelChange={m => { setModel(m); applyMode(mode, m); }} loadSessionId={activeSession} loadNonce={sessionNonce} composerSettings={composerSettings} />;
+      case 'chat': return <ChatView key={`${project}:${activeSession}:${sessionNonce}`} mode={mode} model={model} project={project} initialPrompt={initialPrompt} onInitialPromptConsumed={() => setInitialPrompt('')} onNewSession={() => newSession()} onOpenProject={() => setView('projects')} onModeChange={m => { setMode(m); applyMode(m, model); }} onModelChange={m => { setModel(m); applyMode(mode, m); }} loadSessionId={activeSession} loadNonce={sessionNonce} composerSettings={composerSettings} />;
       case 'projects': return <ProjectsView />;
       case 'files': return <ExplorerView onOpen={openFile} project={project} />;
       case 'editor': return (
@@ -247,7 +247,7 @@ export default function App() {
       case 'autonomous': return <Suspense fallback={<Loading />}><AutonomousView /></Suspense>;
       case 'audit': return <Suspense fallback={<Loading />}><AuditView /></Suspense>;
       case 'settings': return <Suspense fallback={<Loading />}><SettingsView /></Suspense>;
-      default: return <ChatView key={`${project}:${activeSession}:${sessionNonce}`} mode={mode} model={model} project={project} initialPrompt={initialPrompt} onNewSession={() => newSession()} onOpenProject={() => setView('projects')} onModeChange={m => { setMode(m); applyMode(m, model); }} onModelChange={m => { setModel(m); applyMode(mode, m); }} loadSessionId={activeSession} loadNonce={sessionNonce} composerSettings={composerSettings} />;
+      default: return <ChatView key={`${project}:${activeSession}:${sessionNonce}`} mode={mode} model={model} project={project} initialPrompt={initialPrompt} onInitialPromptConsumed={() => setInitialPrompt('')} onNewSession={() => newSession()} onOpenProject={() => setView('projects')} onModeChange={m => { setMode(m); applyMode(m, model); }} onModelChange={m => { setModel(m); applyMode(mode, m); }} loadSessionId={activeSession} loadNonce={sessionNonce} composerSettings={composerSettings} />;
     }
   };
 
@@ -263,13 +263,13 @@ export default function App() {
         onSettings={() => setView('settings')}
         running={status.running}
         project={project}
-        onProjectChange={setProject}
+        onProjectChange={p => { if (p !== project) { setProject(p); setInitialPrompt(''); setActiveSession(null); setSessionNonce(n => n + 1); setView('home'); setTabs([]); setActiveTab(null); tabContent.current = {}; setTabContents({}); } }}
       />
       {sessionError && <div role="alert" className="p-3 text-rose-400 bg-panel">Falha ao criar conversa: {sessionError}</div>}
       <div className="flex flex-1 min-h-0 overflow-hidden">
         <Sidebar
           view={view as ViewId}
-          onView={(v) => setView(v as ExtendedViewId)}
+          onView={(v) => { if (v === 'chat' && !activeSession) { void newSession(); } else setView(v as ExtendedViewId); }}
           collapsed={collapsed}
           onToggle={() => setCollapsed(c => !c)}
         />

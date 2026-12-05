@@ -47,8 +47,8 @@ function LogsView() {
       {entries.map((e, i) => (
         <div key={i} className="flex gap-2 py-0.5 border-b border-border/30">
           <span className="text-text-dim shrink-0">{(e.timestamp || e.ts || '').slice(11, 19)}</span>
-          <span className="text-purple shrink-0">[{e.type || e.event || 'log'}]</span>
-          <span className="text-text-muted break-all">{e.message || e.summary || JSON.stringify(e)}</span>
+          <span className="text-purple shrink-0">[{e.type || e.event || e.action || 'log'}]</span>
+          <span className="text-text-muted break-all">{e.message || e.summary || [e.agent, e.result].filter(Boolean).join(' · ') || JSON.stringify(e)}</span>
         </div>
       ))}
     </div>

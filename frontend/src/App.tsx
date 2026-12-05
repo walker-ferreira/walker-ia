@@ -74,6 +74,8 @@ export default function App() {
   const [leftTab, setLeftTab] = useState<'files' | 'conv' | 'agents'>('files');
   const [activeSession, setActiveSession] = useState<string | null>(null);
   const [sessionNonce, setSessionNonce] = useState(0);
+  const [initialPrompt, setInitialPrompt] = useState('');
+  const [sessionError, setSessionError] = useState('');
 
   // Load saved settings
   useEffect(() => {
@@ -151,12 +153,20 @@ export default function App() {
     return () => { alive = false; clearInterval(id); };
   }, []);
 
-  const newSession = useCallback(async () => {
-    const res = await api<{ id: string }>('/api/conversations/session/new', { method: 'POST', body: JSON.stringify({ title: 'Nova conversa' }) });
-    if (res?.id) {
+  const newSession = useCallback(async (prompt = '') => {
+    try {
+      setSessionError('');
+      const res = await api<{ id: string }>('/api/conversations/session/new', { method: 'POST', body: JSON.stringify({ title: 'Nova conversa' }) });
+      if (!res?.id || typeof res.id !== 'string') throw new Error('O servidor não retornou uma sessão válida.');
+      setInitialPrompt(prompt);
       setActiveSession(res.id);
       setSessionNonce(n => n + 1);
+      setLeftTab('conv');
       setView('chat');
+      return res.id;
+    } catch (e) {
+      setSessionError(e instanceof Error ? e.message : String(e));
+      return undefined;
     }
   }, []);
 
@@ -207,7 +217,7 @@ export default function App() {
     const Loading = () => <div className="h-full flex items-center justify-center text-text-dim">Carregando...</div>;
     switch (view) {
       case 'home': return <HomeView onNewSession={newSession} onOpenProject={() => setView('projects')} layout={layout} applyLayout={applyLayout} setView={setView} />;
-      case 'chat': return <ChatView mode={mode} model={model} loadSessionId={activeSession} loadNonce={sessionNonce} composerSettings={composerSettings} />;
+      case 'chat': return <ChatView key={`${project}:${activeSession}:${sessionNonce}`} mode={mode} model={model} project={project} initialPrompt={initialPrompt} onNewSession={() => newSession()} onOpenProject={() => setView('projects')} onModeChange={m => { setMode(m); applyMode(m, model); }} onModelChange={m => { setModel(m); applyMode(mode, m); }} loadSessionId={activeSession} loadNonce={sessionNonce} composerSettings={composerSettings} />;
       case 'projects': return <ProjectsView />;
       case 'files': return <ExplorerView onOpen={openFile} project={project} />;
       case 'editor': return (
@@ -242,7 +252,7 @@ export default function App() {
       case 'autonomous': return <Suspense fallback={<Loading />}><AutonomousView /></Suspense>;
       case 'audit': return <Suspense fallback={<Loading />}><AuditView /></Suspense>;
       case 'settings': return <Suspense fallback={<Loading />}><SettingsView /></Suspense>;
-      default: return <ChatView mode={mode} model={model} loadSessionId={activeSession} loadNonce={sessionNonce} composerSettings={composerSettings} />;
+      default: return <ChatView key={`${project}:${activeSession}:${sessionNonce}`} mode={mode} model={model} project={project} initialPrompt={initialPrompt} onNewSession={() => newSession()} onOpenProject={() => setView('projects')} onModeChange={m => { setMode(m); applyMode(m, model); }} onModelChange={m => { setModel(m); applyMode(mode, m); }} loadSessionId={activeSession} loadNonce={sessionNonce} composerSettings={composerSettings} />;
     }
   };
 
@@ -260,6 +270,7 @@ export default function App() {
         project={project}
         onProjectChange={setProject}
       />
+      {sessionError && <div role="alert" className="p-3 text-rose-400 bg-panel">Falha ao criar conversa: {sessionError}</div>}
       <div className="flex flex-1 min-h-0 overflow-hidden">
         <Sidebar
           view={view as ViewId}
@@ -275,7 +286,7 @@ export default function App() {
           </div>
           <div className="flex-1 min-h-0 overflow-hidden">
             {leftTab === 'files' && <ExplorerView onOpen={openFile} project={project} />}
-            {leftTab === 'conv' && <ConversationsPanel activeId={activeSession} onLoad={id => { setActiveSession(id); setSessionNonce(n => n + 1); setView('chat'); }} />}
+            {leftTab === 'conv' && <ConversationsPanel key={`${project}:${sessionNonce}`} activeId={activeSession} onLoad={id => { setInitialPrompt(''); setActiveSession(id); setSessionNonce(n => n + 1); setView('chat'); }} />}
             {leftTab === 'agents' && <AgentsPanel agents={status.agents} tasks={status.tasks} />}
           </div>
         </div>
@@ -334,7 +345,10 @@ function EmptyState({ icon, title, description }: { icon: React.ReactNode; title
   );
 }
 
-function HomeView({ onNewSession, onOpenProject, layout, applyLayout, setView }: { onNewSession: () => void; onOpenProject: () => void; layout: LayoutMode; applyLayout: (l: LayoutMode) => void; setView: (v: ExtendedViewId) => void }) {
+function HomeView({ onNewSession, onOpenProject, layout, applyLayout, setView }: { onNewSession: (prompt?: string) => Promise<string | undefined>; onOpenProject: () => void; layout: LayoutMode; applyLayout: (l: LayoutMode) => void; setView: (v: ExtendedViewId) => void }) {
+  const [prompt, setPrompt] = useState('');
+  const [creating, setCreating] = useState(false);
+  const start = async () => { if (creating) return; setCreating(true); try { if (await onNewSession(prompt)) setPrompt(''); } finally { setCreating(false); } };
   return (
     <div className="h-full flex flex-col items-center justify-center gap-6 p-8 text-center max-w-4xl mx-auto animate-in">
       <div className="w-24 h-24 rounded-2xl bg-gradient-to-br from-purple-600 to-purple-700 flex items-center justify-center font-extrabold text-white text-4xl shadow-[0_0_30px_rgba(124,58,237,0.3)]">W</div>
@@ -356,11 +370,13 @@ function HomeView({ onNewSession, onOpenProject, layout, applyLayout, setView }:
             placeholder="Descreva sua ideia, tarefa ou problema... (ex: 'Crie um sistema de inventário em Luau para Roblox')"
             className="w-full bg-bg/80 border border-border/50 rounded-xl px-4 py-4 text-base text-text placeholder:text-text-dim resize-none font-sans focus:border-purple-500/50 focus:outline-none"
             rows={3}
+            value={prompt}
+            onChange={e => setPrompt(e.target.value)}
             spellCheck={false}
             onKeyDown={e => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
-                onNewSession();
+                void start();
               }
             }}
           />
@@ -374,7 +390,7 @@ function HomeView({ onNewSession, onOpenProject, layout, applyLayout, setView }:
                 <option value="MULTI_AGENT">MULTI_AGENT</option>
               </select>
             </div>
-            <button onClick={onNewSession} className="btn-primary px-6 py-2.5 gap-2">
+            <button onClick={() => void start()} disabled={creating} className="btn-primary px-6 py-2.5 gap-2">
               <ArrowRight size={16} /> <span>Iniciar Conversa</span>
             </button>
           </div>
@@ -388,7 +404,7 @@ function HomeView({ onNewSession, onOpenProject, layout, applyLayout, setView }:
         </h3>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {[
-            { icon: <MessageSquare size={20} />, label: 'Nova Conversa', desc: 'Chat livre', action: onNewSession, color: 'from-purple-600 to-purple-700' },
+            { icon: <MessageSquare size={20} />, label: 'Nova Conversa', desc: 'Chat livre', action: () => void start(), color: 'from-purple-600 to-purple-700' },
             { icon: <Code size={20} />, label: 'Desenvolver', desc: 'Código, testes, debug', action: () => { setView('editor'); onOpenProject(); }, color: 'from-blue-600 to-blue-700' },
             { icon: <Terminal size={20} />, label: 'Terminal', desc: 'Shell integrado', action: () => { setView('terminal'); }, color: 'from-green-600 to-green-700' },
             { icon: <Users size={20} />, label: 'Multi-Agente', desc: 'Orquestração', action: () => { setView('autonomous'); }, color: 'from-cyan-600 to-cyan-700' },

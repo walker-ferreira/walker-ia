@@ -35,14 +35,17 @@ export async function streamChat(
     body: JSON.stringify({ message, mode, model, ...context }),
     signal
   });
-  if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok || !res.body) { const error = await res.json().catch(() => ({})); throw new Error(error.error || `HTTP ${res.status}`); }
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   let buf = '';
+  let completed = false;
+  try {
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
     buf += dec.decode(value, { stream: true });
+    buf = buf.replace(/\r\n/g, '\n');
     const parts = buf.split('\n\n');
     buf = parts.pop() || '';
     for (const part of parts) {
@@ -51,7 +54,11 @@ export async function streamChat(
       if (!dm) continue;
       let data: any;
       try { data = JSON.parse(dm[1]); } catch { continue; }
+      if (ev === 'done') completed = true;
+      if (ev === 'error') throw new Error(data.message || 'Falha na execução');
       if (ev) onEvent({ event: ev, data } as ChatEvent);
     }
   }
+  if (!completed) throw new Error('Conexão encerrada antes da conclusão. Confira os logs antes de reenviar.');
+  } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
 }

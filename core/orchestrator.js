@@ -177,7 +177,7 @@ export class NexusOrchestrator {
     const contextForSession = () => ({ ...this.memory.retrieveRelevantContext(message), recentMessages: this.memory.getSessionMessages(sid, 5) });
     const safeTools = {
       read_file: 'file:read', list_directory: 'file:read', search_code: 'file:read',
-      file_exists: 'file:read', file_info: 'file:read', read_json: 'file:read', find_files: 'file:read',
+      file_exists: 'file:read', file_info: 'file:read', read_json: 'file:read',
       write_file: 'file:write', edit_file: 'file:write', apply_patch: 'file:write', mkdir: 'file:write', write_json: 'file:write',
       copy_file: 'file:write'
     };

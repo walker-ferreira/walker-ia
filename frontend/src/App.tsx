@@ -265,6 +265,7 @@ export default function App() {
         project={project}
         onProjectChange={p => { if (p !== project) { setProject(p); setInitialPrompt(''); setActiveSession(null); setSessionNonce(n => n + 1); setView('home'); setTabs([]); setActiveTab(null); tabContent.current = {}; setTabContents({}); } }}
       />
+      <ProjectPermissions key={project} project={project} />
       {sessionError && <div role="alert" className="p-3 text-rose-400 bg-panel">Falha ao criar conversa: {sessionError}</div>}
       <div className="flex flex-1 min-h-0 overflow-hidden">
         <Sidebar
@@ -477,4 +478,38 @@ function EditorTabs({ tabs, activeTab, saveState, onTabClick, onTabClose, onSave
       {activeTab && <button onClick={onSave} className="ml-auto px-3 py-1 rounded-sm bg-panel border border-border text-text-muted hover:border-purple-500/50 hover:text-white text-xs shrink-0">Salvar (Ctrl+S)</button>}
     </div>
   );
+}
+function ProjectPermissions({ project }: { project: string }) {
+  const [permissions, setPermissions] = useState<Record<string, boolean> | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setPermissions(null);
+    setError('');
+    api<{ permissions: Record<string, boolean> }>('/api/authorization?project=' + encodeURIComponent(project))
+      .then(d => { if (active) setPermissions(d.permissions || {}); })
+      .catch(e => { if (active) setError(String(e.message || e)); });
+    return () => { active = false; };
+  }, [project]);
+  const grantRead = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const r = await api<{ success: boolean }>('/api/authorization/grant', {
+        method: 'POST',
+        body: JSON.stringify({ project, permission: 'file:read', granted: true })
+      });
+      if (!r.success) throw new Error('Não foi possível autorizar leitura.');
+      const d = await api<{ permissions: Record<string, boolean> }>('/api/authorization?project=' + encodeURIComponent(project));
+      setPermissions(d.permissions || {});
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setBusy(false); }
+  };
+  if (permissions?.['file:read'] && !error) return null;
+  return <div className="flex flex-wrap items-center gap-2 px-4 py-2 border-b border-border text-sm" role="status">
+    <span>{error ? 'Permissões: ' + error : permissions === null ? 'Verificando permissões do projeto...' : 'O Walker precisa de autorização para ler os arquivos deste projeto.'}</span>
+    {permissions !== null && !permissions['file:read'] && <button className="btn-primary" disabled={busy} onClick={() => void grantRead()}>Autorizar leitura</button>}
+  </div>;
 }

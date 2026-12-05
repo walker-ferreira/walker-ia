@@ -21,6 +21,14 @@ export class ToolRegistry {
     if (normalized.split('/').some(s => s === '..' || s === '')) throw new Error('Caminho inválido (travessia de diretório).');
     const full = path.resolve(this.root, normalized);
     if (!full.startsWith(this.root + path.sep) && full !== this.root) throw new Error('Acesso fora do workspace não permitido.');
+    const realRoot = fs.realpathSync(this.root);
+    // Resolve every existing ancestor so a junction/symlink cannot escape.
+    let ancestor = full;
+    while (!fs.existsSync(ancestor) && ancestor !== this.root) ancestor = path.dirname(ancestor);
+    const realAncestor = fs.realpathSync(ancestor);
+    const relative = path.relative(realRoot, realAncestor);
+    if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) throw new Error('Acesso fora do workspace por link simbólico não permitido.');
+    if (normalized.split('/').some(part => /^(\.env(?:\..*)?|\.git|\.walker_token|node_modules)$/i.test(part))) throw new Error('Arquivo ou pasta protegida.');
     return { rel: normalized, full };
   }
 
@@ -102,6 +110,7 @@ export class ToolRegistry {
           const walk = (dir) => {
             if (results.length >= max) return;
             for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+              if (e.isSymbolicLink() || /^(\.env(?:\..*)?|\.git|\.walker_token|node_modules)$/i.test(e.name)) continue;
               const full = path.join(dir, e.name);
               if (e.isDirectory()) { if (e.name === 'node_modules' || e.name === '.git') continue; walk(full); }
               else {

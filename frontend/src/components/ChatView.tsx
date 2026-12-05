@@ -16,7 +16,7 @@ import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { api, streamChat } from '../api';
 import type { ChatMessage, ConversationMessage } from '../types';
 
-interface Props { mode: string; model: string; onNewSession?: () => Promise<string | undefined>; onOpenProject?: () => void; initialPrompt?: string; project?: string; onModeChange?: (mode: string) => void; onModelChange?: (model: string) => void; loadSessionId?: string | null; loadNonce?: number; composerSettings?: { fontSize: number; lineHeight: number; tabSize: number; wordWrap: boolean; minimap: boolean; autoSave: boolean }; }
+interface Props { mode: string; model: string; onNewSession?: () => Promise<string | undefined>; onOpenProject?: () => void; initialPrompt?: string; onInitialPromptConsumed?: () => void; project?: string; onModeChange?: (mode: string) => void; onModelChange?: (model: string) => void; loadSessionId?: string | null; loadNonce?: number; composerSettings?: { fontSize: number; lineHeight: number; tabSize: number; wordWrap: boolean; minimap: boolean; autoSave: boolean }; }
 
 const SUGGESTIONS = [
   { icon: <MessageSquare size={18} />, label: 'Criar aplicação', desc: 'Web, mobile, desktop, CLI', prompt: 'Crie uma aplicação completa com frontend, backend e testes.' },
@@ -49,9 +49,14 @@ function isAllowedFileType(file: File): boolean {
     ['.txt', '.js', '.ts', '.py', '.lua', '.luau', '.json', '.html', '.css', '.md', '.log', '.env'].some(ext => file.name.endsWith(ext));
 }
 
-export default function ChatView({ mode, model, loadSessionId, loadNonce, composerSettings, onNewSession, onOpenProject, initialPrompt, project, onModeChange, onModelChange }: Props) {
+export default function ChatView({ mode, model, loadSessionId, loadNonce, composerSettings, onNewSession, onOpenProject, initialPrompt, onInitialPromptConsumed, project, onModeChange, onModelChange }: Props) {
   const [msgs, setMsgs] = useState<ChatMessage[]>([]);
-  const [input, setInput] = useState(initialPrompt || '');
+  const draftKey = `walker:draft:${project || 'default'}:${loadSessionId || 'new'}`;
+  const [input, setInput] = useState(() => {
+    if (initialPrompt) return initialPrompt;
+    try { return JSON.parse(localStorage.getItem(draftKey) || '{}').input || ''; } catch { return ''; }
+  });
+  const initialSent = useRef(false);
   const [busy, setBusy] = useState(false);
   const [streamMeta, setStreamMeta] = useState<string>('');
   const [showModelSelect, setShowModelSelect] = useState(false);
@@ -78,29 +83,17 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce, compos
   useEffect(() => { scrollToBottom(); }, [msgs, scrollToBottom]);
 
   useEffect(() => {
-    if (!loadSessionId) return;
+    if (!loadSessionId || initialSent.current || initialPrompt) return;
+    let active = true;
     api<{ messages: ConversationMessage[] }>(`/api/conversations/session/messages?id=${encodeURIComponent(loadSessionId)}`)
-      .then(d => setMsgs((d.messages || []).map(h => ({ id: uid(), role: h.role === 'assistant' ? 'assistant' : 'user', text: h.text, meta: h.model ? `Modelo: ${h.model}` : undefined }))))
-      .catch(() => {});
+      .then(d => { if (active) setMsgs((d.messages || []).map(h => ({ id: uid(), role: h.role === 'assistant' ? 'assistant' : 'user', text: h.text, meta: h.model ? `Modelo: ${h.model}` : undefined }))); })
+      .catch(e => { if (active) setMsgs([{ id: uid(), role: 'assistant', text: 'Falha ao carregar conversa: ' + friendly(e) }]); });
+    return () => { active = false; };
   }, [loadSessionId, loadNonce]);
 
-  const saveDraft = useCallback(() => {
-    try { localStorage.setItem('walker:draft', JSON.stringify({ input: expandedInput || input, attachments: attachments.map(f => ({ name: f.name, type: f.type, size: f.size })) })); } catch {}
-  }, [input, expandedInput, attachments]);
-
-  useEffect(() => { saveDraft(); }, [saveDraft]);
-
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem('walker:draft');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed.input && !input && !expandedInput) {
-          setInput(parsed.input);
-        }
-      }
-    } catch {}
-  }, []);
+    try { localStorage.setItem(draftKey, JSON.stringify({ input: showExpandedEditor ? expandedInput : input })); } catch {}
+  }, [draftKey, input, expandedInput, showExpandedEditor]);
 
   const send = useCallback(async (preset?: string) => {
     const text = (typeof preset === 'string' ? preset : (showExpandedEditor ? expandedInput : input)).trim();
@@ -113,6 +106,7 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce, compos
 
     setInput('');
     setExpandedInput('');
+    setShowExpandedEditor(false);
     setAttachments([]);
     const asstId = uid();
     setMsgs(m => [...m, { id: uid(), role: 'user', text: fullText }, { id: asstId, role: 'assistant', text: '', streaming: true }]);
@@ -152,9 +146,15 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce, compos
       setBusy(false);
       abortRef.current = null;
       setStreamMeta('');
-      saveDraft();
     }
-  }, [input, expandedInput, showExpandedEditor, attachments, busy, mode, model, saveDraft, project, loadSessionId]);
+  }, [input, expandedInput, showExpandedEditor, attachments, busy, mode, model, project, loadSessionId]);
+
+  useEffect(() => {
+    if (!initialPrompt || initialSent.current) return;
+    initialSent.current = true;
+    onInitialPromptConsumed?.();
+    void send(initialPrompt);
+  }, [initialPrompt, onInitialPromptConsumed, send]);
 
   const cancel = useCallback(() => { abortRef.current?.abort(); }, []);
 

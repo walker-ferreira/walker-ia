@@ -12,9 +12,11 @@ interface Props {
   language: string;
   initialValue: string;
   onReady: (h: EditorHandle) => void;
+  onChange: (value: string) => void;
+  readOnly?: boolean;
 }
 
-export default function EditorView({ path, language, initialValue, onReady }: Props) {
+export default function EditorView({ path, language, initialValue, onReady, onChange, readOnly }: Props) {
   const ref = useRef<any>(null);
   return (
     <div className="h-full w-full">
@@ -22,15 +24,16 @@ export default function EditorView({ path, language, initialValue, onReady }: Pr
         path={path || 'untitled.txt'}
         height="100%"
         language={language}
-        defaultValue={initialValue}
+        value={initialValue}
+        onChange={value => onChange(value ?? '')}
         theme="vs-dark"
-        options={{ fontSize: 13, minimap: { enabled: false }, automaticLayout: true, scrollBeyondLastLine: false, padding: { top: 12 } }}
-        onMount={(ed) => {
+        options={{ readOnly: !!readOnly, fontSize: 13, minimap: { enabled: false }, automaticLayout: true, scrollBeyondLastLine: false, padding: { top: 12 } }}
+        onMount={(ed, monaco) => {
           ref.current = ed;
           onReady({
             setValue: (v) => ed.setValue(v),
             getValue: () => ed.getValue(),
-            setLanguage: (l) => { const m = ed.getModel(); if (m) (window as any).monaco?.editor?.setModelLanguage(m, l); }
+            setLanguage: (l) => { const m = ed.getModel(); if (m) monaco.editor.setModelLanguage(m, l); }
           });
         }}
       />

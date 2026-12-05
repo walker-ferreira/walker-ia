@@ -100,7 +100,7 @@ export async function analyzeToolResults(ai, originalPlan, results, userMessage,
   const mode = opts.mode || 'FAST';
   
   const prompt = [
-    `Mensagem original do usuário: "${String(userMessage).slice(0, 2000)}"`,
+    `Mensagem original do usuário: "${String(userMessage)}"`,
     `Plano original: ${JSON.stringify(originalPlan, null, 2)}`,
     `Resultados da execução: ${JSON.stringify(results, null, 2)}`,
     '',
@@ -149,7 +149,7 @@ export async function analyzeToolResults(ai, originalPlan, results, userMessage,
     if (r.ok && r.data) return r.data;
   } catch { /* IA indisponível */ }
   
-  return { success: true, needsMoreSteps: false, finalAnswer: null, needsFix: false };
+  return { success: results.length > 0 && results.every(r => r.ok === true), needsMoreSteps: false, finalAnswer: null, needsFix: false };
 }
 
 export async function planTools(ai, message, opts = {}) {
@@ -170,7 +170,7 @@ export async function planTools(ai, message, opts = {}) {
   const context = opts.context || '';
   
   const prompt = [
-    `O usuário pediu: "${String(message).slice(0, 3000)}"`,
+    `O usuário pediu: "${String(message)}"`,
     context ? `Contexto relevante:\n${context}` : '',
     `Ferramentas disponíveis:\n${toolList}`,
     '',

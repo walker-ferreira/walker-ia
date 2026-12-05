@@ -19,9 +19,10 @@ const ENV_PATH = path.join(__dirname, '..', '.env');
 
 // Resolve workspace root for a specific project
 function resolveProjectWorkspaceRoot(projectId) {
-  if (!projectId) return resolveWorkspaceRoot();
+  if (!projectId || projectId === 'default') return resolveWorkspaceRoot();
+  if (typeof projectId !== 'string' || !/^[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+$/.test(projectId) || projectId.split('/').some(p => p === '.' || p === '..')) throw new Error('Projeto inválido.');
   // SKY-HATCH-LEGENDS uses dedicated workspace
-  if (projectId === 'walker-ferreira/SKY-HATCH-LEGENDS' || projectId === 'SKY-HATCH-LEGENDS') {
+  if (projectId === 'walker-ferreira/SKY-HATCH-LEGENDS') {
     return path.join(__dirname, '..', 'data', 'workspace_skyhatch');
   }
   // Default: use project-specific workspace under data/workspace/{projectId}
@@ -259,62 +260,43 @@ async function handleRequest(req, res) {
     }
   }
 
-  // 4. Chat inteligente com memória e roteador multimodelos
-  if (pathname === '/api/chat' && req.method === 'POST') {
+  // Both transports use the same orchestrator. SSE sends actual execution events
+  // and the completed answer, rather than bypassing tools with provider streaming.
+  if ((pathname === '/api/chat' || pathname === '/api/chat/stream') && req.method === 'POST') {
+    const streaming = pathname.endsWith('/stream');
+    let send;
+    let controller;
+    let heartbeat;
+    const { auditLogger } = await import('../core/audit_logger.js');
     try {
-      const { message, mode, model } = await parseJsonBody(req);
-      if (!message) return sendJson(res, 400, { error: 'Mensagem obrigatória.' });
-      const result = await orchestrator.chat({ message, mode, model });
-      return sendJson(res, 200, { success: true, ...result });
-    } catch (err) {
-      return sendJson(res, 500, { error: err.message });
-    }
-  }
-
-  // 4b. Chat com streaming real (SSE) — FASE 8.1
-  if (pathname === '/api/chat/stream' && req.method === 'POST') {
-    try {
-      const { message, mode, model } = await parseJsonBody(req);
-      if (!message) return sendJson(res, 400, { error: 'Mensagem obrigatória.' });
-      res.writeHead(200, {
-        'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache',
-        'Connection': 'keep-alive'
-      });
-      const send = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-      send('progress', { stage: 'iniciando', message: 'Preparando provedor...' });
-      const resolvedMode = orchestrator.router.resolveMode(mode || orchestrator.activeMode, message);
-      const { candidates } = orchestrator.router.selectCandidates({ mode: mode || orchestrator.activeMode, taskHint: message, preferredModel: model || 'auto', providerStatus: orchestrator.ai.getProviderStatus() });
-      let streamed = false;
-      for (const cand of candidates) {
-        if (!orchestrator.ai.isConfigured(cand.provider)) continue;
-        try {
-          send('progress', { stage: 'provedor', message: `Usando ${cand.provider}/${cand.id}...` });
-          let full = '';
-          for await (const chunk of orchestrator.ai.streamProvider(cand.provider, cand.id, message, 'Voce e o WALKER IA. Responda em pt-BR.', 0.2, null, 2048)) {
-            full += chunk;
-            send('chunk', { text: chunk });
-          }
-          if (full.trim()) {
-            orchestrator.memory.recordConversation({ role: 'user', text: message, mode: resolvedMode, model });
-            orchestrator.memory.recordConversation({ role: 'assistant', text: full, mode: resolvedMode, model: cand.id });
-            send('done', { model: cand.id, provider: cand.provider, full });
-            streamed = true;
-            break;
-          }
-        } catch (e) { send('progress', { stage: 'fallback', message: `${cand.provider} falhou, tentando outro...` }); }
+      const { message, mode, model, project, sessionId } = await parseJsonBody(req);
+      if (typeof message !== 'string' || !message.trim()) return sendJson(res, 400, { error: 'Mensagem obrigatória.' });
+      const workspaceRoot = resolveProjectWorkspaceRoot(project);
+      if (sessionId && !orchestrator.memory.listSessions().some(s => s.id === sessionId)) return sendJson(res, 400, { error: 'Sessão inexistente.' });
+      controller = new AbortController();
+      res.once('close', () => controller.abort());
+      const report = (event, data) => {
+        if (send && !res.destroyed && !res.writableEnded) send(event, data);
+      };
+      if (streaming) {
+        res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'Connection': 'keep-alive', 'X-Accel-Buffering': 'no' });
+        send = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+        heartbeat = setInterval(() => { if (!res.destroyed && !res.writableEnded) res.write(': heartbeat\n\n'); }, 15000);
       }
-      if (!streamed) {
-        // fallback: sem streaming disponivel, usa generateText normal
-        send('progress', { stage: 'fallback', message: 'Streaming indisponivel, usando resposta completa...' });
-        const result = await orchestrator.chat({ message, mode: mode || orchestrator.activeMode, model });
-        send('chunk', { text: result.reply });
-        send('done', { model: result.model, provider: result.provider, full: result.reply, tool: result.tool });
-      }
-      res.end();
+      auditLogger.log('chat', 'request', 'info', { project: project || 'default', sessionId });
+      report('progress', { stage: 'planning', message: 'Analisando comando e ferramentas disponíveis...' });
+      const result = await orchestrator.chat({ message, mode, model, project: project || 'default', workspaceRoot, sessionId, onEvent: report, signal: controller.signal });
+      auditLogger.log('chat', 'complete', 'success', { project: project || 'default', sessionId });
+      if (streaming) {
+        report('chunk', { text: result.reply });
+        report('done', { model: result.model, provider: result.provider || '', full: result.reply });
+        if (!res.destroyed) res.end();
+      } else return sendJson(res, 200, { success: true, ...result });
     } catch (err) {
-      try { res.write(`event: error\ndata: ${JSON.stringify({ message: err.message })}\n\n`); res.end(); } catch {}
-    }
+      auditLogger.log('chat', 'error', 'failure', {});
+      if (res.headersSent) { if (send && !res.destroyed) { send('error', { message: err.message }); res.end(); } }
+      else return sendJson(res, 500, { error: err.message });
+    } finally { if (heartbeat) clearInterval(heartbeat); }
     return;
   }
 

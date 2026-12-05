@@ -71,6 +71,13 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<string | null>(null);
   const tabContent = useRef<Record<string, string>>({});
   const [tabContents, setTabContents] = useState<Record<string, string>>({});
+  const savedContents = useRef<Record<string,string>>({});
+  const projectRef = useRef(project);
+  const [fileErrors,setFileErrors] = useState<Record<string,string>>({});
+  const savingRef = useRef(false);
+  const [writeAllowed,setWriteAllowed] = useState(false);
+  const [savingPath,setSavingPath] = useState<string|null>(null);
+  const dirty = (p:string) => tabContent.current[p] !== undefined && tabContent.current[p] !== savedContents.current[p];
   const [saveState, setSaveState] = useState<'saved' | 'dirty' | 'saving'>('saved');
   const [explorerW, setExplorerW] = useState(240);
   const [agentsW, setAgentsW] = useState(300);
@@ -135,13 +142,20 @@ export default function App() {
   };
 
   const saveFile = useCallback(async () => {
-    if (!activeTab || !editorRef.current) return;
+    if (!activeTab || view !== 'editor' || !writeAllowed || savingRef.current || tabContent.current[activeTab] === undefined) return;
+    const content = tabContent.current[activeTab];
+    const target = activeTab;
+    savingRef.current = true;
+    setSavingPath(target);
     setSaveState('saving');
     try {
-      await api('/api/fs/write?project=' + encodeURIComponent(project), { method: 'POST', body: JSON.stringify({ path: activeTab, content: editorRef.current.getValue() }) });
-      setSaveState('saved');
-    } catch { setSaveState('dirty'); }
-  }, [activeTab, project]);
+      const result=await api<{success?:boolean;ok?:boolean;error?:string}>('/api/fs/write?project=' + encodeURIComponent(project), { method: 'POST', body: JSON.stringify({ path: target, content }) });
+      if(result.success===false||result.ok===false)throw new Error(result.error||'O servidor recusou o salvamento.');
+      savedContents.current[target]=content;
+      setSaveState(tabContent.current[target]===content?'saved':'dirty');
+    } catch(e) { setSaveState('dirty');setSessionError(e instanceof Error?e.message:String(e)); }
+    finally {savingRef.current=false;setSavingPath(null);}
+  }, [activeTab, project, view, writeAllowed]);
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveFile(); } };
@@ -194,22 +208,33 @@ export default function App() {
     const language = lang[ext] || 'plaintext';
     setTabs(t => (t.find(x => x.path === path) ? t : [...t, { path, name, language }]));
     setActiveTab(path);
-    setSaveState('saved');
+    setSaveState(dirty(path)?'dirty':'saved');
     setView('editor');
     if (tabContent.current[path] === undefined) {
       api<any>('/api/fs/read?path=' + encodeURIComponent(path) + '&project=' + encodeURIComponent(project)).then(d => {
-        tabContent.current[path] = d.content || '';
-        setTabContents(c => ({ ...c, [path]: d.content || '' }));
-      }).catch(() => { tabContent.current[path] = ''; setTabContents(c => ({ ...c, [path]: '' })); });
+        if(projectRef.current!==project)return;
+        if(typeof d.content!=='string')throw new Error('Resposta de leitura inválida.');
+        if(tabContent.current[path]!==undefined)return;
+        tabContent.current[path]=d.content;savedContents.current[path]=d.content;
+        setTabContents(c => ({ ...c, [path]: d.content }));
+        setFileErrors(c=>{const next={...c};delete next[path];return next;});
+      }).catch(e => { if(projectRef.current===project)setFileErrors(c=>({...c,[path]:String(e.message||e)})); });
     }
   }, [project]);
 
   const closeTab = (path: string) => {
-    setTabs(t => {
-      const next = t.filter(x => x.path !== path);
-      if (activeTab === path) setActiveTab(next.length ? next[next.length - 1].path : null);
-      return next;
-    });
+    if(savingRef.current)return;
+    if(dirty(path)&&!window.confirm('Descartar as alterações não salvas deste arquivo?'))return;
+    delete tabContent.current[path];delete savedContents.current[path];
+    setTabContents(c=>{const next={...c};delete next[path];return next;});
+    const next=tabs.filter(t=>t.path!==path);setTabs(next);
+    if(activeTab===path){const target=next[next.length-1]?.path??null;setActiveTab(target);setSaveState(target&&dirty(target)?'dirty':'saved');}
+  };
+  const selectProject=(p:string)=>{
+    if(p===project)return true;
+    if(savingRef.current)return false;
+    if(Object.keys(tabContent.current).some(dirty)&&!window.confirm('Trocar de projeto e descartar alterações não salvas?'))return false;
+    projectRef.current=p;setProject(p);setInitialPrompt('');setActiveSession(null);setSessionNonce(n=>n+1);setView('home');setTabs([]);setActiveTab(null);tabContent.current={};savedContents.current={};setTabContents({});setFileErrors({});setWriteAllowed(false);return true;
   };
 
   const renderView = () => {
@@ -217,24 +242,28 @@ export default function App() {
     switch (view) {
       case 'home': return <HomeView onNewSession={newSession} onOpenProject={() => setView('projects')} layout={layout} applyLayout={applyLayout} setView={setView} mode={mode} onMode={m=>{setMode(m);applyMode(m,model);}} />;
       case 'chat': return <ChatView key={`${project}:${activeSession}:${sessionNonce}`} mode={mode} model={model} project={project} initialPrompt={initialPrompt} onInitialPromptConsumed={() => setInitialPrompt('')} onNewSession={() => newSession()} onOpenProject={() => setView('projects')} onModeChange={m => { setMode(m); applyMode(m, model); }} onModelChange={m => { setModel(m); applyMode(mode, m); }} loadSessionId={activeSession} loadNonce={sessionNonce} composerSettings={composerSettings} />;
-      case 'projects': return <div className="p-6 overflow-auto h-full"><h2 className="text-xl font-semibold mb-4">Projetos disponíveis</h2>{PROJECTS.map(p=><button key={p.id} className="premium-task-row w-full text-left" onClick={()=>{if(project!==p.id){setProject(p.id);setActiveSession(null);setInitialPrompt('');setSessionNonce(n=>n+1);setTabs([]);setActiveTab(null);tabContent.current={};setTabContents({});}setView('home');}}>{p.icon}<strong>{p.name}</strong><span>{project===p.id?'Ativo':'Selecionar'}</span></button>)}</div>;
+      case 'projects': return <div className="p-6 overflow-auto h-full"><h2 className="text-xl font-semibold mb-4">Projetos disponíveis</h2>{PROJECTS.map(p=><button key={p.id} className="premium-task-row w-full text-left" onClick={()=>{if(selectProject(p.id))setView('home');}}>{p.icon}<strong>{p.name}</strong><span>{project===p.id?'Ativo':'Selecionar'}</span></button>)}</div>;
       case 'files': return <ExplorerView onOpen={openFile} project={project} />;
       case 'editor': return (
         <div className="flex flex-col h-full">
-          <EditorTabs tabs={tabs} activeTab={activeTab} saveState={saveState}
-            onTabClick={(path) => { setActiveTab(path); setSaveState('saved'); }}
+          <EditorTabs tabs={tabs} activeTab={activeTab} saveState={savingPath===activeTab?'saving':activeTab&&dirty(activeTab)?'dirty':'saved'}
+            canSave={writeAllowed && activeTab!==null && tabContents[activeTab]!==undefined && !savingPath}
+            onTabClick={(path) => { setActiveTab(path); setSaveState(dirty(path)?'dirty':'saved'); }}
             onTabClose={closeTab} onSave={saveFile} />
           <div className="flex-1 min-h-0">
-            {activeTab ? (
+            {activeTab ? (fileErrors[activeTab] ? <div className="p-5" role="alert">Falha ao ler: {fileErrors[activeTab]} <button className="btn-secondary" onClick={()=>openFile(activeTab,tabs.find(t=>t.path===activeTab)?.name||activeTab)}>Tentar novamente</button></div> : tabContents[activeTab]===undefined ? <Loading/> : (
               <Suspense fallback={<Loading />}>
                 <EditorView
+                  key={project+':'+activeTab}
                   path={activeTab}
+                  readOnly={!writeAllowed||savingPath===activeTab}
+                  onChange={value=>{tabContent.current[activeTab]=value;setTabContents(c=>({...c,[activeTab]:value}));setSaveState(dirty(activeTab)?'dirty':'saved');}}
                   language={tabs.find(t => t.path === activeTab)?.language || 'plaintext'}
                   initialValue={tabContents[activeTab] ?? ''}
                   onReady={(h: EditorHandle) => (editorRef.current = h)}
                 />
               </Suspense>
-            ) : <EmptyState icon={<FileCode size={48} />} title="Nenhum arquivo aberto" description="Selecione um arquivo no explorador ou crie um novo." />}
+            )) : <EmptyState icon={<FileCode size={48} />} title="Nenhum arquivo aberto" description="Selecione um arquivo no explorador ou crie um novo." />}
           </div>
         </div>
       );
@@ -270,10 +299,10 @@ export default function App() {
         onSettings={() => setView('settings')}
         running={status.running}
         project={project}
-        onProjectChange={p => { if (p !== project) { setProject(p); setInitialPrompt(''); setActiveSession(null); setSessionNonce(n => n + 1); setView('home'); setTabs([]); setActiveTab(null); tabContent.current = {}; setTabContents({}); } }}
+        onProjectChange={selectProject}
       />
-      <ProjectPermissions key={project} project={project} />
-      {sessionError && <div role="alert" className="p-3 text-rose-400 bg-panel">Falha ao criar conversa: {sessionError}</div>}
+      <ProjectPermissions key={project} project={project} onWriteChange={setWriteAllowed} />
+      {sessionError && <div role="alert" className="p-3 text-rose-400 bg-panel">{sessionError} <button className="ml-3 underline" onClick={()=>setSessionError('')}>Fechar</button></div>}
       <div className="flex flex-1 min-h-0 overflow-hidden">
         <Sidebar connected={connected}
           view={view as ViewId}
@@ -465,10 +494,11 @@ function GitHubView() {
 }
 
 /* Editor Tabs Component */
-function EditorTabs({ tabs, activeTab, saveState, onTabClick, onTabClose, onSave }: {
+function EditorTabs({ tabs, activeTab, saveState, canSave, onTabClick, onTabClose, onSave }: {
   tabs: { path: string; name: string; language: string }[];
   activeTab: string | null;
   saveState: 'saved' | 'dirty' | 'saving';
+  canSave: boolean;
   onTabClick: (path: string) => void;
   onTabClose: (path: string) => void;
   onSave: () => void;
@@ -483,41 +513,19 @@ function EditorTabs({ tabs, activeTab, saveState, onTabClick, onTabClose, onSave
           <button onClick={() => onTabClose(t.path)} className="text-text-dim hover:text-red-400 p-0.5">×</button>
         </div>
       ))}
-      {activeTab && <button onClick={onSave} className="ml-auto px-3 py-1 rounded-sm bg-panel border border-border text-text-muted hover:border-purple-500/50 hover:text-white text-xs shrink-0">Salvar (Ctrl+S)</button>}
+      {activeTab && <button disabled={!canSave} onClick={onSave} className="ml-auto px-3 py-1 rounded-sm bg-panel border border-border text-text-muted hover:border-purple-500/50 hover:text-white text-xs shrink-0">Salvar (Ctrl+S)</button>}
     </div>
   );
 }
-function ProjectPermissions({ project }: { project: string }) {
-  const [permissions, setPermissions] = useState<Record<string, boolean> | null>(null);
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    let active = true;
-    setPermissions(null);
-    setError('');
-    api<{ permissions: Record<string, boolean> }>('/api/authorization?project=' + encodeURIComponent(project))
-      .then(d => { if (active) setPermissions(d.permissions || {}); })
-      .catch(e => { if (active) setError(String(e.message || e)); });
-    return () => { active = false; };
-  }, [project]);
-  const grantRead = async () => {
-    if (busy) return;
-    setBusy(true);
-    setError('');
-    try {
-      const r = await api<{ success: boolean }>('/api/authorization/grant', {
-        method: 'POST',
-        body: JSON.stringify({ project, permission: 'file:read', granted: true })
-      });
-      if (!r.success) throw new Error('Não foi possível autorizar leitura.');
-      const d = await api<{ permissions: Record<string, boolean> }>('/api/authorization?project=' + encodeURIComponent(project));
-      setPermissions(d.permissions || {});
-    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
-    finally { setBusy(false); }
-  };
-  if (permissions?.['file:read'] && !error) return null;
-  return <div className="flex flex-wrap items-center gap-2 px-4 py-2 border-b border-border text-sm" role="status">
-    <span>{error ? 'Permissões: ' + error : permissions === null ? 'Verificando permissões do projeto...' : 'O Walker precisa de autorização para ler os arquivos deste projeto.'}</span>
-    {permissions !== null && !permissions['file:read'] && <button className="btn-primary" disabled={busy} onClick={() => void grantRead()}>Autorizar leitura</button>}
-  </div>;
+function ProjectPermissions({project,onWriteChange}:{project:string;onWriteChange:(v:boolean)=>void}){
+ const [permissions,setPermissions]=useState<Record<string,boolean>|null>(null);
+ const [error,setError]=useState('');const [busy,setBusy]=useState(false);
+ const [expanded,setExpanded]=useState(false);
+ useEffect(()=>{let alive=true;const load=()=>api<{permissions:Record<string,boolean>}>('/api/authorization?project='+encodeURIComponent(project)).then(d=>{if(alive){setPermissions(d.permissions||{});onWriteChange(d.permissions?.['file:write']===true);setError('');}}).catch(e=>{if(alive){setError(String(e.message||e));setPermissions(null);onWriteChange(false);}});void load();const id=setInterval(load,10000);return()=>{alive=false;clearInterval(id)}},[project,onWriteChange]);
+ const grant=async(permission:'file:read'|'file:write',granted:boolean)=>{
+  if(busy)return;if(granted&&permission==='file:write'&&!window.confirm('Autorizar alterações locais neste projeto? Isso não autoriza publicação.'))return;
+  setBusy(true);setError('');
+  try{const r=await api<{success:boolean}>('/api/authorization/grant',{method:'POST',body:JSON.stringify({project,permission,granted})});if(!r.success)throw new Error('Permissão não alterada.');const d=await api<{permissions:Record<string,boolean>}>('/api/authorization?project='+encodeURIComponent(project));setPermissions(d.permissions||{});onWriteChange(d.permissions?.['file:write']===true);}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}
+ };
+ return <div className="premium-permissions" role="status"><button onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded}>Permissões · {permissions===null?'Indisponível':permissions['file:read']?'Leitura autorizada':'Leitura bloqueada'} · {permissions?.['file:write']?'Escrita autorizada':'Somente leitura'}</button>{permissions&&!permissions['file:read']&&<button className="btn-primary" disabled={busy} onClick={()=>void grant('file:read',true)}>Autorizar leitura</button>}{error&&<span className="text-rose-400">{error}</span>}{expanded&&permissions&&<div className="flex gap-2 flex-wrap">{(['file:read','file:write'] as const).map(p=><button key={p} className="btn-secondary" disabled={busy} onClick={()=>void grant(p,!permissions[p])}>{permissions[p]?'Revogar ':'Autorizar '}{p==='file:read'?'leitura':'escrita local'}</button>)}</div>}</div>
 }

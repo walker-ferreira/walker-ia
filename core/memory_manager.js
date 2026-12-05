@@ -90,6 +90,7 @@ export class MemoryManager {
     const now = new Date().toISOString();
     this.data.conversationSessions.push({ id, title: title.slice(0, 80), createdAt: now, updatedAt: now });
     this.currentSessionId = id;
+    this.save();
     return id;
   }
 

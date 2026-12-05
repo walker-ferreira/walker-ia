@@ -47,7 +47,7 @@ function formatFileSize(bytes: number): string {
 
 function isAllowedFileType(file: File): boolean {
   return ALLOWED_ATTACHMENT_TYPES.some(type => file.type.startsWith(type)) ||
-    ['.txt', '.js', '.ts', '.py', '.lua', '.luau', '.json', '.html', '.css', '.md', '.log'].some(ext => file.name.endsWith(ext));
+    ['.txt', '.js', '.ts', '.py', '.lua', '.luau', '.json', '.html', '.css', '.md', '.log', '.csv', '.pdf', '.xlsx', '.png', '.jpg', '.jpeg', '.webp'].some(ext => file.name.toLowerCase().endsWith(ext));
 }
 
 export default function ChatView({ mode, model, loadSessionId, loadNonce, composerSettings, onNewSession, onOpenProject, initialPrompt, onInitialPromptConsumed, project, onModeChange, onModelChange }: Props) {
@@ -97,7 +97,8 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce, compos
   }, [draftKey, input, expandedInput, showExpandedEditor]);
 
   const send = useCallback(async (preset?: string) => {
-    const text = (typeof preset === 'string' ? preset : (showExpandedEditor ? expandedInput : input)).trim();
+    const draft = (typeof preset === 'string' ? preset : (showExpandedEditor ? expandedInput : input)).trim();
+    const text = draft || (attachments.length ? 'Analise os arquivos anexados.' : '');
     if (!text && attachments.length === 0) return;
     if (busy) return;
 
@@ -127,7 +128,7 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce, compos
     setExpandedInput('');
     setShowExpandedEditor(false);
     const asstId = uid();
-    setMsgs(m => [...m, { id: uid(), role: 'user', text }, { id: asstId, role: 'assistant', text: '', streaming: true }]);
+    setMsgs(m => [...m, { id: uid(), role: 'user', text: text + (attachments.length ? '\n\nAnexos: ' + attachments.map(f=>f.name).join(', ') : '') }, { id: asstId, role: 'assistant', text: '', streaming: true }]);
     setAttachments([]);
     setBusy(true);
     setStreamMeta('Preparando provedor...');
@@ -177,12 +178,13 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce, compos
 
   const handleFiles = useCallback((files: FileList | File[]) => {
     const validFiles = Array.from(files).filter(f => {
-      if (f.type.startsWith('image/') || /^\.env(?:\.|$)/i.test(f.name)) { alert('Este chat aceita apenas anexos de texto sem credenciais.'); return false; }
+      if (/^\.env(?:\.|$)/i.test(f.name)) { alert('Não envie arquivos de credenciais.'); return false; }
       if (!isAllowedFileType(f)) { alert(`Tipo de arquivo não suportado: ${f.name}`); return false; }
       if (f.size > MAX_ATTACHMENT_SIZE) { alert(`Arquivo muito grande: ${f.name} (máx 10MB)`); return false; }
       return true;
     });
-    setAttachments(prev => [...prev, ...validFiles]);
+    if (files.length === 0) { setAttachments([]); return; }
+    setAttachments(prev => { const next = [...prev, ...validFiles]; if(next.reduce((n,f)=>n+f.size,0)>50*1024*1024){alert('Os anexos excedem 50 MB no total.');return prev;} return next; });
   }, []);
 
   const removeAttachment = useCallback((index: number) => {
@@ -248,19 +250,19 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce, compos
   const lineCount = (showExpandedEditor ? expandedInput : input).split('\n').length;
 
   return (
-    <div className="flex flex-col h-full bg-bg">
+    <div className="premium-chat flex flex-col h-full bg-bg">
       {/* Messages */}
-      <div ref={boxRef} className="flex-1 overflow-auto px-4 py-4 space-y-5">
+      <div ref={boxRef} className="premium-messages flex-1 overflow-auto px-4 py-4 space-y-5 min-h-0">
         {msgs.length === 0 ? (
           <WelcomeScreen onPick={send} onNewSession={() => { if (!busy) { if (onNewSession) void onNewSession(); else void newSession().then(() => setMsgs([])).catch(e => setMsgs([{ id: uid(), role: 'assistant', text: friendly(e) }])); } }} onOpenProject={onOpenProject} />
         ) : (
-          msgs.map(m => <Bubble key={m.id} msg={m} onRetry={send} />)
+          msgs.map(m => <Bubble key={m.id} msg={m} onRetry={() => { const previous=msgs.slice(0,msgs.findIndex(x=>x.id===m.id)).reverse().find(x=>x.role==='user'); if(previous) setInput(previous.text); inputRef.current?.focus(); }} />)
         )}
         {busy && <StreamingIndicator meta={streamMeta} />}
       </div>
 
       {/* Composer */}
-      <Composer
+      <div className="premium-composer-wrap"><Composer
         input={input}
         setInput={setInput}
         expandedInput={expandedInput}
@@ -300,7 +302,7 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce, compos
         expandedInputRef={expandedInputRef}
         micRef={micRef}
         composerSettings={composerSettings}
-      />
+      /></div>
     </div>
   );
 }
@@ -312,10 +314,10 @@ function newSession() {
 
 function WelcomeScreen({ onPick, onNewSession, onOpenProject }: { onPick: (s: string) => void; onNewSession: () => void; onOpenProject?: () => void }) {
   return (
-    <div className="h-full flex flex-col items-center justify-center gap-6 p-8 text-center max-w-4xl mx-auto animate-in">
-      <div className="w-24 h-24 rounded-2xl bg-gradient-to-br from-purple-600 to-purple-700 flex items-center justify-center font-extrabold text-white text-4xl shadow-[0_0_30px_rgba(124,58,237,0.3)]">W</div>
+    <div className="premium-home min-h-full">
+      <div className="premium-hero-mark">W</div>
       <div className="text-center">
-        <h1 className="text-5xl font-extrabold bg-gradient-to-r from-white to-purple-300 bg-clip-text text-transparent">WALKER IA</h1>
+        <h1 className="premium-hero-title">Como posso ajudar?</h1>
         <p className="text-lg text-text-muted mt-2 max-w-xl">Assistente de inteligência artificial autônoma para desenvolvimento, criação e automação.</p>
       </div>
       <div className="flex flex-wrap gap-3 justify-center max-w-xl">
@@ -335,7 +337,7 @@ function WelcomeScreen({ onPick, onNewSession, onOpenProject }: { onPick: (s: st
           </button>
         ))}
       </div>
-      <div className="mt-8 text-text-dim text-sm">v8.1 · AUTO FREE · Autonomous Intelligence Studio</div>
+      <div className="mt-8 text-text-dim text-sm">v9.0 · AUTO FREE · Autonomous Intelligence Studio</div>
     </div>
   );
 }
@@ -405,7 +407,7 @@ function ToolCard({ tool }: { tool: ToolCall }) {
             {tool.duration && <span className="text-[10px] text-text-dim font-mono ml-auto">{tool.duration.toFixed(1)}s</span>}
           </div>
           <div className="mt-1 text-[11px] text-text-muted font-mono truncate">
-            {JSON.stringify(tool.args).slice(0, 120)}{JSON.stringify(tool.args).length > 120 ? '...' : ''}
+            {JSON.stringify(tool.args || {}).slice(0, 120)}{JSON.stringify(tool.args || {}).length > 120 ? '...' : ''}
           </div>
           {expanded && tool.result !== undefined && (
             <div className="mt-2 pt-2 border-t border-border/50">
@@ -472,7 +474,9 @@ function Bubble({ msg, onRetry }: { msg: ChatMessage; onRetry: (preset?: string)
                 }}
               >{msg.text}</ReactMarkdown>
             </div>
-            {tools.length > 0 && (
+          </>
+        )}
+        {tools.length > 0 && (
               <div className="mt-3 space-y-2 border-t border-border/50 pt-3">
                 <div className="flex items-center gap-2 text-[11px] text-text-dim">
                   <ZapIcon size={13} className="text-purple-400" />
@@ -481,8 +485,6 @@ function Bubble({ msg, onRetry }: { msg: ChatMessage; onRetry: (preset?: string)
                 {tools.map((t, i) => <ToolCard key={i} tool={t} />)}
               </div>
             )}
-          </>
-        )}
         {!isUser && msg.text && (
           <div className="flex items-center justify-between mt-3 pt-3 border-t border-border/50">
             <span className="text-[11px] text-text-dim font-mono">{msg.meta || ''}</span>
@@ -490,8 +492,8 @@ function Bubble({ msg, onRetry }: { msg: ChatMessage; onRetry: (preset?: string)
               <button onClick={() => { navigator.clipboard.writeText(msg.text); }} className="text-text-dim hover:text-purple-400 flex items-center gap-1 text-[11px] transition-colors" title="Copiar resposta">
                 <Copy size={12} /> Copiar
               </button>
-              <button onClick={() => onRetry(msg.text)} className="text-text-dim hover:text-purple-400 flex items-center gap-1 text-[11px] transition-colors" title="Reenviar/Editar">
-                <RotateCcw size={12} /> Reenviar
+              <button onClick={() => onRetry()} className="text-text-dim hover:text-purple-400 flex items-center gap-1 text-[11px] transition-colors" title="Editar a mensagem anterior">
+                <RotateCcw size={12} /> Editar pedido
               </button>
             </div>
           </div>
@@ -548,7 +550,7 @@ function Composer({
 
   if (showExpandedEditor) {
     return (
-      <div className="composer-expanded" onKeyDown={(e) => { if (e.key === 'Escape') (setInput(expandedInput), setShowExpandedEditor(false)); if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); send(); } }}>
+      <div className="composer-expanded" onKeyDown={(e) => { if (e.key === 'Escape') (setInput(expandedInput), setShowExpandedEditor(false)); if (e.ctrlKey && e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}>
         <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-bg-elev/80 backdrop-blur-sm">
           <div className="flex items-center gap-4">
             <button onClick={() => (setInput(expandedInput), setShowExpandedEditor(false))} className="btn-ghost btn-sm" title="Fechar (Esc)"><Minimize2 size={16} /> Fechar Editor</button>

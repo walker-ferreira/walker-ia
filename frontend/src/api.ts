@@ -18,6 +18,7 @@ export type ChatEvent =
   | { event: 'progress'; data: { stage: string; message: string } }
   | { event: 'chunk'; data: { text: string } }
   | { event: 'done'; data: { model: string; provider: string; full: string } }
+  | { event: 'tool'; data: { name: string; args: Record<string, any>; status: 'running' | 'success' | 'error'; result?: any } }
   | { event: 'error'; data: { message: string } };
 
 export async function streamChat(
@@ -25,12 +26,13 @@ export async function streamChat(
   mode: string,
   model: string,
   onEvent: (e: ChatEvent) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  context?: { project?: string; sessionId?: string | null }
 ): Promise<void> {
   const res = await fetch('/api/chat/stream', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Walker-Token': TOKEN },
-    body: JSON.stringify({ message, mode, model }),
+    body: JSON.stringify({ message, mode, model, ...context }),
     signal
   });
   if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);

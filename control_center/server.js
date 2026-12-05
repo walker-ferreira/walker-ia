@@ -19,14 +19,14 @@ const ENV_PATH = path.join(__dirname, '..', '.env');
 
 // Resolve workspace root for a specific project
 function resolveProjectWorkspaceRoot(projectId) {
-  if (!projectId || projectId === 'default') return resolveWorkspaceRoot();
+  if (!projectId || projectId === 'default') return process.env.WALKER_WORKSPACE_ROOT ? resolveWorkspaceRoot() : path.join(__dirname, '..', 'data', 'workspace');
   if (typeof projectId !== 'string' || !/^[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+$/.test(projectId) || projectId.split('/').some(p => p === '.' || p === '..')) throw new Error('Projeto inválido.');
   // SKY-HATCH-LEGENDS uses dedicated workspace
   if (projectId === 'walker-ferreira/SKY-HATCH-LEGENDS') {
     return path.join(__dirname, '..', 'data', 'workspace_skyhatch');
   }
-  // Default: use project-specific workspace under data/workspace/{projectId}
-  return path.join(__dirname, '..', 'data', 'workspace', projectId.replace('/', '_'));
+  // Only workspaces registered in the current project selector are permitted.
+  throw new Error('Projeto não registrado.');
 }
 
 // Carregamento nativo de .env
@@ -652,7 +652,7 @@ async function handleRequest(req, res) {
     const root = resolveProjectWorkspaceRoot(projectId);
     const rel = url.searchParams.get('path') || '';
     const dir = path.resolve(root, rel);
-    if (!dir.startsWith(root) && dir !== root) return sendJson(res, 403, { error: 'Fora do workspace.' });
+    if (!dir.startsWith(root + path.sep) && dir !== root) return sendJson(res, 403, { error: 'Fora do workspace.' });
     try {
       const entries = fs.readdirSync(dir, { withFileTypes: true })
         .filter(e => !e.name.startsWith('.') && e.name !== 'node_modules')
@@ -671,7 +671,7 @@ async function handleRequest(req, res) {
     const root = resolveProjectWorkspaceRoot(projectId);
     const rel = url.searchParams.get('path') || '';
     const file = path.resolve(root, rel);
-    if (!file.startsWith(root) && file !== root) return sendJson(res, 403, { error: 'Fora do workspace.' });
+    if (!file.startsWith(root + path.sep) && file !== root) return sendJson(res, 403, { error: 'Fora do workspace.' });
     try {
       const content = fs.readFileSync(file, 'utf-8');
       return sendJson(res, 200, { path: rel, content });
@@ -691,7 +691,7 @@ async function handleRequest(req, res) {
       const { path: rel, content } = await parseJsonBody(req);
       if (!rel) return sendJson(res, 400, { error: 'path obrigatorio.' });
       const file = path.resolve(root, rel);
-      if (!file.startsWith(root) && file !== root) return sendJson(res, 403, { error: 'Fora do workspace.' });
+      if (!file.startsWith(root + path.sep) && file !== root) return sendJson(res, 403, { error: 'Fora do workspace.' });
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, String(content ?? ''), 'utf-8');
       return sendJson(res, 200, { ok: true, path: rel });

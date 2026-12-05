@@ -18,8 +18,12 @@ export default function ConversationsPanel({ onLoad, activeId }: Props) {
   useEffect(() => { load(); }, []);
 
   const newSession = async () => {
-    await api('/api/conversations/session/new', { method: 'POST', body: JSON.stringify({ title: 'Nova conversa' }) });
-    await load();
+    try {
+      const res = await api<{ id: string }>('/api/conversations/session/new', { method: 'POST', body: JSON.stringify({ title: 'Nova conversa' }) });
+      if (!res?.id) throw new Error('Sessão inválida');
+      await load();
+      onLoad(res.id);
+    } catch (e) { alert('Falha ao criar conversa: ' + (e instanceof Error ? e.message : String(e))); }
   };
   const startRename = (s: Session) => { setRenaming(s.id); setRenameTitle(s.title); };
   const saveRename = async (id: string) => {

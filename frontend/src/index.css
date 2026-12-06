@@ -373,14 +373,16 @@ html, body, #root {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
+    min-width: 28px;
     height: 28px;
+    padding: 0 0.5rem;
     border-radius: var(--radius-xs);
     color: var(--text-muted);
     background: transparent;
     border: none;
     cursor: pointer;
     transition: all var(--transition-fast);
+    white-space: nowrap;
   }
   .toolbar-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
   .toolbar-btn.active { background: rgba(139, 92, 246, 0.15); color: var(--purple-400); }

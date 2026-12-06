@@ -121,6 +121,30 @@ export default function App() {
   const [sessionNonce, setSessionNonce] = useState(0);
   const [initialPrompt, setInitialPrompt] = useState('');
   const [sessionError, setSessionError] = useState('');
+  const [projectsList, setProjectsList] = useState<Array<{id: string; name: string; permissions: any; grantedAt: string}>>([]);
+  const [projectsLoading, setProjectsLoading] = useState(true);
+  const [projectsError, setProjectsError] = useState<string | null>(null);
+  const [showCreateProject, setShowCreateProject] = useState(false);
+
+  const loadProjects = useCallback(async () => {
+    try {
+      setProjectsLoading(true);
+      setProjectsError(null);
+      const data = await api<{projects: any[]; current: string}>('/api/projects');
+      setProjectsList(data.projects || []);
+      if (data.current && !projectsList.some(p => p.id === data.current)) {
+        setProject(data.current);
+      }
+    } catch (e) {
+      setProjectsError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setProjectsLoading(false);
+    }
+  }, [projectsList]);
+
+  useEffect(() => {
+    loadProjects();
+  }, [loadProjects]);
 
   useEffect(() => {
     try {
@@ -302,19 +326,66 @@ export default function App() {
       );
       case 'projects': return (
         <div className="p-6 overflow-auto h-full">
-          <h2 className="text-lg font-semibold mb-4 flex-gap-2"><FolderTree size={18} className="text-purple-400" /> Projetos Disponíveis</h2>
-          <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
-            {PROJECTS.map(p => (
-              <button key={p.id} onClick={() => { if (selectProject(p.id)) setView('home'); }} className="card-hover p-4 flex-gap-3 group">
-                <div className="w-12 h-12 rounded-xl flex-center bg-gradient-to-br from-purple-600/20 to-purple-700/20 group-hover:scale-110 transition-transform text-purple-400">{p.icon}</div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="font-semibold text-text truncate">{p.name}</h3>
-                  <p className="text-sm text-text-muted truncate">{p.id}</p>
-                </div>
-                <span className={`badge ${project === p.id ? 'badge-success' : 'badge-neutral'}`}>{project === p.id ? 'Ativo' : 'Selecionar'}</span>
-              </button>
-            ))}
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-lg font-semibold flex-gap-2"><FolderTree size={18} className="text-purple-400" /> Projetos</h2>
+            <button onClick={() => setShowCreateProject(true)} className="btn-primary">
+              <Plus size={14} className="mr-1" /> Novo Projeto
+            </button>
           </div>
+          {projectsLoading ? (
+            <div className="flex-center h-64 text-text-dim">Carregando projetos...</div>
+          ) : projectsError ? (
+            <div className="p-4 bg-destructive/10 border border-destructive/30 rounded-lg text-destructive flex-gap-2">
+              <AlertTriangle size={18} /> Falha ao carregar: {projectsError}
+              <button onClick={loadProjects} className="btn-ghost btn-sm ml-4">Tentar novamente</button>
+            </div>
+          ) : projectsList.length === 0 ? (
+            <div className="p-8 text-center text-text-muted">
+              <FolderOpen size={48} className="mx-auto mb-3 text-text-dim" />
+              <p className="text-lg font-medium mb-1">Nenhum projeto encontrado</p>
+              <p className="text-sm mb-4">Clique em "Novo Projeto" para criar seu primeiro workspace</p>
+              <button onClick={() => setShowCreateProject(true)} className="btn-primary">
+                <Plus size={14} className="mr-1" /> Criar Projeto
+              </button>
+            </div>
+          ) : (
+            <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
+              {projectsList.map(p => (
+                <div key={p.id} className="card-hover p-4 flex flex-col gap-3 group border border-border-default/50">
+                  <div className="flex items-start gap-3">
+                    <div className="w-12 h-12 rounded-xl flex-center bg-gradient-to-br from-purple-600/20 to-purple-700/20 group-hover:scale-110 transition-transform text-purple-400">
+                      <FolderTree size={20} />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <h3 className="font-semibold text-text truncate">{p.name || p.id}</h3>
+                      <p className="text-sm text-text-muted truncate">{p.id}</p>
+                      <p className="text-xs text-text-dim mt-1">{new Date(p.grantedAt).toLocaleString()}</p>
+                    </div>
+                    <span className={`badge ${project === p.id ? 'badge-success' : 'badge-neutral'}`}>
+                      {project === p.id ? 'Ativo' : 'Selecionar'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 pt-2 border-t border-border-default/50">
+                    <button 
+                      onClick={() => selectProject(p.id)} 
+                      disabled={project === p.id}
+                      className="flex-1 btn-primary btn-sm"
+                    >
+                      {project === p.id ? 'Projeto Ativo' : 'Selecionar'}
+                    </button>
+                    <button 
+                      onClick={async () => { if (window.confirm(`Excluir projeto ${p.id}?`)) { await api(`/api/projects/${encodeURIComponent(p.id)}`, { method: 'DELETE' }); loadProjects(); }}}
+                      disabled={project === p.id}
+                      className="btn-ghost btn-sm text-destructive hover:bg-destructive/10"
+                      title="Excluir projeto"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       );
       case 'files': return <ExplorerView onOpen={openFile} project={project} />;
@@ -487,6 +558,20 @@ export default function App() {
         <span className="text-text-muted flex-gap-2"><span className="status-secondary">Tarefas:</span><strong className="text-text-secondary">{connected === true ? (status.tasks || []).filter(t => t.status === 'running').length : '—'}</strong></span>
         <span className="text-text-dim flex-gap-2">{connected === true ? (status.running ? 'Em execução' : 'Conectado') : connected === false ? 'Offline' : 'Conectando'}</span>
       </footer>
+      
+      {showCreateProject && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setShowCreateProject(false)}>
+          <div className="bg-bg-surface border border-border-default rounded-xl p-6 w-full max-w-md mx-4 shadow-2xl" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold">Novo Projeto</h3>
+              <button onClick={() => setShowCreateProject(false)} className="text-text-muted hover:text-white p-1 rounded">
+                <X size={20} />
+              </button>
+            </div>
+            <CreateProjectForm onClose={() => setShowCreateProject(false)} onCreated={loadProjects} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -708,5 +793,67 @@ function ProjectPermissions({ project, onWriteChange }: { project: string; onWri
         </div>
       )}
     </div>
+  );
+}
+
+function CreateProjectForm({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+  const [owner, setOwner] = useState('');
+  const [repo, setRepo] = useState('');
+  const [fileRead, setFileRead] = useState(true);
+  const [fileWrite, setFileWrite] = useState(true);
+  const [gitBranch, setGitBranch] = useState(true);
+  const [gitCommit, setGitCommit] = useState(true);
+  const [gitPush, setGitPush] = useState(false);
+  const [gitPr, setGitPr] = useState(true);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    if (!owner.trim() || !repo.trim()) { setError('Owner e repositório são obrigatórios.'); return; }
+    if (!/^[A-Za-z0-9_-]+$/.test(owner) || !/^[A-Za-z0-9_.-]+$/.test(repo)) { setError('Owner/repo inválidos. Use apenas letras, números, -, _ ou .'); return; }
+    setBusy(true);
+    try {
+      const projectId = `${owner.trim()}/${repo.trim()}`;
+      const permissions = { 'file:read': fileRead, 'file:write': fileWrite, 'git:branch': gitBranch, 'git:commit': gitCommit, 'git:push': gitPush, 'git:pr': gitPr };
+      const res = await api<{ ok: boolean; projectId: string }>('/api/projects', {
+        method: 'POST',
+        body: JSON.stringify({ owner: owner.trim(), repo: repo.trim(), permissions })
+      });
+      if (res.ok) { onCreated(); onClose(); }
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="block text-xs text-text-muted mb-1">Owner</label>
+          <input type="text" value={owner} onChange={e => setOwner(e.target.value)} className="input-field w-full" placeholder="walker-ferreira" disabled={busy} />
+        </div>
+        <div>
+          <label className="block text-xs text-text-muted mb-1">Repositório</label>
+          <input type="text" value={repo} onChange={e => setRepo(e.target.value)} className="input-field w-full" placeholder="SKY-HATCH-LEGENDS" disabled={busy} />
+        </div>
+      </div>
+      <div className="pt-2 border-t border-border-default">
+        <div className="text-sm font-medium text-text-secondary mb-2">Permissões</div>
+        <div className="grid grid-cols-2 gap-2 text-sm">
+          <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={fileRead} onChange={e => setFileRead(e.target.checked)} className="accent-purple-500" disabled={busy} /> Leitura</label>
+          <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={fileWrite} onChange={e => setFileWrite(e.target.checked)} className="accent-purple-500" disabled={busy} /> Escrita local</label>
+          <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={gitBranch} onChange={e => setGitBranch(e.target.checked)} className="accent-purple-500" disabled={busy} /> Git branch</label>
+          <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={gitCommit} onChange={e => setGitCommit(e.target.checked)} className="accent-purple-500" disabled={busy} /> Git commit</label>
+          <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={gitPush} onChange={e => setGitPush(e.target.checked)} className="accent-purple-500" disabled={busy} /> Git push</label>
+          <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={gitPr} onChange={e => setGitPr(e.target.checked)} className="accent-purple-500" disabled={busy} /> Git PR</label>
+        </div>
+      </div>
+      {error && <div className="p-2 bg-destructive/10 border border-destructive/30 rounded text-error text-sm">{error}</div>}
+      <div className="flex justify-end gap-2 pt-2">
+        <button type="button" onClick={onClose} disabled={busy} className="btn-secondary">Cancelar</button>
+        <button type="submit" disabled={busy} className="btn-primary">{busy ? 'Criando...' : 'Criar Projeto'}</button>
+      </div>
+    </form>
   );
 }

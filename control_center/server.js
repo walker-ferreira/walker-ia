@@ -20,12 +20,17 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const ENV_PATH = path.join(__dirname, '..', '.env');
 
 // Resolve workspace root for a specific project
-function resolveProjectWorkspaceRoot(projectId) {
+async function resolveProjectWorkspaceRoot(projectId) {
   if (!projectId || projectId === 'default') return process.env.WALKER_WORKSPACE_ROOT ? resolveWorkspaceRoot() : path.join(__dirname, '..', 'data', 'workspace');
   if (typeof projectId !== 'string' || !/^[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+$/.test(projectId) || projectId.split('/').some(p => p === '.' || p === '..')) throw new Error('Projeto inválido.');
   // SKY-HATCH-LEGENDS uses dedicated workspace
   if (projectId === 'walker-ferreira/SKY-HATCH-LEGENDS') {
     return path.join(__dirname, '..', 'data', 'workspace_skyhatch');
+  }
+  // Check if project is registered in authorization manager
+  const { authorizationManager } = await import('../core/authorization.js');
+  if (authorizationManager.data.projects[projectId]) {
+    return path.join(__dirname, '..', 'data', 'workspace_' + projectId.replace('/', '_'));
   }
   // Only workspaces registered in the current project selector are permitted.
   throw new Error('Projeto não registrado.');
@@ -342,7 +347,7 @@ async function handleRequest(req, res) {
     try {
       const { files, fields } = await parseMultipartBody(req);
       const project = fields.project || 'default';
-      const workspaceRoot = resolveProjectWorkspaceRoot(project);
+      const workspaceRoot = await resolveProjectWorkspaceRoot(project);
       const uploadDir = path.join(workspaceRoot, '.walker', 'uploads');
       fs.mkdirSync(uploadDir, { recursive: true });
 
@@ -387,7 +392,7 @@ async function handleRequest(req, res) {
         project = fields.project;
         sessionId = fields.sessionId;
         // Convert uploaded files to attachment format and save them
-        const workspaceRoot = resolveProjectWorkspaceRoot(project);
+        const workspaceRoot = await resolveProjectWorkspaceRoot(project);
         const uploadDir = path.join(workspaceRoot, '.walker', 'uploads');
         fs.mkdirSync(uploadDir, { recursive: true });
         
@@ -415,7 +420,7 @@ async function handleRequest(req, res) {
       }
       
       if (typeof message !== 'string' || !message.trim()) return sendJson(res, 400, { error: 'Mensagem obrigatória.' });
-      const workspaceRoot = resolveProjectWorkspaceRoot(project);
+      const workspaceRoot = await resolveProjectWorkspaceRoot(project);
       if (sessionId && !orchestrator.memory.listSessions().some(s => s.id === sessionId)) return sendJson(res, 400, { error: 'Sessão inexistente.' });
       controller = new AbortController();
       res.once('close', () => controller.abort());
@@ -870,7 +875,7 @@ async function handleRequest(req, res) {
     const path = await import('node:path');
     const url = new URL(req.url, `http://${req.headers.host}`);
     const projectId = url.searchParams.get('project') || undefined;
-    const root = resolveProjectWorkspaceRoot(projectId);
+    const root = await resolveProjectWorkspaceRoot(projectId);
     const rel = url.searchParams.get('path') || '';
     const dir = path.resolve(root, rel);
     if (!dir.startsWith(root + path.sep) && dir !== root) return sendJson(res, 403, { error: 'Fora do workspace.' });
@@ -889,7 +894,7 @@ async function handleRequest(req, res) {
     const path = await import('node:path');
     const url = new URL(req.url, `http://${req.headers.host}`);
     const projectId = url.searchParams.get('project') || undefined;
-    const root = resolveProjectWorkspaceRoot(projectId);
+    const root = await resolveProjectWorkspaceRoot(projectId);
     const rel = url.searchParams.get('path') || '';
     const file = path.resolve(root, rel);
     if (!file.startsWith(root + path.sep) && file !== root) return sendJson(res, 403, { error: 'Fora do workspace.' });
@@ -907,7 +912,7 @@ async function handleRequest(req, res) {
     const path = await import('node:path');
     const url = new URL(req.url, `http://${req.headers.host}`);
     const projectId = url.searchParams.get('project') || undefined;
-    const root = resolveProjectWorkspaceRoot(projectId);
+    const root = await resolveProjectWorkspaceRoot(projectId);
     try {
       const { path: rel, content } = await parseJsonBody(req);
       if (!rel) return sendJson(res, 400, { error: 'path obrigatorio.' });
@@ -1413,6 +1418,55 @@ async function handleRequest(req, res) {
   if (pathname === '/api/computer/status' && req.method === 'GET') {
     const m = await import('../core/computer_use.js');
     return sendJson(res, 200, { available: m.computerUseAvailable(), emergency: m.isEmergencyActive() });
+  }
+
+  // Projects/Workspaces API
+  if (pathname === '/api/projects' && req.method === 'GET') {
+    const { authorizationManager } = await import('../core/authorization.js');
+    const projects = Object.entries(authorizationManager.data.projects).map(([id, data]) => ({
+      id,
+      name: id.split('/').pop() || id,
+      permissions: data.permissions,
+      grantedAt: data.grantedAt
+    }));
+    // Get current project from query param or default to first project
+    const url = new URL(req.url, `http://${req.headers.host}`);
+    const currentProject = url.searchParams.get('project') || (projects.length > 0 ? projects[0].id : 'default');
+    return sendJson(res, 200, { projects, current: currentProject });
+  }
+  if (pathname === '/api/projects' && req.method === 'POST') {
+    const { authorizationManager } = await import('../core/authorization.js');
+    const body = await parseJsonBody(req);
+    const { owner, repo, permissions = {} } = body;
+    if (!owner || !repo) return sendJson(res, 400, { error: 'owner e repo são obrigatórios.' });
+    const projectId = `${owner}/${repo}`;
+    // Validate format
+    if (!/^[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+$/.test(projectId)) return sendJson(res, 400, { error: 'Formato de projeto inválido. Use owner/repo.' });
+    // Create project entry
+    authorizationManager.grant(projectId, 'file:read', true);
+    for (const [perm, granted] of Object.entries(permissions)) {
+      if (granted) authorizationManager.grant(projectId, perm, true);
+    }
+    // Create workspace directory
+    const workspaceRoot = await resolveProjectWorkspaceRoot(projectId);
+    fs.mkdirSync(workspaceRoot, { recursive: true });
+    fs.mkdirSync(path.join(workspaceRoot, '.walker'), { recursive: true });
+    return sendJson(res, 200, { ok: true, projectId, workspaceRoot });
+  }
+  if (pathname.startsWith('/api/projects/') && req.method === 'DELETE') {
+    const { authorizationManager } = await import('../core/authorization.js');
+    const projectId = pathname.split('/api/projects/')[1];
+    if (!projectId) return sendJson(res, 400, { error: 'ID do projeto obrigatório.' });
+    authorizationManager.revokeAll(projectId);
+    return sendJson(res, 200, { ok: true, projectId });
+  }
+  if (pathname.startsWith('/api/projects/') && pathname.endsWith('/select') && req.method === 'POST') {
+    const projectId = pathname.split('/api/projects/')[1].replace('/select', '');
+    if (!projectId) return sendJson(res, 400, { error: 'ID do projeto obrigatório.' });
+    // Just validate the project exists
+    const { authorizationManager } = await import('../core/authorization.js');
+    if (!authorizationManager.data.projects[projectId]) return sendJson(res, 404, { error: 'Projeto não encontrado.' });
+    return sendJson(res, 200, { ok: true, projectId });
   }
 
   // Rota de API desconhecida: nunca cai no HTML estático

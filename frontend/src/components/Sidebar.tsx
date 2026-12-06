@@ -97,7 +97,7 @@ export default function Sidebar({
           <span className="font-semibold text-xs text-text-muted tracking-wider uppercase flex-gap-2">
             <span className="text-purple-400">WALKER</span>
             <span className="text-border-strong">IA</span>
-            <span className="text-text-dim">09</span>
+            <span className="text-text-dim">10.1</span>
           </span>
         )}
         <button 

@@ -72,13 +72,24 @@ export class MasterAgent extends BaseAgent {
   }
 
   getAgentsStatus() {
-    // FASE 8.1: status stale 'error' de tarefa antiga nao deve persistir quando ocioso.
-    const norm = (s) => (s === 'error' && !this.running ? 'idle' : s);
-    const list = [{ name: this.name, role: this.role, status: norm(this.status) }];
+    // FASE 8.1: status stale 'error'/'done'/'success'/'completed' de tarefa antiga nao deve persistir quando ocioso.
+    const norm = (s) => {
+      if (this.running) return s;
+      if (s === 'error' || s === 'done' || s === 'success' || s === 'completed') return 'idle';
+      return s;
+    };
+    const list = [{ name: this.name, role: this.role, status: norm(this.status), executionId: this.currentExecutionId }];
     for (const ag of Object.values(this.agents)) {
-      list.push({ name: ag.name, role: ag.role, status: norm(ag.status) });
+      list.push({ name: ag.name, role: ag.role, status: norm(ag.status), executionId: this.currentExecutionId });
     }
     return list;
+  }
+
+  resetAgentStatuses() {
+    this.status = 'idle';
+    for (const ag of Object.values(this.agents)) {
+      ag.status = 'idle';
+    }
   }
 
   /**
@@ -121,6 +132,8 @@ export class MasterAgent extends BaseAgent {
 
   async executeCommand(commandText, contextBus, options = {}) {
     this.running = true; // FASE 8.1
+    this.currentExecutionId = `exec_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    this.resetAgentStatuses();
     const shortTitle = commandText.length > 90 ? `${commandText.slice(0, 90)}...` : commandText;
     const taskId = `task_${Date.now()}`;
     const workspaceRoot = resolveWorkspaceRoot(options.workspaceRoot);

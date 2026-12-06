@@ -1,39 +1,233 @@
-import { useEffect, useState, useRef } from 'react';
-import { Plus, Image, Box, Video, Music, FileText, Download, Trash2, RefreshCw, ChevronLeft, Settings, Zap, Sparkles, Layers, Palette, Circle, Triangle, Gem, Monitor, Cpu, Globe, Check, GitBranch, Activity, MemoryStick, CircuitBoard, Thermometer, Server, BarChart3, TrendingUp, TrendingDown, Eye, Maximize2, RotateCcw, Share2, FolderTree, Code, Terminal, Bot, Network, Database, AlertCircle, CheckCircle, XCircle, Pause, Play, Square, RotateCw, Zap as ZapIcon, Wrench, HardDrive, Cloud, Layers as LayersIcon, Laptop, Smartphone, Tablet, MonitorSmartphone, ExternalLink, Target, MousePointer, Shield, Users, ListChecks, Brain, Loader2, Slash, FileCode, Scale, X, History } from 'lucide-react';
+import { useEffect, useState, useRef, Suspense, lazy } from 'react';
+import { 
+  Plus, Image, Box, Video, Music, FileText, Download, Trash2, RefreshCw, ChevronLeft, Settings, Zap, Sparkles, 
+  Layers, Palette, Circle, Triangle, Gem, Monitor, Cpu, Globe, Check, GitBranch, Activity, MemoryStick, 
+  CircuitBoard, Thermometer, Server, BarChart3, TrendingUp, TrendingDown, Eye, Maximize2, RotateCcw, 
+  Share2, FolderTree, Code, Terminal, Bot, Network, Database, AlertCircle, CheckCircle, XCircle, Pause, 
+  Play, Square, RotateCw, Zap as ZapIcon, Wrench, HardDrive, Cloud, Layers as LayersIcon, Laptop, 
+  Smartphone, Tablet, MonitorSmartphone, ExternalLink, Target, MousePointer, Shield, Users, ListChecks, 
+  Brain, Loader2, Slash, FileCode, Scale, X, History, Grid, List, Music as MusicIcon, RotateCcw as RotateIcon,
+  Maximize2 as MaximizeIcon, Minimize2 as MinimizeIcon, FileText as FileTextIcon, Search, Filter,
+  MoreHorizontal, ChevronDown, Upload, Link, Hash, Type, Layers3, Wand2, Paintbrush, Palette as PaletteIcon,
+  Save, Minus, Plus as PlusIcon, Copy, Trash, Edit, Move, Crop, ZoomIn, ZoomOut, Fullscreen
+} from 'lucide-react';
 import { api } from '../api';
 
+// ============================================
+// Browser View
+// ============================================
 export function BrowserView() {
   const [url, setUrl] = useState('');
   const [src, setSrc] = useState('');
   const go = () => { if (/^https?:\/\//i.test(url)) setSrc(url); };
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex gap-2 p-2 bg-bg-elev border-b border-border">
-        <input value={url} onChange={e => setUrl(e.target.value)} onKeyDown={e => e.key === 'Enter' && go()} placeholder="URL (http/https)" className="flex-1 bg-panel border border-border text-text rounded-sm px-3 py-1.5 text-xs outline-none" />
-        <button onClick={go} className="px-3 py-1.5 rounded-sm bg-purple text-white text-xs font-semibold">Ir</button>
+    <div className="flex flex-col h-full bg-bg-deep">
+      <div className="flex gap-2 p-3 bg-bg-elevated border-b border-border-default shrink-0">
+        <input 
+          value={url} 
+          onChange={e => setUrl(e.target.value)} 
+          onKeyDown={e => e.key === 'Enter' && go()} 
+          placeholder="URL (http/https)" 
+          className="flex-1 input bg-bg-surface border border-border-default rounded-lg px-3 py-2 text-text-primary outline-none"
+        />
+        <button onClick={go} className="btn-primary px-4" disabled={!url}>Ir</button>
+      </div>
+      <div className="flex-1 w-full bg-bg-deep" style={{ minHeight: 300 }}>
+        {src && <iframe src={src} className="w-full h-full border-0" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" />}
       </div>
     </div>
   );
 }
 
-export function DashboardView() {
- const [data,setData]=useState<Record<string,any>>({});
- const [errors,setErrors]=useState<string[]>([]);
- const [history,setHistory]=useState<{cpu:number|null;ram:number|null}[]>([]);
- const [updated,setUpdated]=useState('');
- useEffect(()=>{let alive=true;let pending=false;const load=async()=>{if(pending)return;pending=true;const endpoints={resources:'/api/resources',providers:'/api/providers/optimized',status:'/api/status',dashboard:'/api/dashboard'};const result=await Promise.allSettled(Object.entries(endpoints).map(async ([k,url])=>[k,await api<any>(url)] as const));if(alive){const next:Record<string,any>={};const failures:string[]=[];result.forEach((v,i)=>{if(v.status==='fulfilled')next[v.value[0]]=v.value[1];else failures.push(Object.keys(endpoints)[i]);});setData(next);setErrors(failures);setUpdated(new Date().toLocaleTimeString('pt-BR'));setHistory(h=>[...h.slice(-35),{cpu:typeof next.resources?.snapshot?.cpu?.loadPct==='number'?next.resources.snapshot.cpu.loadPct:null,ram:typeof next.resources?.snapshot?.ram?.usedPct==='number'?next.resources.snapshot.ram.usedPct:null}]);}pending=false;};void load();const id=setInterval(load,8000);return()=>{alive=false;clearInterval(id)}},[]);
- const snap=data.resources?.snapshot;const status=data.status;const providers=Object.entries(data.providers?.providers||{}) as [string,any][];
- const fmt=(v:unknown,suffix='')=>typeof v==='number'&&Number.isFinite(v)?Math.round(v*10)/10+suffix:'—';
- const agents=Array.isArray(status?.agents)?status.agents:[];const tasks=Array.isArray(status?.tasks)?status.tasks:[];
- const graph=(key:'cpu'|'ram',color:string)=>{const points=history.flatMap((h,i)=>h[key]===null?[]:[(i/Math.max(1,history.length-1)*300)+','+(72-Math.max(0,Math.min(100,h[key]!))*.65)]);return <svg viewBox="0 0 300 80" width="100%" height="80" aria-label={'Histórico '+key}><path d="M0 20H300 M0 45H300 M0 72H300" stroke="#292b3d" fill="none"/>{points.length>1&&<polyline points={points.join(' ')} stroke={color} strokeWidth="2" fill="none"/>}</svg>};
- return <div className="h-full overflow-auto p-4 md:p-6"><div className="flex flex-wrap justify-between items-center gap-3 mb-5"><div><h2 className="text-2xl font-bold">Central de monitoramento</h2><p className="text-text-muted text-xs mt-1">Telemetria real do servidor · atualização a cada 8 segundos</p></div><span className="text-xs text-text-muted">{updated?'Atualizado às '+updated:'Carregando...'}</span></div>
- {errors.length>0&&<div role="alert" className="mb-4 p-3 border border-amber-500/30 rounded-lg text-amber-300 text-xs">Dados indisponíveis: {errors.join(', ')}. Valores ausentes não são estimados.</div>}
- <div className="premium-dashboard-grid">{[{label:'CPU',value:fmt(snap?.cpu?.loadPct,'%'),detail:snap?.cpu?.model,chart:graph('cpu','#a78bfa')},{label:'Memória RAM',value:fmt(snap?.ram?.usedPct,'%'),detail:fmt(snap?.ram?.totalGB,' GB total'),chart:graph('ram','#60a5fa')},{label:'VRAM total',value:fmt(snap?.vram?.vramMB??snap?.gpu?.vramMB,' MB'),detail:snap?.gpu?.name},{label:'Temperatura GPU',value:fmt(snap?.gpu?.temperature,' °C'),detail:'Sensor do hardware'}].map(m=><div className="premium-metric-card" key={m.label}><small>{m.label}</small><strong>{m.value}</strong><p>{m.detail||'Não informado'}</p>{m.chart}</div>)}</div>
- <div className="premium-dashboard-grid mt-4">{[{label:'Agentes ativos',value:status?agents.filter((a:any)=>['working','running','busy'].includes(a.status)).length:null},{label:'Tarefas em execução',value:status?tasks.filter((t:any)=>t.status==='running').length:null},{label:'Provedores disponíveis',value:data.providers?providers.filter(([,p])=>p.configured&&p.available===true).length:null},{label:'Tokens registrados',value:status?.aiUsage?.totalTokens}].map(m=><div className="premium-metric-card" key={m.label}><small>{m.label}</small><strong>{fmt(m.value)}</strong></div>)}</div>
- <section className="premium-metric-card mt-4"><h3 className="font-semibold mb-3">Provedores de inteligência</h3>{providers.length?providers.map(([id,p])=><div key={id} className="premium-task-row"><strong>{p.label||id}</strong><span>{p.configured?(p.available===true?'Disponível':p.available===false?'Indisponível':'Não verificado'):'Não configurado'}</span><span>{p.free===true?'Gratuito':p.free===false?'Pago':'Custo não informado'}</span></div>):<p className="text-text-muted text-xs">Nenhum dado de provedor recebido.</p>}</section>
- <section className="premium-metric-card mt-4"><h3 className="font-semibold mb-3">Tarefas registradas</h3>{tasks.length?tasks.slice(-20).map((t:any,i:number)=><div className="premium-task-row" key={i}><strong>{t.label||t.currentStep||t.id||'Tarefa'}</strong><span>{t.status||'Não informado'}</span><span>{fmt(t.progress,'%')}</span></div>):<p className="text-text-muted text-xs">{status?'Nenhuma tarefa registrada.':'Dados indisponíveis.'}</p>}</section></div>;
+// ============================================
+// Dashboard View
+// ============================================
+export function DashboardView({ status, project }: { status: any; project: string }) {
+  const [data, setData] = useState<Record<string, any>>({});
+  const [errors, setErrors] = useState<string[]>([]);
+  const [history, setHistory] = useState<{cpu: number | null; ram: number | null; vram: number | null}[]>([]);
+  const [updated, setUpdated] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    let pending = false;
+    const load = async () => {
+      if (pending) return;
+      pending = true;
+      const endpoints = { resources: '/api/resources', providers: '/api/providers/optimized', status: '/api/status', dashboard: '/api/dashboard' };
+      const result = await Promise.allSettled(Object.entries(endpoints).map(async ([k, url]) => [k, await api<any>(url)] as const));
+      if (alive) {
+        const next: Record<string, any> = {};
+        const failures: string[] = [];
+        result.forEach((v, i) => {
+          if (v.status === 'fulfilled') next[v.value[0]] = v.value[1];
+          else failures.push(Object.keys(endpoints)[i]);
+        });
+        setData(next);
+        setErrors(failures);
+        setUpdated(new Date().toLocaleTimeString('pt-BR'));
+        setHistory(h => [...h.slice(-35), {
+          cpu: typeof next.resources?.snapshot?.cpu?.loadPct === 'number' ? next.resources.snapshot.cpu.loadPct : null,
+          ram: typeof next.resources?.snapshot?.ram?.usedPct === 'number' ? next.resources.snapshot.ram.usedPct : null,
+          vram: typeof next.resources?.snapshot?.vram?.vramMB === 'number' ? next.resources.snapshot.vram.vramMB : null
+        }]);
+      }
+      pending = false;
+    };
+    void load();
+    const id = setInterval(load, 5000);
+    return () => { alive = false; clearInterval(id); };
+  }, []);
+
+  const snap = data.resources?.snapshot;
+  const statusData = data.status;
+  const providers = Object.entries(data.providers?.providers || {}) as [string, any][];
+  const agents = Array.isArray(statusData?.agents) ? statusData.agents : [];
+  const tasks = Array.isArray(statusData?.tasks) ? statusData.tasks : [];
+
+  const fmt = (v: unknown, suffix = '') => typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 10) / 10 + suffix : '—';
+  const bytes = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? (v / 1024 / 1024).toFixed(1) + ' MB' : '—';
+
+  const graph = (key: 'cpu' | 'ram' | 'vram', color: string) => {
+    const points = history.flatMap((h, i) => h[key] === null ? [] : [(i / Math.max(1, history.length - 1) * 300) + ',' + (72 - Math.max(0, Math.min(100, h[key]!)) * .65)]);
+    return (
+      <svg viewBox="0 0 300 80" width="100%" height="80" aria-label={`Histórico ${key}`} style={{ display: 'block' }}>
+        <defs>
+          <linearGradient id={`grad-${key}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={color} stopOpacity="0.3" />
+            <stop offset="100%" stopColor={color} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path d="M0 20H300 M0 45H300 M0 72H300" stroke="#242430" fill="none" strokeWidth="0.5" />
+        {points.length > 1 && (
+          <>
+            <polyline points={points.join(' ')} stroke={color} strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <polygon points={`0,80 ${points.join(' ')} 300,80`} fill={`url(#grad-${key})`} opacity="0.3" />
+          </>
+        )}
+      </svg>
+    );
+  };
+
+  const metricCards = [
+    { label: 'CPU', value: fmt(snap?.cpu?.loadPct, '%'), detail: snap?.cpu?.model || 'Não informado', chart: graph('cpu', '#a78bfa') },
+    { label: 'Memória RAM', value: fmt(snap?.ram?.usedPct, '%'), detail: `${fmt(snap?.ram?.totalGB)} GB total`, chart: graph('ram', '#60a5fa') },
+    { label: 'VRAM', value: fmt(snap?.vram?.vramMB ?? snap?.gpu?.vramMB, ' MB'), detail: snap?.gpu?.name || 'Não informado', chart: null },
+    { label: 'Temp. GPU', value: fmt(snap?.gpu?.temperature, ' °C'), detail: 'Sensor do hardware', chart: null },
+  ];
+
+  const statCards = [
+    { label: 'Agentes ativos', value: fmt(agents.filter((a: any) => ['working', 'running', 'busy'].includes(a.status)).length) },
+    { label: 'Tarefas em execução', value: fmt(tasks.filter((t: any) => t.status === 'running').length) },
+    { label: 'Provedores disponíveis', value: fmt(providers.filter(([, p]) => p.configured && p.available === true).length) },
+    { label: 'Tokens registrados', value: fmt(statusData?.aiUsage?.totalTokens) },
+  ];
+
+  return (
+    <div className="h-full w-full overflow-auto p-4 md:p-6 bg-bg-deep">
+      <div className="flex flex-wrap justify-between items-center gap-3 mb-5">
+        <div>
+          <h2 className="text-2xl font-bold text-text-primary">Central de Monitoramento</h2>
+          <p className="text-text-muted text-xs mt-1">Telemetria real do servidor · atualização a cada 5 segundos</p>
+        </div>
+        <span className="text-xs text-text-muted">{updated ? 'Atualizado às ' + updated : 'Carregando...'}</span>
+      </div>
+
+      {errors.length > 0 && (
+        <div role="alert" className="mb-4 p-3 border border-amber-500/30 rounded-lg text-amber-300 text-xs bg-amber-500/5">
+          Dados indisponíveis: {errors.join(', ')}. Valores ausentes não são estimados.
+        </div>
+      )}
+
+      {/* Main Metrics */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+        {metricCards.map(m => (
+          <div key={m.label} className="card p-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)' }}>
+            <small className="text-text-muted block mb-1">{m.label}</small>
+            <strong className="text-2xl font-bold text-text-primary mb-1">{m.value}</strong>
+            <p className="text-text-muted text-sm mb-3">{m.detail || 'Não informado'}</p>
+            {m.chart && <div className="h-20">{m.chart}</div>}
+          </div>
+        ))}
+      </div>
+
+      {/* Secondary Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+        {statCards.map(m => (
+          <div key={m.label} className="card p-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)' }}>
+            <small className="text-text-muted block mb-1">{m.label}</small>
+            <strong className="text-2xl font-bold text-text-primary">{m.value}</strong>
+          </div>
+        ))}
+      </div>
+
+      {/* AI Providers */}
+      <div className="card p-4 mb-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)' }}>
+        <h3 className="font-semibold mb-3 text-text-primary flex items-center gap-2"><Server size={18} className="text-purple-400" /> Provedores de Inteligência</h3>
+        {providers.length ? (
+          <div className="space-y-2">
+            {providers.map(([id, p]) => (
+              <div key={id} className="flex items-center justify-between p-3 rounded-lg" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-default)' }}>
+                <div className="flex items-center gap-3">
+                  <span className={`badge ${p.free === true ? 'badge-success' : p.free === false ? 'badge-info' : 'badge-neutral'}`}>
+                    {p.free === true ? 'Gratuito' : p.free === false ? 'Pago' : 'Custo não informado'}
+                  </span>
+                  <strong className="text-text-primary">{p.label || id}</strong>
+                </div>
+                <div className="flex items-center gap-3 text-sm">
+                  <span className={p.configured ? (p.available === true ? 'text-success' : p.available === false ? 'text-error' : 'text-warning') : 'text-text-muted'}>
+                    {p.configured ? (p.available === true ? 'Disponível' : p.available === false ? 'Indisponível' : 'Não verificado') : 'Não configurado'}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-text-muted text-xs">Nenhum dado de provedor recebido.</p>
+        )}
+      </div>
+
+      {/* Tasks */}
+      <div className="card p-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)' }}>
+        <h3 className="font-semibold mb-3 text-text-primary flex items-center gap-2"><ListChecks size={18} className="text-purple-400" /> Tarefas Registradas</h3>
+        {tasks.length ? (
+          <div className="space-y-2 max-h-60 overflow-auto">
+            {tasks.slice(-20).map((t: any, i: number) => (
+              <div key={i} className="flex items-center justify-between p-3 rounded-lg" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-default)' }}>
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className={`badge ${isActive(t.status) ? 'badge-running' : t.status === 'completed' || t.status === 'success' || t.status === 'done' ? 'badge-success' : t.status === 'error' || t.status === 'failed' ? 'badge-error' : 'badge-neutral'}`}>
+                    {getStatusLabel(t.status)}
+                  </span>
+                  <strong className="text-text-primary truncate max-w-md">{t.label || t.currentStep || t.id || 'Tarefa'}</strong>
+                </div>
+                <div className="flex items-center gap-3 text-sm text-text-muted">
+                  {typeof t.progress === 'number' && (
+                    <div className="w-32 h-1.5 bg-bg-base rounded-full overflow-hidden">
+                      <div className="h-full bg-purple-500 rounded-full" style={{ width: `${Math.max(0, Math.min(100, t.progress))}%` }} />
+                    </div>
+                  )}
+                  <span className="font-mono">{fmt(t.progress, '%')}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-text-muted text-xs">{statusData ? 'Nenhuma tarefa registrada.' : 'Dados indisponíveis.'}</p>
+        )}
+      </div>
+    </div>
+  );
 }
 
+function isActive(status: string) { return ['working', 'running', 'busy'].includes(status); }
+function getStatusLabel(status: string) {
+  const labels: Record<string, string> = { idle: 'Disponível', working: 'Executando', running: 'Executando', busy: 'Executando', done: 'Concluído', success: 'Concluído', completed: 'Concluído', error: 'Falha', failed: 'Falha', pending: 'Pendente', queued: 'Na fila', blocked: 'Bloqueado', paused: 'Pausado', cancelled: 'Cancelado' };
+  return labels[status] || status || 'Indisponível';
+}
+
+// ============================================
+// View3D View
+// ============================================
 export function View3DView() {
   const [modelUrl, setModelUrl] = useState('');
   const [loading, setLoading] = useState(false);
@@ -46,14 +240,12 @@ export function View3DView() {
     setLoading(true);
     setError('');
     try {
+      if (viewerRef.current) viewerRef.current.dispose();
+
       const THREE = await import('three');
       const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
       const { DRACOLoader } = await import('three/examples/jsm/loaders/DRACOLoader.js');
       const { OrbitControls } = await import('three/examples/jsm/controls/OrbitControls.js');
-
-      if (viewerRef.current) {
-        viewerRef.current.dispose();
-      }
 
       const container = containerRef.current;
       if (!container) return;
@@ -117,20 +309,32 @@ export function View3DView() {
   }, []);
 
   return (
-    <div className="flex flex-col h-full bg-bg">
-      <div className="flex gap-2 p-2 bg-bg-elev border-b border-border">
-        <input value={modelUrl} onChange={e => setModelUrl(e.target.value)} onKeyDown={e => e.key === 'Enter' && loadModel()} placeholder="URL do modelo .glb/.gltf" className="flex-1 bg-panel border border-border text-text rounded-sm px-3 py-1.5 text-xs outline-none" />
-        <button onClick={loadModel} disabled={loading} className="px-3 py-1.5 rounded-sm bg-purple text-white text-xs font-semibold">{loading ? 'Carregando...' : 'Carregar'}</button>
+    <div className="flex flex-col h-full bg-bg-deep">
+      <div className="flex gap-2 p-3 bg-bg-elevated border-b border-border-default shrink-0">
+        <input 
+          value={modelUrl} 
+          onChange={e => setModelUrl(e.target.value)} 
+          onKeyDown={e => e.key === 'Enter' && loadModel()} 
+          placeholder="URL do modelo .glb/.gltf" 
+          className="flex-1 input bg-bg-surface border border-border-default rounded-lg px-3 py-2 text-text-primary outline-none"
+        />
+        <button onClick={loadModel} disabled={loading} className="btn-primary px-4">
+          {loading ? <span className="flex items-center gap-2"><Loader2 size={16} className="animate-spin" /> Carregando...</span> : 'Carregar'}
+        </button>
       </div>
-      {error && <div className="px-3 py-2 text-xs text-rose bg-rose/10 border border-rose/20 rounded-sm mx-2">{error}</div>}
+      {error && <div className="mx-3 my-2 p-3 text-sm text-error bg-error-dim border border-error-dim rounded-lg">{error}</div>}
       <div ref={containerRef} className="flex-1 w-full" style={{ minHeight: 300 }} />
-      <div className="p-2 text-[11px] text-text-dim border-t border-border bg-bg-elev">
-        Formatos suportados: .glb, .gltf (com Draco). Use modelos do <a href="https://github.com/khronosgltf/sample-models" target="_blank" className="text-purple underline">glTF Sample Models</a>.
+      <div className="p-3 text-xs text-text-dim border-t border-border-default bg-bg-elevated">
+        Formatos suportados: .glb, .gltf (com Draco). Use modelos do 
+        <a href="https://github.com/khronosgltf/sample-models" target="_blank" className="text-purple-400 underline">glTF Sample Models</a>.
       </div>
     </div>
   );
 }
 
+// ============================================
+// Studio View (Creative Studio)
+// ============================================
 export function StudioView() {
   const [tab, setTab] = useState<'images' | 'textures' | 'models' | 'video' | 'assets'>('images');
   const [prompt, setPrompt] = useState('');
@@ -147,90 +351,56 @@ export function StudioView() {
   const [videoOp, setVideoOp] = useState('convert');
   const [assetView, setAssetView] = useState<'grid' | 'list'>('grid');
   const [assetFilter, setAssetFilter] = useState('');
-  const [assetCategory, setAssetCategory] = useState('all');
+  const [assetCategory, setAssetCategory] = useState<'all' | 'image' | 'texture' | 'model' | 'video' | 'audio' | 'document' | 'geral'>('all');
   const [previewAsset, setPreviewAsset] = useState<any>(null);
 
-  useEffect(() => {
-    loadTools();
-    loadAssets();
-  }, []);
+  useEffect(() => { loadTools(); loadAssets(); }, []);
 
   const loadTools = async () => {
-    try {
-      const d = await api<any>('/api/creative/tools');
-      setTools(d.tools || d);
-    } catch {}
+    try { const d = await api<any>('/api/creative/tools'); setTools(d.tools || d); } catch {}
   };
-
   const loadAssets = async () => {
-    try {
-      const d = await api<any>('/api/creative/assets');
-      setAssets(d.assets || []);
-    } catch {}
+    try { const d = await api<any>('/api/creative/assets'); setAssets(d.assets || []); } catch {}
   };
 
   const generateImage = async () => {
     if (!prompt.trim() || generating) return;
     setGenerating(true);
     try {
-      const res = await api<any>('/api/creative/generate-image', {
-        method: 'POST',
-        body: JSON.stringify({ prompt, size: imageSize, style: imageStyle })
-      });
+      const res = await api<any>('/api/creative/generate-image', { method: 'POST', body: JSON.stringify({ prompt, size: imageSize, style: imageStyle }) });
       if (res.ok && res.out) {
         const newResult = { id: crypto.randomUUID(), type: 'image', url: res.out, prompt, thumb: res.out, metadata: { size: imageSize, style: imageStyle } };
         setResults(prev => [newResult, ...prev.slice(0, 49)]);
         loadAssets();
-      } else {
-        alert('Erro: ' + (res.reason || 'Falha na geração'));
-      }
-    } catch (err: any) {
-      alert('Erro: ' + (err?.message || String(err)));
-    } finally {
-      setGenerating(false);
-    }
+      } else alert('Erro: ' + (res.reason || 'Falha na geração'));
+    } catch (err: any) { alert('Erro: ' + (err?.message || String(err))); }
+    finally { setGenerating(false); }
   };
 
   const generateTexture = async (type: string) => {
     setGenerating(true);
     try {
-      const res = await api<any>('/api/creative/process-image', {
-        method: 'POST',
-        body: JSON.stringify({ op: 'pbr_texture', type, size: 512, seed: Math.floor(Math.random() * 1000) })
-      });
+      const res = await api<any>('/api/creative/process-image', { method: 'POST', body: JSON.stringify({ op: 'pbr_texture', type, size: 512, seed: Math.floor(Math.random() * 1000) }) });
       if (res.ok && res.out) {
         const newResult = { id: crypto.randomUUID(), type: 'texture', url: res.out, prompt: `PBR ${type} texture`, thumb: res.out, metadata: { type } };
         setResults(prev => [newResult, ...prev.slice(0, 49)]);
         loadAssets();
-      } else {
-        alert('Erro: ' + (res.reason || 'Falha na geração'));
-      }
-    } catch (err: any) {
-      alert('Erro: ' + (err?.message || String(err)));
-    } finally {
-      setGenerating(false);
-    }
+      } else alert('Erro: ' + (res.reason || 'Falha na geração'));
+    } catch (err: any) { alert('Erro: ' + (err?.message || String(err))); }
+    finally { setGenerating(false); }
   };
 
   const generateModel = async (shape: string) => {
     setGenerating(true);
     try {
-      const res = await api<any>('/api/creative/3d', {
-        method: 'POST',
-        body: JSON.stringify({ shape })
-      });
+      const res = await api<any>('/api/creative/3d', { method: 'POST', body: JSON.stringify({ shape }) });
       if (res.ok && res.out) {
         const newResult = { id: crypto.randomUUID(), type: 'model', url: res.out, prompt: `3D ${shape}`, thumb: '', metadata: { shape } };
         setResults(prev => [newResult, ...prev.slice(0, 49)]);
         loadAssets();
-      } else {
-        alert('Erro: ' + (res.reason || 'Falha na geração'));
-      }
-    } catch (err: any) {
-      alert('Erro: ' + (err?.message || String(err)));
-    } finally {
-      setGenerating(false);
-    }
+      } else alert('Erro: ' + (res.reason || 'Falha na geração'));
+    } catch (err: any) { alert('Erro: ' + (err?.message || String(err))); }
+    finally { setGenerating(false); }
   };
 
   const processVideo = async (op: string) => {
@@ -238,37 +408,22 @@ export function StudioView() {
     if (!input.trim()) { alert('Informe o caminho do vídeo de entrada'); return; }
     setGenerating(true);
     try {
-      const res = await api<any>('/api/creative/video', {
-        method: 'POST',
-        body: JSON.stringify({ op, input })
-      });
+      const res = await api<any>('/api/creative/video', { method: 'POST', body: JSON.stringify({ op, input }) });
       if (res.ok && res.out) {
         const newResult = { id: crypto.randomUUID(), type: 'video', url: res.out, prompt: `Video ${op}: ${input}`, thumb: '', metadata: { op, input } };
         setResults(prev => [newResult, ...prev.slice(0, 49)]);
         loadAssets();
-      } else {
-        alert('Erro: ' + (res.reason || 'Falha no processamento'));
-      }
-    } catch (err: any) {
-      alert('Erro: ' + (err?.message || String(err)));
-    } finally {
-      setGenerating(false);
-    }
+      } else alert('Erro: ' + (res.reason || 'Falha no processamento'));
+    } catch (err: any) { alert('Erro: ' + (err?.message || String(err))); }
+    finally { setGenerating(false); }
   };
 
   const deleteAsset = async (id: string) => {
-    try {
-      await api('/api/creative/assets', { method: 'DELETE', body: JSON.stringify({ id }) });
-      setAssets(prev => prev.filter(a => a.id !== id));
-      setResults(prev => prev.filter(r => r.url !== id));
-    } catch (err: any) {
-      alert('Erro ao excluir: ' + (err?.message || String(err)));
-    }
+    try { await api('/api/creative/assets', { method: 'DELETE', body: JSON.stringify({ id }) }); setAssets(prev => prev.filter(a => a.id !== id)); setResults(prev => prev.filter(r => r.url !== id)); }
+    catch (err: any) { alert('Erro ao excluir: ' + (err?.message || String(err))); }
   };
 
-  const openAssetPreview = (asset: any) => {
-    setPreviewAsset(asset);
-  };
+  const openAssetPreview = (asset: any) => setPreviewAsset(asset);
 
   const filteredAssets = assets.filter((a: any) => {
     const matchesFilter = !assetFilter || a.name.toLowerCase().includes(assetFilter.toLowerCase());
@@ -276,7 +431,7 @@ export function StudioView() {
     return matchesFilter && matchesCat;
   });
 
-  const tabsConfig: Array<{ id: 'images' | 'textures' | 'models' | 'video' | 'assets'; icon: React.ReactNode; label: string; desc: string }> = [
+  const tabsConfig: { id: 'images' | 'textures' | 'models' | 'video' | 'assets'; icon: React.ReactNode; label: string; desc: string }[] = [
     { id: 'images', icon: <Image size={16} />, label: 'Imagens IA', desc: 'Geração via DALL-E/Stable Diffusion' },
     { id: 'textures', icon: <Palette size={16} />, label: 'Texturas PBR', desc: 'Materiais procedural (albedo, normal, roughness, metalness)' },
     { id: 'models', icon: <Box size={16} />, label: 'Modelos 3D', desc: 'Formas procedurais (.obj) + visualização Three.js' },
@@ -285,43 +440,35 @@ export function StudioView() {
   ];
 
   return (
-    <div className="flex flex-col h-full bg-bg">
+    <div className="flex flex-col h-full bg-bg-deep">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 bg-bg-elev border-b border-border shrink-0">
+      <div className="flex items-center justify-between px-4 py-3 bg-bg-elevated border-b border-border-default shrink-0">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-600 to-purple-700 flex items-center justify-center text-white font-bold">◆</div>
           <div>
-            <h2 className="font-bold text-text">Creative Studio</h2>
-            <p className="text-[11px] text-text-muted">Geração e processamento profissional de assets multimídia</p>
+            <h2 className="font-bold text-text-primary">Creative Studio</h2>
+            <p className="text-xs text-text-muted">Geração e processamento profissional de assets multimídia</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           {tools && (
-            <div className="flex gap-1.5 text-[10px]">
-              <span className={`px-2 py-0.5 rounded-full ${tools.pillow ? 'bg-emerald/15 text-emerald' : 'bg-rose/15 text-rose'}`}>
-                {tools.pillow ? 'Pillow ✓' : 'Pillow ✗'}
-              </span>
-              <span className={`px-2 py-0.5 rounded-full ${tools.ffmpeg ? 'bg-emerald/15 text-emerald' : 'bg-rose/15 text-rose'}`}>
-                {tools.ffmpeg ? 'FFmpeg ✓' : 'FFmpeg ✗'}
-              </span>
-              <span className={`px-2 py-0.5 rounded-full ${tools.blender ? 'bg-emerald/15 text-emerald' : 'bg-text-dim/15 text-text-dim'}`}>
-                {tools.blender ? 'Blender ✓' : 'Blender ✗'}
-              </span>
+            <div className="flex gap-1.5 text-xs">
+              <span className={`px-2 py-0.5 rounded-full ${tools.pillow ? 'bg-emerald/15 text-emerald' : 'bg-rose/15 text-rose'}`}>{tools.pillow ? 'Pillow ✓' : 'Pillow ✗'}</span>
+              <span className={`px-2 py-0.5 rounded-full ${tools.ffmpeg ? 'bg-emerald/15 text-emerald' : 'bg-rose/15 text-rose'}`}>{tools.ffmpeg ? 'FFmpeg ✓' : 'FFmpeg ✗'}</span>
+              <span className={`px-2 py-0.5 rounded-full ${tools.blender ? 'bg-emerald/15 text-emerald' : 'bg-text-dim/15 text-text-dim'}`}>{tools.blender ? 'Blender ✓' : 'Blender ✗'}</span>
             </div>
           )}
         </div>
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-0.5 px-3 py-2 bg-bg-elev/50 border-b border-border shrink-0 overflow-x-auto">
+      <div className="flex gap-0.5 px-3 py-2 bg-bg-elevated/50 border-b border-border-default shrink-0 overflow-x-auto">
         {tabsConfig.map(t => (
           <button
             key={t.id}
             onClick={() => setTab(t.id)}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
-              tab === t.id
-                ? 'bg-purple-600/20 text-purple-300 border border-purple-500/30'
-                : 'text-text-muted hover:text-text hover:bg-panel'
+              tab === t.id ? 'bg-purple-600/20 text-purple-300 border border-purple-500/30' : 'text-text-muted hover:text-text hover:bg-bg-panel'
             }`}
             title={t.desc}
           >
@@ -332,75 +479,20 @@ export function StudioView() {
 
       {/* Content */}
       <div className="flex-1 overflow-auto p-4">
-        {tab === 'images' && (
-          <ImageGeneratorPro
-            prompt={prompt}
-            setPrompt={setPrompt}
-            generating={generating}
-            onGenerate={generateImage}
-            results={results.filter(r => r.type === 'image')}
-            imageSize={imageSize}
-            setImageSize={setImageSize}
-            imageStyle={imageStyle}
-            setImageStyle={setImageStyle}
-          />
-        )}
-        {tab === 'textures' && (
-          <TextureGeneratorPro
-            generating={generating}
-            onGenerate={generateTexture}
-            results={results.filter(r => r.type === 'texture')}
-            textureType={textureType}
-            setTextureType={setTextureType}
-          />
-        )}
-        {tab === 'models' && (
-          <ModelGeneratorPro
-            generating={generating}
-            onGenerate={generateModel}
-            results={results.filter(r => r.type === 'model')}
-            modelShape={modelShape}
-            setModelShape={setModelShape}
-          />
-        )}
-        {tab === 'video' && (
-          <VideoProcessorPro
-            videoInput={videoInput}
-            setVideoInput={setVideoInput}
-            generating={generating}
-            onProcess={processVideo}
-            results={results.filter(r => r.type === 'video')}
-            videoOp={videoOp}
-            setVideoOp={setVideoOp}
-          />
-        )}
-        {tab === 'assets' && (
-          <AssetLibraryPro
-            assets={filteredAssets}
-            allAssets={assets}
-            selected={selectedAsset}
-            onSelect={setSelectedAsset}
-            onDelete={deleteAsset}
-            onPreview={openAssetPreview}
-            assetView={assetView}
-            setAssetView={setAssetView}
-            assetFilter={assetFilter}
-            setAssetFilter={setAssetFilter}
-            assetCategory={assetCategory}
-            setAssetCategory={setAssetCategory}
-            previewAsset={previewAsset}
-            setPreviewAsset={setPreviewAsset}
-          />
-        )}
+        {tab === 'images' && <ImageGeneratorPro prompt={prompt} setPrompt={setPrompt} generating={generating} onGenerate={generateImage} results={results.filter(r => r.type === 'image')} imageSize={imageSize} setImageSize={setImageSize} imageStyle={imageStyle} setImageStyle={setImageStyle} />}
+        {tab === 'textures' && <TextureGeneratorPro generating={generating} onGenerate={generateTexture} results={results.filter(r => r.type === 'texture')} textureType={textureType} setTextureType={setTextureType} />}
+        {tab === 'models' && <ModelGeneratorPro generating={generating} onGenerate={generateModel} results={results.filter(r => r.type === 'model')} modelShape={modelShape} setModelShape={setModelShape} />}
+        {tab === 'video' && <VideoProcessorPro videoInput={videoInput} setVideoInput={setVideoInput} generating={generating} onProcess={processVideo} results={results.filter(r => r.type === 'video')} videoOp={videoOp} setVideoOp={setVideoOp} />}
+        {tab === 'assets' && <AssetLibraryPro assets={filteredAssets} allAssets={assets} selected={selectedAsset} onSelect={setSelectedAsset} onDelete={deleteAsset} onPreview={openAssetPreview} assetView={assetView} setAssetView={setAssetView} assetFilter={assetFilter} setAssetFilter={setAssetFilter} assetCategory={assetCategory} setAssetCategory={setAssetCategory} previewAsset={previewAsset} setPreviewAsset={setPreviewAsset} />}
       </div>
 
       {/* Asset Preview Modal */}
       {previewAsset && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={() => setPreviewAsset(null)}>
-          <div className="bg-panel border border-border rounded-xl max-w-4xl w-full max-h-[90vh] overflow-hidden" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between p-4 border-b border-border">
-              <h3 className="font-bold text-text">{previewAsset.name}</h3>
-              <button onClick={() => setPreviewAsset(null)} className="p-2 bg-bg border border-border rounded-lg hover:bg-bg-elev"><XCircle size={20} /></button>
+          <div className="bg-bg-panel border border-border-default rounded-xl max-w-4xl w-full max-h-[90vh] overflow-hidden" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between p-4 border-b border-border-default">
+              <h3 className="font-bold text-text-primary">{previewAsset.name}</h3>
+              <button onClick={() => setPreviewAsset(null)} className="p-2 bg-bg-surface border border-border-default rounded-lg hover:bg-bg-elevated"><XCircle size={20} /></button>
             </div>
             <div className="p-4 overflow-auto">
               {previewAsset.ext && ['.png', '.jpg', '.jpeg', '.webp', '.gif'].includes(previewAsset.ext) ? (
@@ -411,13 +503,13 @@ export function StudioView() {
                 <video src={`/api/fs/read?path=${encodeURIComponent(previewAsset.path || '')}`} controls className="max-w-full max-h-[70vh]" />
               ) : (
                 <div className="flex flex-col items-center justify-center gap-4 h-64 text-text-muted">
-                  <FileText size={64} />
+                  <FileTextIcon size={64} />
                   <p>Preview não disponível para este tipo de arquivo</p>
-                  <a href={`/api/fs/read?path=${encodeURIComponent(previewAsset.path || '')}`} target="_blank" className="btn-primary">Baixar Arquivo</a>
+                  <a href={`/api/fs/read?path=${encodeURIComponent(previewAsset.path || '')}`} target="_blank" className="btn-primary"><ExternalLink size={14} className="mr-1" /> Abrir Original</a>
                 </div>
               )}
             </div>
-            <div className="p-4 border-t border-border flex gap-2 justify-end">
+            <div className="p-4 border-t border-border-default flex gap-2 justify-end">
               <a href={`/api/fs/read?path=${encodeURIComponent(previewAsset.path || '')}`} target="_blank" className="btn-secondary"><ExternalLink size={14} className="mr-1" /> Abrir Original</a>
               <a href={`/api/fs/read?path=${encodeURIComponent(previewAsset.path || '')}`} download className="btn-primary"><Download size={14} className="mr-1" /> Baixar</a>
             </div>
@@ -479,23 +571,13 @@ function ModelPreviewInline({ url }: { url: string }) {
           camera.position.set(center.x, center.y, center.z + cameraZ);
           controls.target.set(center.x, center.y, center.z);
           controls.update();
-        }, undefined, (err: unknown) => {
-          if (!mounted) return;
-          console.error('Erro ao carregar modelo:', err);
-        });
+        }, undefined, (err: unknown) => { if (!mounted) return; console.error('Erro ao carregar modelo:', err); });
 
-        const animate = () => {
-          if (!mounted || !viewerRef.current) return;
-          requestAnimationFrame(animate);
-          controls.update();
-          renderer.render(scene, camera);
-        };
+        const animate = () => { if (!mounted || !viewerRef.current) return; requestAnimationFrame(animate); controls.update(); renderer.render(scene, camera); };
         animate();
 
         viewerRef.current = { dispose: () => { renderer.dispose(); controls.dispose(); } };
-      } catch (err: any) {
-        console.error('Erro ao inicializar Three.js:', err);
-      }
+      } catch (err: any) { console.error('Erro ao inicializar Three.js:', err); }
     };
     initViewer();
     return () => { mounted = false; if (viewerRef.current) viewerRef.current.dispose(); };
@@ -504,24 +586,28 @@ function ModelPreviewInline({ url }: { url: string }) {
   return <div ref={containerRef} className="w-full h-96" style={{ minHeight: 300 }} />;
 }
 
+// ============================================
+// Sub-components for Studio
+// ============================================
+
 function ImageGeneratorPro({ prompt, setPrompt, generating, onGenerate, results, imageSize, setImageSize, imageStyle, setImageStyle }: any) {
   const sizes = ['512x512', '768x768', '1024x1024', '1024x1792', '1792x1024'];
   const styles = [
     { id: 'photorealistic', label: 'Fotorrealista', icon: <Image size={16} /> },
-    { id: 'artistic', label: 'Artístico', icon: <Palette size={16} /> },
+    { id: 'artistic', label: 'Artístico', icon: <PaletteIcon size={16} /> },
     { id: 'anime', label: 'Anime', icon: <Sparkles size={16} /> },
     { id: '3d', label: '3D Render', icon: <Box size={16} /> },
-    { id: 'sketch', label: 'Sketch', icon: <FileText size={16} /> },
+    { id: 'sketch', label: 'Sketch', icon: <FileTextIcon size={16} /> },
   ];
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 h-full">
-      <div className="lg:col-span-1 bg-panel border border-border rounded-xl p-4 flex flex-col">
-        <h3 className="font-bold text-text mb-4 flex items-center gap-2"><Sparkles size={18} className="text-purple" /> Gerar Imagem</h3>
+      <div className="lg:col-span-1 bg-bg-panel border border-border-default rounded-xl p-4 flex flex-col" style={{ minWidth: 0 }}>
+        <h3 className="font-bold text-text-primary mb-4 flex items-center gap-2"><Sparkles size={18} className="text-purple-400" /> Gerar Imagem</h3>
         
         <div className="mb-4">
           <label className="block text-xs text-text-muted mb-1">Tamanho</label>
-          <select value={imageSize} onChange={e => setImageSize(e.target.value)} className="w-full input-sm bg-bg border border-border rounded text-text">
+          <select value={imageSize} onChange={e => setImageSize(e.target.value)} className="w-full input-sm bg-bg-surface border border-border-default rounded-lg text-text-primary">
             {sizes.map(s => <option key={s} value={s}>{s}</option>)}
           </select>
         </div>
@@ -533,7 +619,7 @@ function ImageGeneratorPro({ prompt, setPrompt, generating, onGenerate, results,
               <button
                 key={s.id}
                 onClick={() => setImageStyle(s.id)}
-                className={`p-2 rounded-lg text-left transition-colors ${imageStyle === s.id ? 'bg-purple-600/20 border border-purple-500/30' : 'bg-bg border border-border hover:border-purple-500/50'}`}
+                className={`p-2 rounded-lg text-left transition-colors ${imageStyle === s.id ? 'bg-purple-600/20 border border-purple-500/30' : 'bg-bg-surface border border-border-default hover:border-purple-500/50'}`}
               >
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-lg bg-purple-600/20 flex items-center justify-center text-purple-400">{s.icon}</div>
@@ -547,16 +633,16 @@ function ImageGeneratorPro({ prompt, setPrompt, generating, onGenerate, results,
         <textarea
           value={prompt}
           onChange={e => setPrompt(e.target.value)}
-          placeholder="Descreva a imagem desejada...&#10;Ex: 'Uma paisagem cyberpunk ao pôr do sol, neon roxo e azul, fotorrealista, 8k'"
-          className="flex-1 bg-bg border border-border rounded-lg p-3 text-text text-sm resize-none outline-none focus:border-purple-500 font-mono"
+          placeholder="Descreva a imagem desejada...\nEx: 'Uma paisagem cyberpunk ao pôr do sol, neon roxo e azul, fotorrealista, 8k'"
+          className="flex-1 bg-bg-surface border border-border-default rounded-lg p-3 text-text-primary text-sm resize-none outline-none focus:border-purple-500 font-mono"
           rows={6}
         />
         <div className="flex gap-2 mt-3">
           <button onClick={onGenerate} disabled={generating || !prompt.trim()} className="flex-1 btn-primary">
-            {generating ? <span className="flex items-center justify-center gap-2"><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> Gerando...</span> : <span className="flex items-center justify-center gap-2"><Zap size={16} /> Gerar Imagem</span>}
+            {generating ? <span className="flex items-center justify-center gap-2"><Loader2 size={16} className="animate-spin" /> Gerando...</span> : <span className="flex items-center justify-center gap-2"><Zap size={16} /> Gerar Imagem</span>}
           </button>
         </div>
-        <div className="mt-4 p-3 bg-bg-elev rounded-lg text-[11px] text-text-muted">
+        <div className="mt-4 p-3 bg-bg-elevated rounded-lg text-xs text-text-muted">
           <p className="font-medium mb-1">Dicas:</p>
           <ul className="list-disc list-inside space-y-1">
             <li>Seja específico: estilo, iluminação, composição</li>
@@ -567,13 +653,11 @@ function ImageGeneratorPro({ prompt, setPrompt, generating, onGenerate, results,
       </div>
       <div className="lg:col-span-3">
         <div className="flex items-center justify-between mb-3">
-          <h3 className="font-bold text-text">Resultados Recentes</h3>
-          {results.length > 0 && (
-            <button disabled title="Exportação em lote indisponível" className="btn-sm btn-secondary">Exportar Todos</button>
-          )}
+          <h3 className="font-bold text-text-primary">Resultados Recentes</h3>
+          {results.length > 0 && <button disabled className="btn-sm btn-secondary" title="Exportação em lote indisponível">Exportar Todos</button>}
         </div>
         {results.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim bg-panel border border-border rounded-xl">
+          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim bg-bg-panel border border-border-default rounded-xl">
             <Image size={48} className="opacity-30" />
             <p>Nenhuma imagem gerada ainda</p>
             <p className="text-xs">Configure tamanho, estilo e prompt, depois clique em Gerar</p>
@@ -581,16 +665,16 @@ function ImageGeneratorPro({ prompt, setPrompt, generating, onGenerate, results,
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
             {results.map((r: any) => (
-              <div key={r.id} className="group relative bg-panel border border-border rounded-lg overflow-hidden">
-                <div className="aspect-square bg-bg-elev relative overflow-hidden">
+              <div key={r.id} className="group relative bg-bg-panel border border-border-default rounded-lg overflow-hidden">
+                <div className="aspect-square bg-bg-elevated relative overflow-hidden">
                   {r.thumb ? (
                     <img src={r.thumb} alt={r.prompt} className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy" />
-                   ) : (
-                      <div className="w-full h-full flex items-center justify-center text-text-dim"><Box size={32} /></div>
-                    )}
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-text-dim"><Box size={32} /></div>
+                  )}
                   <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
                     <a href={r.url} target="_blank" className="px-3 py-1.5 bg-purple-600 text-white rounded text-xs font-medium"><Eye size={12} className="mr-1" /> Abrir</a>
-                    <a href={r.url} download className="px-3 py-1.5 bg-panel text-white rounded text-xs font-medium border border-border"><Download size={12} className="mr-1" /> Baixar</a>
+                    <a href={r.url} download className="px-3 py-1.5 bg-bg-panel text-white rounded text-xs font-medium border border-border-default"><Download size={12} className="mr-1" /> Baixar</a>
                   </div>
                   <div className="absolute bottom-2 left-2 right-2 flex gap-1 justify-end opacity-0 group-hover:opacity-100 transition-opacity">
                     {r.metadata?.style && <span className="px-1.5 py-0.5 bg-black/70 text-white rounded text-[9px]">{r.metadata.style}</span>}
@@ -598,7 +682,7 @@ function ImageGeneratorPro({ prompt, setPrompt, generating, onGenerate, results,
                   </div>
                 </div>
                 <div className="p-2">
-                  <p className="text-xs text-text truncate" title={r.prompt}>{r.prompt}</p>
+                  <p className="text-xs text-text-primary truncate" title={r.prompt}>{r.prompt}</p>
                 </div>
               </div>
             ))}
@@ -623,8 +707,8 @@ function TextureGeneratorPro({ generating, onGenerate, results, textureType, set
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 h-full">
-      <div className="lg:col-span-1 bg-panel border border-border rounded-xl p-4">
-        <h3 className="font-bold text-text mb-3 flex items-center gap-2"><Palette size={18} className="text-purple" /> Texturas PBR</h3>
+      <div className="lg:col-span-1 bg-bg-panel border border-border-default rounded-xl p-4">
+        <h3 className="font-bold text-text-primary mb-3 flex items-center gap-2"><PaletteIcon size={18} className="text-purple-400" /> Texturas PBR</h3>
         <p className="text-sm text-text-muted mb-4">Gere texturas procedurais tileáveis 512x512 com 6 mapas PBR.</p>
         <div className="grid grid-cols-2 gap-2">
           {textureTypes.map(t => (
@@ -632,56 +716,50 @@ function TextureGeneratorPro({ generating, onGenerate, results, textureType, set
               key={t.id}
               onClick={() => { setTextureType(t.id); onGenerate(t.id); }}
               disabled={generating}
-              className={`p-3 rounded-lg text-left transition-colors ${textureType === t.id ? 'bg-purple-600/20 border-purple-500/30' : 'bg-bg border-border hover:border-purple-500/50'}`}
+              className={`p-3 rounded-lg text-left transition-colors ${textureType === t.id ? 'bg-purple-600/20 border border-purple-500/30' : 'bg-bg-surface border border-border-default hover:border-purple-500/50'}`}
               title={t.desc}
             >
               <div className="flex items-center gap-2 mb-1">
                 <div className="w-8 h-8 rounded-lg bg-purple-600/20 flex items-center justify-center text-purple-400">{t.icon}</div>
-                <span className="font-medium text-text">{t.label}</span>
+                <span className="font-medium text-text-primary">{t.label}</span>
               </div>
-              <div className="text-[11px] text-text-muted">{t.desc}</div>
+              <div className="text-xs text-text-muted">{t.desc}</div>
             </button>
           ))}
         </div>
-        <div className="mt-4 p-3 bg-bg-elev rounded-lg text-[11px] text-text-muted">
+        <div className="mt-4 p-3 bg-bg-elevated rounded-lg text-xs text-text-muted">
           <p className="font-medium mb-1">Mapas gerados:</p>
           <div className="flex flex-wrap gap-1">
-            {maps.map(m => <span key={m} className="px-1.5 py-0.5 bg-bg border border-border rounded text-xs">{m}</span>)}
+            {maps.map(m => <span key={m} className="px-1.5 py-0.5 bg-bg-surface border border-border-default rounded text-xs">{m}</span>)}
           </div>
         </div>
       </div>
       <div className="lg:col-span-3">
         <div className="flex items-center justify-between mb-3">
-          <h3 className="font-bold text-text">Texturas Geradas</h3>
-          {results.length > 0 && (
-            <button className="btn-sm btn-secondary">Exportar ZIP</button>
-          )}
+          <h3 className="font-bold text-text-primary">Texturas Geradas</h3>
+          {results.length > 0 && <button className="btn-sm btn-secondary">Exportar ZIP</button>}
         </div>
         {results.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim bg-panel border border-border rounded-xl">
-            <Palette size={48} className="opacity-30" />
+          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim bg-bg-panel border border-border-default rounded-xl">
+            <PaletteIcon size={48} className="opacity-30" />
             <p>Nenhuma textura gerada</p>
             <p className="text-xs">Selecione um tipo acima para gerar mapas PBR completos</p>
           </div>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
             {results.map((r: any) => (
-              <div key={r.id} className="group relative bg-panel border border-border rounded-lg overflow-hidden">
-                <div className="aspect-square bg-bg-elev relative overflow-hidden">
-                  {r.thumb ? (
-                    <img src={r.thumb} alt={r.prompt} className="w-full h-full object-cover" loading="lazy" />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-text-dim"><Layers size={32} /></div>
-                  )}
+              <div key={r.id} className="group relative bg-bg-panel border border-border-default rounded-lg overflow-hidden">
+                <div className="aspect-square bg-bg-elevated relative overflow-hidden">
+                  {r.thumb ? <img src={r.thumb} alt={r.prompt} className="w-full h-full object-cover" loading="lazy" /> : <div className="w-full h-full flex items-center justify-center text-text-dim"><LayersIcon size={32} /></div>}
                   <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
                     <a href={r.url} target="_blank" className="px-3 py-1.5 bg-purple-600 text-white rounded text-xs font-medium"><Eye size={12} className="mr-1" /> Ver</a>
-                    <a href={r.url} download className="px-3 py-1.5 bg-panel text-white rounded text-xs font-medium border border-border"><Download size={12} className="mr-1" /> ZIP</a>
+                    <a href={r.url} download className="px-3 py-1.5 bg-bg-panel text-white rounded text-xs font-medium border border-border-default"><Download size={12} className="mr-1" /> ZIP</a>
                   </div>
                 </div>
                 <div className="p-2">
-                  <p className="text-xs text-text truncate">{r.prompt}</p>
+                  <p className="text-xs text-text-primary truncate">{r.prompt}</p>
                   <div className="flex flex-wrap gap-1 mt-1">
-                    {maps.map(m => <span key={m} className="px-1 py-0.5 bg-bg-elev text-[9px] text-text-muted rounded">{m}</span>)}
+                    {maps.map(m => <span key={m} className="px-1 py-0.5 bg-bg-elevated text-[9px] text-text-muted rounded">{m}</span>)}
                   </div>
                 </div>
               </div>
@@ -699,14 +777,14 @@ function ModelGeneratorPro({ generating, onGenerate, results, modelShape, setMod
     { id: 'sphere', label: 'Esfera', icon: <Circle size={20} />, desc: 'Geodésica, subdivisível' },
     { id: 'pyramid', label: 'Pirâmide', icon: <Triangle size={20} />, desc: 'Base quadrada, 4 faces' },
     { id: 'dragon_egg', label: 'Ovo de Dragão', icon: <Gem size={20} />, desc: 'Forma orgânica complexa' },
-    { id: 'torus', label: 'Torus', icon: <RotateCcw size={20} />, desc: 'Anel 3D paramétrico' },
-    { id: 'capsule', label: 'Cápsula', icon: <Capsule size={20} />, desc: 'Cilindro com extremidades arredondadas' },
+    { id: 'torus', label: 'Torus', icon: <RotateIcon size={20} />, desc: 'Anel 3D paramétrico' },
+    { id: 'capsule', label: 'Cápsula', icon: <MinimizeIcon size={20} />, desc: 'Cilindro com extremidades arredondadas' },
   ];
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 h-full">
-      <div className="lg:col-span-1 bg-panel border border-border rounded-xl p-4">
-        <h3 className="font-bold text-text mb-3 flex items-center gap-2"><Box size={18} className="text-purple" /> Modelos 3D Procedurais</h3>
+      <div className="lg:col-span-1 bg-bg-panel border border-border-default rounded-xl p-4">
+        <h3 className="font-bold text-text-primary mb-3 flex items-center gap-2"><Box size={18} className="text-purple-400" /> Modelos 3D Procedurais</h3>
         <p className="text-sm text-text-muted mb-4">Gere modelos .obj/.gltf básicos com preview Three.js integrado.</p>
         <div className="space-y-2">
           {shapes.map(s => (
@@ -714,34 +792,32 @@ function ModelGeneratorPro({ generating, onGenerate, results, modelShape, setMod
               key={s.id}
               onClick={() => { setModelShape(s.id); onGenerate(s.id); }}
               disabled={generating}
-              className={`w-full flex items-center gap-3 p-3 rounded-lg text-left transition-colors ${modelShape === s.id ? 'bg-purple-600/20 border-purple-500/30' : 'bg-bg border-border hover:border-purple-500/50'}`}
+              className={`w-full flex items-center gap-3 p-3 rounded-lg text-left transition-colors ${modelShape === s.id ? 'bg-purple-600/20 border border-purple-500/30' : 'bg-bg-surface border border-border-default hover:border-purple-500/50'}`}
             >
               <div className="w-10 h-10 rounded-lg bg-purple-600/20 flex items-center justify-center text-purple-400">{s.icon}</div>
               <div>
-                <div className="font-medium text-text">{s.label}</div>
-                <div className="text-[11px] text-text-muted">{s.desc}</div>
+                <div className="font-medium text-text-primary">{s.label}</div>
+                <div className="text-xs text-text-muted">{s.desc}</div>
               </div>
             </button>
           ))}
         </div>
-        <div className="mt-4 p-3 bg-bg-elev rounded-lg text-[11px] text-text-muted">
+        <div className="mt-4 p-3 bg-bg-elevated rounded-lg text-xs text-text-muted">
           <p className="font-medium mb-1">Formatos:</p>
           <div className="flex flex-wrap gap-1">
-            <span className="px-1.5 py-0.5 bg-bg border border-border rounded text-xs">.obj</span>
-            <span className="px-1.5 py-0.5 bg-bg border border-border rounded text-xs">.gltf</span>
-            <span className="px-1.5 py-0.5 bg-bg border border-border rounded text-xs">.glb</span>
+            <span className="px-1.5 py-0.5 bg-bg-surface border border-border-default rounded text-xs">.obj</span>
+            <span className="px-1.5 py-0.5 bg-bg-surface border border-border-default rounded text-xs">.gltf</span>
+            <span className="px-1.5 py-0.5 bg-bg-surface border border-border-default rounded text-xs">.glb</span>
           </div>
         </div>
       </div>
       <div className="lg:col-span-3">
         <div className="flex items-center justify-between mb-3">
-          <h3 className="font-bold text-text">Modelos Gerados</h3>
-          {results.length > 0 && (
-            <button className="btn-sm btn-secondary">Exportar Todos</button>
-          )}
+          <h3 className="font-bold text-text-primary">Modelos Gerados</h3>
+          {results.length > 0 && <button className="btn-sm btn-secondary">Exportar Todos</button>}
         </div>
         {results.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim bg-panel border border-border rounded-xl">
+          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim bg-bg-panel border border-border-default rounded-xl">
             <Box size={48} className="opacity-30" />
             <p>Nenhum modelo gerado</p>
             <p className="text-xs">Selecione uma forma acima para gerar modelo 3D com preview</p>
@@ -749,21 +825,17 @@ function ModelGeneratorPro({ generating, onGenerate, results, modelShape, setMod
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
             {results.map((r: any) => (
-              <div key={r.id} className="group relative bg-panel border border-border rounded-lg overflow-hidden">
-                <div className="aspect-square bg-bg-elev relative overflow-hidden flex items-center justify-center">
-                  {r.thumb ? (
-                    <img src={r.thumb} alt={r.prompt} className="w-full h-full object-cover" loading="lazy" />
-                  ) : (
-                    <Box size={48} className="text-purple-400/50" />
-                  )}
+              <div key={r.id} className="group relative bg-bg-panel border border-border-default rounded-lg overflow-hidden">
+                <div className="aspect-square bg-bg-elevated relative overflow-hidden flex items-center justify-center">
+                  {r.thumb ? <img src={r.thumb} alt={r.prompt} className="w-full h-full object-cover" loading="lazy" /> : <Box size={48} className="text-purple-400/50" />}
                   <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 p-4">
                     <a href={r.url} target="_blank" className="px-3 py-1.5 bg-purple-600 text-white rounded text-xs font-medium"><Eye size={12} className="mr-1" /> Ver 3D</a>
-                    <a href={r.url} download className="px-3 py-1.5 bg-panel text-white rounded text-xs font-medium border border-border"><Download size={12} className="mr-1" /> .obj</a>
+                    <a href={r.url} download className="px-3 py-1.5 bg-bg-panel text-white rounded text-xs font-medium border border-border-default"><Download size={12} className="mr-1" /> .obj</a>
                   </div>
                 </div>
                 <div className="p-2">
-                  <p className="text-xs text-text truncate">{r.prompt}</p>
-                  <span className="text-[10px] text-text-dim px-1.5 py-0.5 rounded bg-bg-elev">{r.metadata?.shape || 'unknown'}</span>
+                  <p className="text-xs text-text-primary truncate">{r.prompt}</p>
+                  <span className="text-[10px] text-text-muted px-1.5 py-0.5 rounded bg-bg-elevated">{r.metadata?.shape || 'unknown'}</span>
                 </div>
               </div>
             ))}
@@ -776,26 +848,21 @@ function ModelGeneratorPro({ generating, onGenerate, results, modelShape, setMod
 
 function VideoProcessorPro({ videoInput, setVideoInput, generating, onProcess, results, videoOp, setVideoOp }: any) {
   const operations = [
-    { id: 'convert', label: 'Converter', desc: 'Alterar formato/codec (mp4, webm, mov)', icon: <RotateCcw size={18} /> },
-    { id: 'resize', label: 'Redimensionar', desc: '1280x720, 1920x1080, 3840x2160', icon: <Maximize2 size={18} /> },
-    { id: 'extract_audio', label: 'Extrair Áudio', desc: 'Somente áudio (mp3, wav, ogg)', icon: <Music size={18} /> },
+    { id: 'convert', label: 'Converter', desc: 'Alterar formato/codec (mp4, webm, mov)', icon: <RotateIcon size={18} /> },
+    { id: 'resize', label: 'Redimensionar', desc: '1280x720, 1920x1080, 3840x2160', icon: <MaximizeIcon size={18} /> },
+    { id: 'extract_audio', label: 'Extrair Áudio', desc: 'Somente áudio (mp3, wav, ogg)', icon: <MusicIcon size={18} /> },
     { id: 'thumbnail', label: 'Thumbnail', desc: 'Extrair frame como imagem', icon: <Image size={18} /> },
     { id: 'gif', label: 'Para GIF', desc: 'Converter para GIF animado', icon: <Video size={18} /> },
   ];
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 h-full">
-      <div className="lg:col-span-1 bg-panel border border-border rounded-xl p-4">
-        <h3 className="font-bold text-text mb-3 flex items-center gap-2"><Video size={18} className="text-purple" /> Processamento de Vídeo</h3>
+      <div className="lg:col-span-1 bg-bg-panel border border-border-default rounded-xl p-4">
+        <h3 className="font-bold text-text-primary mb-3 flex items-center gap-2"><Video size={18} className="text-purple-400" /> Processamento de Vídeo</h3>
         <p className="text-sm text-text-muted mb-4">Requer FFmpeg (via imageio_ffmpeg v9.0.2).</p>
         <div className="mb-4">
           <label className="block text-xs text-text-muted mb-1">Arquivo de entrada (relativo ao workspace)</label>
-          <input
-            value={videoInput}
-            onChange={e => setVideoInput(e.target.value)}
-            placeholder="assets/video.mp4"
-            className="w-full input-sm bg-bg border border-border rounded text-text"
-          />
+          <input value={videoInput} onChange={e => setVideoInput(e.target.value)} placeholder="assets/video.mp4" className="w-full input-sm bg-bg-surface border border-border-default rounded-lg text-text-primary" />
         </div>
         <div className="space-y-2">
           {operations.map(op => (
@@ -803,12 +870,12 @@ function VideoProcessorPro({ videoInput, setVideoInput, generating, onProcess, r
               key={op.id}
               onClick={() => { setVideoOp(op.id); onProcess(op.id); }}
               disabled={generating || !videoInput.trim()}
-              className={`w-full flex items-center gap-3 p-3 rounded-lg text-left transition-colors ${videoOp === op.id ? 'bg-purple-600/20 border-purple-500/30' : 'bg-bg border-border hover:border-purple-500/50'} disabled:opacity-50`}
+              className={`w-full flex items-center gap-3 p-3 rounded-lg text-left transition-colors ${videoOp === op.id ? 'bg-purple-600/20 border border-purple-500/30' : 'bg-bg-surface border border-border-default hover:border-purple-500/50'} disabled:opacity-50`}
             >
               <div className="w-8 h-8 rounded-lg bg-purple-600/20 flex items-center justify-center text-purple-400">{op.icon}</div>
               <div className="flex-1">
-                <div className="font-medium text-text">{op.label}</div>
-                <div className="text-[11px] text-text-muted">{op.desc}</div>
+                <div className="font-medium text-text-primary">{op.label}</div>
+                <div className="text-xs text-text-muted">{op.desc}</div>
               </div>
             </button>
           ))}
@@ -816,13 +883,11 @@ function VideoProcessorPro({ videoInput, setVideoInput, generating, onProcess, r
       </div>
       <div className="lg:col-span-3">
         <div className="flex items-center justify-between mb-3">
-          <h3 className="font-bold text-text">Vídeos Processados</h3>
-          {results.length > 0 && (
-            <button className="btn-sm btn-secondary">Limpar Lista</button>
-          )}
+          <h3 className="font-bold text-text-primary">Vídeos Processados</h3>
+          {results.length > 0 && <button className="btn-sm btn-secondary">Limpar Lista</button>}
         </div>
         {results.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim bg-panel border border-border rounded-xl">
+          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim bg-bg-panel border border-border-default rounded-xl">
             <Video size={48} className="opacity-30" />
             <p>Nenhum vídeo processado</p>
             <p className="text-xs">Informe o arquivo e selecione uma operação</p>
@@ -830,11 +895,11 @@ function VideoProcessorPro({ videoInput, setVideoInput, generating, onProcess, r
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {results.map((r: any) => (
-              <div key={r.id} className="group bg-panel border border-border rounded-lg p-4">
+              <div key={r.id} className="group bg-bg-panel border border-border-default rounded-lg p-4">
                 <div className="flex items-center gap-3">
                   <div className="w-16 h-16 rounded-lg bg-purple-600/20 flex items-center justify-center text-purple-400"><Video size={28} /></div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-medium text-text truncate">{r.prompt}</p>
+                    <p className="font-medium text-text-primary truncate">{r.prompt}</p>
                     <p className="text-xs text-text-muted font-mono">{r.metadata?.input || r.url}</p>
                   </div>
                   <div className="flex gap-2">
@@ -842,9 +907,7 @@ function VideoProcessorPro({ videoInput, setVideoInput, generating, onProcess, r
                     <a href={r.url} download className="btn-sm btn-secondary"><Download size={12} className="mr-1" /> Baixar</a>
                   </div>
                 </div>
-                <div className="mt-2 text-[10px] text-text-dim">
-                  Operação: {r.metadata?.op || 'unknown'}
-                </div>
+                <div className="mt-2 text-xs text-text-dim">Operação: {r.metadata?.op || 'unknown'}</div>
               </div>
             ))}
           </div>
@@ -874,1022 +937,248 @@ function AssetLibraryPro({ assets, allAssets, selected, onSelect, onDelete, onPr
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
   };
 
+  const renderAssetView = () => {
+    if (assets.length === 0) {
+      return (
+        <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim bg-bg-panel border border-border-default rounded-xl">
+          <FileTextIcon size={48} className="opacity-30" />
+          <p>{allAssets.length === 0 ? 'Biblioteca vazia' : 'Nenhum asset encontrado'}</p>
+          <p className="text-xs">Gere assets nas outras abas para preencher a biblioteca</p>
+        </div>
+      );
+    }
+
+    if (assetView === 'grid') {
+      return (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 flex-1 overflow-auto p-1">
+          {assets.map((asset: any) => (
+            <div key={asset.id} className="group relative bg-bg-panel border border-border-default rounded-lg overflow-hidden" onClick={() => onPreview(asset)}>
+              <div className="aspect-square bg-bg-elevated relative overflow-hidden">
+                {asset.thumb && ['.png', '.jpg', '.jpeg', '.webp', '.gif'].includes(asset.ext) ? (
+                  <img src={asset.thumb} alt={asset.name} className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy" />
+                ) : asset.ext && ['.obj', '.gltf', '.glb'].includes(asset.ext) ? (
+                  <div className="w-full h-full flex items-center justify-center text-purple-400"><Box size={48} /></div>
+                ) : asset.ext && ['.mp4', '.webm', '.mov'].includes(asset.ext) ? (
+                  <div className="w-full h-full flex items-center justify-center text-amber-400"><Video size={48} /></div>
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-text-dim"><FileTextIcon size={32} /></div>
+                )}
+                <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                  <a href={`/api/fs/read?path=${encodeURIComponent(asset.path || '')}`} target="_blank" className="px-3 py-1.5 bg-purple-600 text-white rounded text-xs font-medium"><Eye size={12} className="mr-1" /> Ver</a>
+                  <a href={`/api/fs/read?path=${encodeURIComponent(asset.path || '')}`} download className="px-3 py-1.5 bg-bg-panel text-white rounded text-xs font-medium border border-border-default"><Download size={12} className="mr-1" /> Baixar</a>
+                </div>
+              </div>
+              <div className="p-2">
+                <p className="text-xs text-text-primary truncate" title={asset.name}>{asset.name}</p>
+                <div className="flex items-center gap-1 mt-1">
+                  <span className={`badge ${asset.category === 'image' ? 'badge-info' : asset.category === 'texture' ? 'badge-success' : asset.category === 'model' ? 'badge-purple' : asset.category === 'video' ? 'badge-warning' : 'badge-neutral'}`} style={{ fontSize: '8px' }}>{asset.category}</span>
+                  <span className="text-[9px] text-text-dim">{formatBytes(asset.bytes || 0)}</span>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    return (
+      <div className="flex-1 overflow-auto">
+        <table className="w-full text-sm" style={{ borderCollapse: 'collapse' }}>
+          <thead>
+            <tr className="text-text-muted border-b border-border-default">
+              <th className="text-left p-3">Nome</th>
+              <th className="text-left p-3">Categoria</th>
+              <th className="text-left p-3">Tamanho</th>
+              <th className="text-left p-3">Modificado</th>
+              <th className="text-left p-3">Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            {assets.map((asset: any) => (
+              <tr key={asset.id} className="border-b border-border-default/50 hover:bg-bg-elevated">
+                <td className="p-3">
+                  <div className="flex items-center gap-2">
+                    {asset.ext && ['.png', '.jpg', '.jpeg', '.webp'].includes(asset.ext) ? <Image size={16} className="text-blue-400" /> : asset.ext && ['.obj', '.gltf', '.glb'].includes(asset.ext) ? <Box size={16} className="text-purple-400" /> : asset.ext && ['.mp4', '.webm'].includes(asset.ext) ? <Video size={16} className="text-amber-400" /> : <FileTextIcon size={16} className="text-text-muted" />}
+                    <span className="truncate max-w-xs">{asset.name}</span>
+                  </div>
+                </td>
+                <td className="p-3"><span className={`badge ${asset.category === 'image' ? 'badge-info' : asset.category === 'texture' ? 'badge-success' : asset.category === 'model' ? 'badge-purple' : asset.category === 'video' ? 'badge-warning' : 'badge-neutral'}`}>{asset.category}</span></td>
+                <td className="p-3 text-text-muted font-mono">{formatBytes(asset.bytes || 0)}</td>
+                <td className="p-3 text-text-dim">{asset.modified ? new Date(asset.modified).toLocaleString() : '—'}</td>
+                <td className="p-3">
+                  <div className="flex items-center gap-1">
+                    <a href={`/api/fs/read?path=${encodeURIComponent(asset.path || '')}`} target="_blank" className="p-1.5 bg-bg-surface border border-border-default rounded hover:bg-purple-600/20 hover:border-purple-500/30" title="Abrir"><Eye size={12} /></a>
+                    <a href={`/api/fs/read?path=${encodeURIComponent(asset.path || '')}`} download className="p-1.5 bg-bg-surface border border-border-default rounded hover:bg-purple-600/20 hover:border-purple-500/30" title="Baixar"><Download size={12} /></a>
+                    <button onClick={() => onDelete(asset.id)} className="p-1.5 bg-bg-surface border border-border-default rounded hover:bg-rose-500/20 hover:border-rose-500/30" title="Excluir"><Trash size={12} className="text-error" /></button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  };
+
   return (
     <div className="flex flex-col h-full">
       {/* Stats Bar */}
-      <div className="grid grid-cols-2 md:grid-cols-6 gap-2 mb-4 p-3 bg-bg-elev border border-border rounded-lg">
-        <div className="text-center p-2"><div className="text-xl font-bold text-purple">{stats.total}</div><div className="text-[10px] text-text-muted">Total</div></div>
-        <div className="text-center p-2"><div className="text-xl font-bold text-blue">{stats.images}</div><div className="text-[10px] text-text-muted">Imagens</div></div>
-        <div className="text-center p-2"><div className="text-xl font-bold text-green">{stats.textures}</div><div className="text-[10px] text-text-muted">Texturas</div></div>
-        <div className="text-center p-2"><div className="text-xl font-bold text-purple">{stats.models}</div><div className="text-[10px] text-text-muted">Modelos</div></div>
-        <div className="text-center p-2"><div className="text-xl font-bold text-amber">{stats.videos}</div><div className="text-[10px] text-text-muted">Vídeos</div></div>
-        <div className="text-center p-2"><div className="text-xl font-bold text-text">{formatBytes(stats.size)}</div><div className="text-[10px] text-text-muted">Tamanho</div></div>
+      <div className="grid grid-cols-2 md:grid-cols-6 gap-2 mb-4 p-3 bg-bg-elevated border border-border-default rounded-lg">
+        <div className="text-center p-2"><div className="text-xl font-bold text-purple-400">{stats.total}</div><div className="text-xs text-text-muted">Total</div></div>
+        <div className="text-center p-2"><div className="text-xl font-bold text-blue-400">{stats.images}</div><div className="text-xs text-text-muted">Imagens</div></div>
+        <div className="text-center p-2"><div className="text-xl font-bold text-green-400">{stats.textures}</div><div className="text-xs text-text-muted">Texturas</div></div>
+        <div className="text-center p-2"><div className="text-xl font-bold text-purple-400">{stats.models}</div><div className="text-xs text-text-muted">Modelos</div></div>
+        <div className="text-center p-2"><div className="text-xl font-bold text-amber-400">{stats.videos}</div><div className="text-xs text-text-muted">Vídeos</div></div>
+        <div className="text-center p-2"><div className="text-xl font-bold text-text-primary">{formatBytes(stats.size)}</div><div className="text-xs text-text-muted">Tamanho</div></div>
       </div>
 
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2 mb-4">
         <div className="flex-1 min-w-[200px] relative">
           <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-text-muted" />
-          <input
-            value={assetFilter}
-            onChange={e => setAssetFilter(e.target.value)}
-            placeholder="Filtrar por nome..."
-            className="w-full pl-8 pr-4 py-2 input-sm bg-bg border border-border rounded text-text"
-          />
+          <input value={assetFilter} onChange={e => setAssetFilter(e.target.value)} placeholder="Filtrar por nome..." className="w-full pl-8 pr-4 py-2 input-sm bg-bg-surface border border-border-default rounded-lg text-text-primary" />
         </div>
-        <select
-          value={assetCategory}
-          onChange={e => setAssetCategory(e.target.value)}
-          className="input-sm bg-bg border border-border rounded text-text min-w-[140px]"
-        >
+        <select value={assetCategory} onChange={e => setAssetCategory(e.target.value)} className="input-sm bg-bg-surface border border-border-default rounded-lg text-text-primary min-w-[140px]">
           {categories.map(c => <option key={c} value={c}>{c === 'all' ? 'Todas' : c.charAt(0).toUpperCase() + c.slice(1)}</option>)}
         </select>
         <div className="flex gap-1 ml-auto">
-          <button onClick={() => setAssetView('grid')} className={`p-2 rounded-lg ${assetView === 'grid' ? 'bg-purple-600/20 text-purple-300' : 'bg-bg border border-border hover:border-purple-500/50'}`} title="Grade"><Grid size={16} /></button>
-          <button onClick={() => setAssetView('list')} className={`p-2 rounded-lg ${assetView === 'list' ? 'bg-purple-600/20 text-purple-300' : 'bg-bg border border-border hover:border-purple-500/50'}`} title="Lista"><List size={16} /></button>
+          <button onClick={() => setAssetView('grid')} className={`p-2 rounded-lg ${assetView === 'grid' ? 'bg-purple-600/20 text-purple-300' : 'bg-bg-surface border border-border-default hover:border-purple-500/50'}`} title="Grade"><Grid size={16} /></button>
+          <button onClick={() => setAssetView('list')} className={`p-2 rounded-lg ${assetView === 'list' ? 'bg-purple-600/20 text-purple-300' : 'bg-bg-surface border border-border-default hover:border-purple-500/50'}`} title="Lista"><List size={16} /></button>
         </div>
       </div>
 
       {/* Assets Grid/List */}
-      {assets.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim bg-panel border border-border rounded-xl">
-          <FileText size={48} className="opacity-30" />
-          <p>{allAssets.length === 0 ? 'Biblioteca vazia' : 'Nenhum asset encontrado'}</p>
-          <p className="text-xs">Gere assets nas outras abas para preencher a biblioteca</p>
-        </div>
-      ) : (
-        <div className="flex-1 overflow-auto">
-          {assetView === 'grid' ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
-              {assets.map((a: any) => (
-                <AssetCard key={a.id} asset={a} selected={selected?.id === a.id} onSelect={onSelect} onPreview={onPreview} onDelete={onDelete} />
-              ))}
-            </div>
-          ) : (
-            <div className="space-y-1">
-              {assets.map((a: any) => (
-                <AssetRow key={a.id} asset={a} selected={selected?.id === a.id} onSelect={onSelect} onPreview={onPreview} onDelete={onDelete} />
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+      {renderAssetView()}
     </div>
   );
 }
 
-function AssetCard({ asset, selected, onSelect, onPreview, onDelete }: any) {
-  return (
-    <div
-      onClick={() => onSelect(asset)}
-      onDoubleClick={() => onPreview(asset)}
-      className={`relative group bg-panel border border-border rounded-lg overflow-hidden transition-all ${selected ? 'ring-2 ring-purple-500 bg-purple-600/10' : ''}`}
-    >
-      <div className="aspect-square bg-bg-elev relative overflow-hidden">
-        {asset.ext && ['.png', '.jpg', '.jpeg', '.webp', '.gif'].includes(asset.ext) ? (
-          <>
-            <img src={`/api/fs/read?path=${encodeURIComponent(asset.path || '')}`} alt={asset.name} className="w-full h-full object-cover" loading="lazy" onError={(e: React.SyntheticEvent<HTMLImageElement>) => { const img = e.currentTarget; img.style.display = 'none'; const next = img.nextElementSibling as HTMLElement; if (next) next.style.display = 'flex'; }} />
-            <div className="w-full h-full flex items-center justify-center text-text-dim" style={{ display: 'none' }}><FileText size={32} /></div>
-          </>
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-text-dim">
-            {['.obj', '.gltf', '.glb'].includes(asset.ext) && <Box size={32} />}
-            {['.mp4', '.webm', '.mov'].includes(asset.ext) && <Video size={32} />}
-            {['.mp3', '.wav', '.ogg'].includes(asset.ext) && <Music size={32} />}
-            {['.pdf', '.txt', '.md'].includes(asset.ext) && <FileText size={32} />}
-            {!['.png', '.jpg', '.jpeg', '.webp', '.gif', '.obj', '.gltf', '.glb', '.mp4', '.webm', '.mov', '.mp3', '.wav', '.ogg', '.pdf', '.txt', '.md'].includes(asset.ext) && <LayersIcon size={32} />}
-          </div>
-        )}
-        <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
-          <button onClick={(e) => { e.stopPropagation(); onPreview(asset); }} className="p-1.5 bg-purple-600/80 text-white rounded hover:bg-purple-600" title="Preview"><Eye size={12} /></button>
-          <button onClick={(e) => { e.stopPropagation(); onDelete(asset.id); }} className="p-1.5 bg-rose-600/80 text-white rounded hover:bg-rose-600" title="Excluir"><Trash2 size={12} /></button>
-        </div>
-        <div className="absolute bottom-2 left-2 right-2 flex gap-1 justify-end opacity-0 group-hover:opacity-100 transition-opacity">
-          <span className="px-1.5 py-0.5 bg-black/70 text-white rounded text-[9px]">{asset.category}</span>
-        </div>
-      </div>
-      <div className="p-2">
-        <p className="text-xs text-text truncate" title={asset.name}>{asset.name}</p>
-        <div className="flex items-center gap-1 mt-1">
-          <span className="text-[10px] text-text-dim font-mono">{(asset.bytes / 1024).toFixed(1)} KB</span>
-        </div>
-      </div>
-    </div>
-  );
+function formatBytes(bytes: number) {
+  if (!bytes) return '0 B';
+  const k = 1024;
+  const sizes = ['B', 'KB', 'MB', 'GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
 }
 
-function AssetRow({ asset, selected, onSelect, onPreview, onDelete }: any) {
-  return (
-    <div
-      onClick={() => onSelect(asset)}
-      onDoubleClick={() => onPreview(asset)}
-      className={`flex items-center gap-3 p-2 bg-panel border border-border rounded-lg transition-all ${selected ? 'ring-2 ring-purple-500 bg-purple-600/10' : 'hover:bg-bg-elev'}`}
-    >
-      <div className="w-10 h-10 rounded-lg bg-bg-elev flex items-center justify-center text-text-dim shrink-0">
-        {asset.ext && ['.png', '.jpg', '.jpeg', '.webp', '.gif'].includes(asset.ext) && <Image size={20} />}
-        {['.obj', '.gltf', '.glb'].includes(asset.ext) && <Box size={20} />}
-        {['.mp4', '.webm', '.mov'].includes(asset.ext) && <Video size={20} />}
-        {['.mp3', '.wav', '.ogg'].includes(asset.ext) && <Music size={20} />}
-        {['.pdf', '.txt', '.md'].includes(asset.ext) && <FileText size={20} />}
-        {!['.png', '.jpg', '.jpeg', '.webp', '.gif', '.obj', '.gltf', '.glb', '.mp4', '.webm', '.mov', '.mp3', '.wav', '.ogg', '.pdf', '.txt', '.md'].includes(asset.ext) && <LayersIcon size={20} />}
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-text truncate">{asset.name}</p>
-        <div className="flex items-center gap-2 text-[10px] text-text-muted">
-          <span className="px-1.5 py-0.5 bg-bg-elev rounded">{asset.category}</span>
-          <span className="font-mono">{(asset.bytes / 1024).toFixed(1)} KB</span>
-          <span>{asset.modified ? new Date(asset.modified).toLocaleDateString('pt-BR') : ''}</span>
-        </div>
-      </div>
-      <div className="flex items-center gap-1">
-        <button onClick={(e) => { e.stopPropagation(); onPreview(asset); }} className="p-1.5 bg-purple-600/20 text-purple-300 rounded hover:bg-purple-600/30" title="Preview"><Eye size={14} /></button>
-        <button onClick={(e) => { e.stopPropagation(); onDelete(asset.id); }} className="p-1.5 bg-rose-600/20 text-rose-300 rounded hover:bg-rose-600/30" title="Excluir"><Trash2 size={14} /></button>
-      </div>
-    </div>
-  );
-}
-
-// Icon components
-function Search({ size = 16, className = '' }: { size?: number; className?: string }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>;
-}
-function Grid({ size = 16, className = '' }: { size?: number; className?: string }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>;
-}
-function List({ size = 16, className = '' }: { size?: number; className?: string }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="18"/></svg>;
-}
-function Capsule({ size = 16, className = '' }: { size?: number; className?: string }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M12 3v18"/><path d="M3 12h18"/><circle cx="12" cy="12" r="10"/></svg>;
-}
-export function ModelsView() {
-  const [providers, setProviders] = useState<Record<string, any>>({});
-  useEffect(() => { api<any>('/api/providers/optimized').then(d => setProviders(d.providers || {})).catch(() => {}); }, []);
-  const ks = Object.keys(providers);
-  return (
-    <div className="h-full overflow-auto p-4 bg-bg">
-      <h2 className="text-text font-bold mb-3">Provedores de IA</h2>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-        {ks.map(k => { const p = providers[k]; return (
-          <div key={k} className="bg-panel border border-border rounded-md p-3">
-            <div className="flex justify-between items-center">
-              <span className="font-bold text-sm">{p.label || k}</span>
-              <span className={`text-[10px] px-2 py-0.5 rounded-full ${p.configured ? 'bg-emerald/15 text-emerald' : 'bg-text-dim/15 text-text-muted'}`}>{p.configured ? 'configurado' : 'sem chave'}</span>
-            </div>
-            <div className="text-[11px] text-text-dim mt-1">{p.free ? 'Gratuito' : 'Pago'} • {p.knownLimit || ''}</div>
-            <div className="text-[11px] text-text-muted mt-0.5">modelo: {p.defaultModel || '—'}</div>
-          </div>
-        ); })}
-      </div>
-    </div>
-  );
-}
-
+// ============================================
+// Audit View
+// ============================================
 export function AuditView() {
-  const [data, setData] = useState<any>(null);
-  const load = () => api<any>('/api/audit?limit=20').then(setData).catch(e => setData({ error: e.message }));
-  useEffect(() => { load(); }, []);
   return (
-    <div className="h-full overflow-auto p-4 bg-bg">
-      <div className="flex items-center justify-between mb-3"><h2 className="text-text font-bold">Logs de Auditoria</h2><button onClick={load} className="px-3 py-1.5 rounded-sm bg-panel border border-border text-xs">Atualizar</button></div>
-      <pre className="text-[11px] text-text-muted bg-panel border border-border rounded-md p-3 overflow-auto">{JSON.stringify(data, null, 2)}</pre>
+    <div className="h-full w-full flex flex-col bg-bg-deep">
+      <div className="p-4 border-b border-border-default bg-bg-elevated shrink-0">
+        <h2 className="font-bold text-text-primary">Auditoria de Segurança</h2>
+      </div>
+      <div className="flex-1 flex-center text-text-muted">Auditoria em desenvolvimento</div>
     </div>
   );
 }
 
+// ============================================
+// Settings View
+// ============================================
 export function SettingsView() {
-  return <div className="h-full overflow-auto p-4 bg-bg"><h2 className="text-text font-bold mb-3">Configurações</h2><p className="text-text-muted text-sm">Preferências de layout, provedores e autonomia.</p></div>;
+  return (
+    <div className="h-full w-full flex flex-col bg-bg-deep">
+      <div className="p-4 border-b border-border-default bg-bg-elevated shrink-0">
+        <h2 className="font-bold text-text-primary">Configurações</h2>
+      </div>
+      <div className="flex-1 flex-center text-text-muted">Configurações em desenvolvimento</div>
+    </div>
+  );
 }
 
+// ============================================
+// Game Engine View
+// ============================================
 export function GameEngineView() {
-  const [engines, setEngines] = useState<any>({});
-  const [tools, setTools] = useState<any>({});
-  const [systems, setSystems] = useState<string[]>([]);
-  const [generatedCode, setGeneratedCode] = useState<string>('');
-  const [selectedSystem, setSelectedSystem] = useState<string>('');
-  const [selectedEngine, setSelectedEngine] = useState<string>('roblox');
-  const [validating, setValidating] = useState(false);
-  const [validationResult, setValidationResult] = useState<any>(null);
-  const [projectStructure, setProjectStructure] = useState<any>(null);
-  const [rojoStatus, setRojoStatus] = useState<any>(null);
-  const [activeTab, setActiveTab] = useState<'generate' | 'project' | 'rojo' | 'templates'>('generate');
-  const editorRef = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    loadEngines();
-    loadSystems();
-    loadProjectStructure();
-    loadRojoStatus();
-  }, []);
-
-  const loadEngines = async () => {
-    try {
-      const d = await api<any>('/api/game/engines');
-      setEngines(d.engines || {});
-      setTools(d.tools || {});
-    } catch {}
-  };
-
-  const loadSystems = async () => {
-    try {
-      const d = await api<any>('/api/game/systems');
-      setSystems(d.systems || []);
-    } catch {}
-  };
-
-  const loadProjectStructure = async () => {
-    try {
-      const d = await api<any>('/api/game/project');
-      setProjectStructure(d.structure || null);
-    } catch {}
-  };
-
-  const loadRojoStatus = async () => {
-    try {
-      const d = await api<any>('/api/game/rojo/status');
-      setRojoStatus(d);
-    } catch {}
-  };
-
-  const generateSystem = async (systemId: string, engine = selectedEngine) => {
-    setSelectedEngine(engine);
-    setSelectedSystem(systemId);
-    setGeneratedCode('Gerando...');
-    setValidationResult(null);
-    try {
-      const res = await api<any>('/api/game/generate', {
-        method: 'POST',
-        body: JSON.stringify({ systemId, engine })
-      });
-      if (res.code) {
-        setGeneratedCode(res.code);
-      } else {
-        setGeneratedCode('Erro: ' + (res.error || 'Falha na geração'));
-      }
-    } catch (err: any) {
-      setGeneratedCode('Erro: ' + (err?.message || String(err)));
-    }
-  };
-
-  const validateCode = async () => {
-    if (!generatedCode.trim() || generatedCode.startsWith('Erro:')) return;
-    setValidating(true);
-    setValidationResult(null);
-    try {
-      const res = await api<any>('/api/game/validate', {
-        method: 'POST',
-        body: JSON.stringify({ code: generatedCode, engine: selectedEngine })
-      });
-      setValidationResult(res);
-    } catch (err: any) {
-      setValidationResult({ ok: false, error: err?.message || String(err) });
-    } finally {
-      setValidating(false);
-    }
-  };
-
-  const saveToFile = async () => {
-    if (!generatedCode.trim() || generatedCode.startsWith('Erro:')) return;
-    const system = systems.find(s => s === selectedSystem) || selectedSystem;
-    const ext = selectedEngine === 'roblox' ? '.luau' : selectedEngine === 'unity' ? '.cs' : selectedEngine === 'godot' ? '.gd' : selectedEngine === 'unreal' ? '.cpp' : '.js';
-    const path = `src/${system}${ext}`;
-    if(!/^[a-zA-Z0-9_-]+$/.test(system)||!window.confirm('Salvar '+path+' no workspace padrão? Isso pode substituir um arquivo existente.'))return;
-    try {
-      const saved=await api<{success?:boolean;ok?:boolean;error?:string}>('/api/fs/write', {
-        method: 'POST',
-        body: JSON.stringify({ path, content: generatedCode })
-      });
-      if(saved.success===false||saved.ok===false)throw new Error(saved.error||'Salvamento recusado');
-      alert('Salvo no workspace padrão: ' + path);
-      loadProjectStructure();
-    } catch (err: any) {
-      alert('Erro ao salvar: ' + (err?.message || String(err)));
-    }
-  };
-
-  const runRojoBuild = async () => {
-    try {
-      const res = await api<any>('/api/game/rojo/build', { method: 'POST' });
-      if(res.ok===false||res.success===false||res.error)throw new Error(res.error||res.message||'Build falhou');
-      alert(res.message || 'Solicitação de build concluída; confira o resultado.');
-      loadRojoStatus();
-    } catch (err: any) {
-      alert('Erro no build: ' + (err?.message || String(err)));
-    }
-  };
-
-  const runRojoServe = async () => {
-    try {
-      const res = await api<any>('/api/game/rojo/serve', { method: 'POST' });
-      if(res.ok===false||res.success===false||res.error)throw new Error(res.error||res.message||'Serve falhou');
-      alert(res.message || 'Solicitação de serve enviada; confira o status.');
-      loadRojoStatus();
-    } catch (err: any) {
-      alert('Erro no serve: ' + (err?.message || String(err)));
-    }
-  };
-
-  const createRojoProject = async () => {
-    try {
-      const res = await api<any>('/api/game/rojo/init', { method: 'POST' });
-      if(res.ok===false||res.success===false||res.error)throw new Error(res.error||res.message||'Inicialização falhou');
-      alert(res.message || 'Inicialização solicitada; confira o status.');
-      loadRojoStatus();
-      loadProjectStructure();
-    } catch (err: any) {
-      alert('Erro ao criar projeto: ' + (err?.message || String(err)));
-    }
-  };
-
-  const engineCards = Object.entries(engines).map(([id, eng]: [string, any]) => (
-    <div key={id} className={`bg-panel border border-border rounded-lg p-4 flex flex-col ${selectedEngine === id ? 'ring-2 ring-purple-500' : ''}`} onClick={() => setSelectedEngine(id)}>
-      <div className="flex items-center gap-3 mb-3">
-        <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${eng.status === 'verified' ? 'bg-emerald/20' : 'bg-amber/20'}`}>
-          {id === 'roblox' && <Monitor size={24} className={eng.status === 'verified' ? 'text-emerald' : 'text-amber'} />}
-          {id === 'unity' && <Triangle size={24} className={eng.status === 'verified' ? 'text-emerald' : 'text-amber'} />}
-          {id === 'godot' && <Gem size={24} className={eng.status === 'verified' ? 'text-emerald' : 'text-amber'} />}
-          {id === 'unreal' && <Cpu size={24} className={eng.status === 'verified' ? 'text-emerald' : 'text-amber'} />}
-          {id === 'web' && <Globe size={24} className={eng.status === 'verified' ? 'text-emerald' : 'text-amber'} />}
-        </div>
-        <div className="flex-1">
-          <h4 className="font-bold text-text">{eng.name}</h4>
-          <span className={`text-[11px] px-2 py-0.5 rounded-full ${eng.status === 'verified' ? 'bg-emerald/15 text-emerald' : 'bg-amber/15 text-amber'}`}>
-            {eng.status === 'verified' ? 'Verificado' : 'Template Only'}
-          </span>
-        </div>
-      </div>
-      <div className="flex gap-1.5 text-[10px] text-text-dim mb-3">
-        {eng.toolchain && Object.entries(eng.toolchain).map(([tool, available]: [string, any]) => (
-          <span key={tool} className={`px-1.5 py-0.5 rounded ${available ? 'bg-emerald/15 text-emerald' : 'bg-rose/15 text-rose'}`}>
-            {tool}: {available ? '✓' : '✗'}
-          </span>
-        ))}
-      </div>
-      <div className="mt-auto pt-3 border-t border-border">
-        <select
-          value={selectedEngine === id ? selectedSystem : ''}
-          onChange={e => { if (e.target.value) void generateSystem(e.target.value, id); }}
-          className="w-full input-sm bg-bg border border-border rounded text-text"
-        >
-          <option value="">Selecione um sistema...</option>
-          {systems.filter(s => {
-            const map: Record<string, string[]> = {
-              roblox: ['combat', 'inventory', 'npc', 'quest', 'economy', 'save', 'ui', 'vfx', 'multiplayer', 'progression', 'leaderboard', 'shop', 'crafting', 'fishing', 'mining', 'farming', 'housing', 'vehicles', 'pets', 'achievements'],
-              unity: ['movement', 'combat', 'inventory', 'dialogue', 'quest', 'save', 'ui', 'audio', 'particles', 'ai'],
-              godot: ['movement', 'combat', 'inventory', 'dialogue', 'save', 'ui', 'signals', 'resources', 'autoload'],
-              unreal: ['character', 'combat', 'inventory', 'ai', 'save', 'ui', 'animation', 'networking'],
-              web: ['game-loop', 'input', 'rendering', 'physics', 'audio', 'assets', 'networking', 'ui']
-            };
-            return map[id]?.includes(s);
-          }).map(s => (
-            <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>
-          ))}
-        </select>
-      </div>
-    </div>
-  ));
-
-  const templates = [
-    { id: 'obstacle_course', label: 'Obby (Parkour)', engine: 'roblox', desc: 'Sistema completo de checkpoints, leaderboards e efeitos', icon: RotateCcw },
-    { id: 'tycoon', label: 'Tycoon', engine: 'roblox', desc: 'Base de tycoon com droppers, upgrades e save', icon: Box },
-    { id: 'rpg_combat', label: 'RPG Combat', engine: 'roblox', desc: 'Sistema de combate por turnos com classes e skills', icon: Zap },
-    { id: 'fps_framework', label: 'FPS Framework', engine: 'roblox', desc: 'Sistema de tiro em primeira pessoa com armas', icon: Target },
-    { id: 'simulator', label: 'Simulator', engine: 'roblox', desc: 'Framework de clicker/simulator com rebirth', icon: MousePointer },
-    { id: 'tower_defense', label: 'Tower Defense', engine: 'roblox', desc: 'Torres, inimigos, waves e economia', icon: Shield },
-    { id: 'platformer_2d', label: '2D Platformer', engine: 'unity', desc: 'Movimento, pulo, inimigos, collectibles', icon: Laptop },
-    { id: 'top_down_rpg', label: 'Top-Down RPG', engine: 'godot', desc: 'Tilemaps, diálogos, inventário, quests', icon: Smartphone },
-    { id: 'multiplayer_lobby', label: 'Multiplayer Lobby', engine: 'web', desc: 'Matchmaking, salas, chat, sincronização', icon: Users },
-  ];
-
   return (
-    <div className="flex flex-col h-full bg-bg">
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 bg-bg-elev border-b border-border shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-600 to-purple-700 flex items-center justify-center text-white font-bold">◇</div>
-          <div>
-            <h2 className="font-bold text-text">Game Development Studio</h2>
-            <p className="text-[11px] text-text-muted">Geração de sistemas, projeto Rojo, templates e validação Luau</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 text-[10px]">
-          <span className={`px-2 py-0.5 rounded-full ${selectedEngine === 'roblox' ? 'bg-purple/15 text-purple' : 'bg-text-dim/15 text-text-dim'}`}>Luau (Roblox)</span>
-          <span className={`px-2 py-0.5 rounded-full ${selectedEngine === 'unity' ? 'bg-purple/15 text-purple' : 'bg-text-dim/15 text-text-dim'}`}>C# (Unity)</span>
-          <span className={`px-2 py-0.5 rounded-full ${selectedEngine === 'godot' ? 'bg-purple/15 text-purple' : 'bg-text-dim/15 text-text-dim'}`}>GDScript (Godot)</span>
-          <span className={`px-2 py-0.5 rounded-full ${selectedEngine === 'unreal' ? 'bg-purple/15 text-purple' : 'bg-text-dim/15 text-text-dim'}`}>C++ (Unreal)</span>
-          <span className={`px-2 py-0.5 rounded-full ${selectedEngine === 'web' ? 'bg-purple/15 text-purple' : 'bg-text-dim/15 text-text-dim'}`}>JS (Web)</span>
-        </div>
+    <div className="h-full w-full flex flex-col bg-bg-deep">
+      <div className="p-4 border-b border-border-default bg-bg-elevated shrink-0">
+        <h2 className="font-bold text-text-primary">Game Engine Studio</h2>
       </div>
-
-      {/* Engine Selector */}
-      <div className="px-4 py-2 bg-bg-elev/50 border-b border-border shrink-0">
-        <div className="flex gap-2 overflow-x-auto">
-          {Object.entries(engines).map(([id, eng]: [string, any]) => (
-            <button
-              key={id}
-              onClick={() => setSelectedEngine(id)}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${selectedEngine === id ? 'bg-purple-600/20 text-purple-300 border border-purple-500/30' : 'text-text-muted hover:text-text hover:bg-panel'}`}
-            >
-              {id === 'roblox' && <Monitor size={16} />}
-              {id === 'unity' && <Triangle size={16} />}
-              {id === 'godot' && <Gem size={16} />}
-              {id === 'unreal' && <Cpu size={16} />}
-              {id === 'web' && <Globe size={16} />}
-              {eng.name}
-              {eng.status === 'verified' && <span className="px-1.5 py-0.5 bg-emerald/15 text-emerald text-[9px] rounded">✓</span>}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Main Tabs */}
-      <div className="flex gap-0.5 px-3 py-2 bg-bg-elev/50 border-b border-border shrink-0 overflow-x-auto">
-        {[
-          { id: 'generate' as const, icon: <Zap size={16} />, label: 'Gerar Sistema' },
-          { id: 'templates' as const, icon: <Box size={16} />, label: 'Templates' },
-          { id: 'project' as const, icon: <FolderTree size={16} />, label: 'Projeto' },
-          { id: 'rojo' as const, icon: <Wrench size={16} />, label: 'Rojo Tools' },
-        ].map(t => (
-          <button
-            key={t.id}
-            onClick={() => setActiveTab(t.id)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${activeTab === t.id ? 'bg-purple-600/20 text-purple-300 border border-purple-500/30' : 'text-text-muted hover:text-text hover:bg-panel'}`}
-          >
-            {t.icon} {t.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Content */}
-      <div className="flex-1 overflow-auto p-4">
-        {activeTab === 'generate' && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 h-full">
-            {/* Engine Cards */}
-            <div className="lg:col-span-1">
-              <h3 className="font-bold text-text mb-3">Engines & Sistemas</h3>
-              <div className="grid grid-cols-1 gap-3 max-h-[calc(100vh-300px)] overflow-auto">
-                {engineCards}
-              </div>
-            </div>
-
-            {/* Code Editor */}
-            <div className="lg:col-span-2 flex flex-col">
-              {selectedSystem ? (
-                <div className="flex-1 flex flex-col bg-panel border border-border rounded-xl overflow-hidden">
-                  <div className="flex items-center justify-between px-4 py-3 bg-bg-elev border-b border-border shrink-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-text">{selectedSystem.charAt(0).toUpperCase() + selectedSystem.slice(1)}</span>
-                      <span className={`text-[11px] px-2 py-0.5 rounded bg-purple/15 text-purple`}>{selectedEngine === 'roblox' ? '.luau' : selectedEngine === 'unity' ? '.cs' : selectedEngine === 'godot' ? '.gd' : selectedEngine === 'unreal' ? '.cpp' : '.js'}</span>
-                    </div>
-                    <div className="flex gap-2">
-                      <button onClick={validateCode} disabled={validating} className="btn-sm btn-secondary">
-                        {validating ? <span className="flex items-center gap-1"><div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" /> Validando...</span> : <><Check size={14} className="mr-1" /> Validar ({selectedEngine === 'roblox' ? 'luau-analyze' : 'compiler'})</>}
-                      </button>
-                      <button onClick={saveToFile} className="btn-sm btn-primary"><Download size={14} className="mr-1" /> Salvar no Projeto</button>
-                    </div>
-                  </div>
-                  {validationResult && (
-                    <div className={`px-4 py-2 text-[11px] border-b border-border ${validationResult.valid ? 'bg-emerald/10 text-emerald' : 'bg-rose/10 text-rose'}`}>
-                      {validationResult.valid ? '✓ Código válido' : '✗ Erro: ' + (validationResult.error || validationResult.message || 'desconhecido')}
-                      {validationResult.warnings && validationResult.warnings.length > 0 && (
-                        <div className="mt-1 text-xs">
-                          {validationResult.warnings.map((w: string, i: number) => <div key={i}>⚠ {w}</div>)}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  <div className="flex-1 p-4 overflow-auto">
-                    <textarea
-                      ref={editorRef}
-                      value={generatedCode}
-                      onChange={e => setGeneratedCode(e.target.value)}
-                      className="w-full h-full bg-bg border border-border rounded-lg p-3 font-mono text-[12px] text-text outline-none focus:border-purple-500 resize-none"
-                      spellCheck={false}
-                      placeholder={generatedCode.startsWith('Erro:') ? '' : 'Selecione um sistema acima para gerar o código...'}
-                    />
-                  </div>
-                </div>
-              ) : (
-                <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim bg-panel border border-border rounded-xl">
-                  <Zap size={48} className="opacity-30" />
-                  <p>Selecione um sistema no painel à esquerda</p>
-                  <p className="text-xs">Ou escolha um template na aba Templates</p>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {activeTab === 'templates' && (
-          <div className="h-full">
-            <h3 className="font-bold text-text mb-4">Templates de Projeto</h3>
-            <p className="text-text-muted mb-4">Templates prontos para acelerar o desenvolvimento</p>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {templates.map(t => {
-                    const Icon = t.icon;
-                    return (
-                      <button
-                        key={t.id}
-                        onClick={() => { setSelectedEngine(t.engine); generateSystem(t.id, t.engine); setActiveTab('generate'); }}
-                        className="bg-panel border border-border rounded-xl p-4 hover:border-purple-500/50 hover:bg-panel transition-colors h-full flex flex-col"
-                      >
-                        <div className="flex items-center gap-3 mb-3">
-                          <div className="w-12 h-12 rounded-xl bg-purple-600/20 flex items-center justify-center text-purple-400"><Icon size={20} /></div>
-                          <div>
-                            <h4 className="font-bold text-text">{t.label}</h4>
-                            <span className="text-[10px] px-2 py-0.5 rounded bg-purple/15 text-purple">{t.engine.toUpperCase()}</span>
-                          </div>
-                        </div>
-                        <p className="text-sm text-text-muted flex-1">{t.desc}</p>
-                        <div className="mt-3 pt-3 border-t border-border">
-                          <span className="btn-sm btn-primary w-full"><Zap size={12} className="mr-1" /> Gerar Este Template</span>
-                        </div>
-                      </button>
-                    );
-                  })}
-            </div>
-          </div>
-        )}
-
-        {activeTab === 'project' && (
-          <div className="h-full">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-bold text-text">Estrutura do Projeto</h3>
-              <button onClick={loadProjectStructure} className="btn-sm btn-secondary"><RefreshCw size={14} className="mr-1" /> Atualizar</button>
-            </div>
-            {projectStructure ? (
-              <div className="bg-panel border border-border rounded-xl overflow-hidden">
-                <ProjectTree structure={projectStructure} />
-              </div>
-            ) : (
-              <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim bg-panel border border-border rounded-xl">
-                <FolderTree size={48} className="opacity-30" />
-                <p>Nenhum projeto encontrado</p>
-                <p className="text-xs">Crie um projeto Rojo na aba Rojo Tools ou salve arquivos</p>
-              </div>
-            )}
-          </div>
-        )}
-
-        {activeTab === 'rojo' && (
-          <div className="h-full grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {/* Rojo Status */}
-            <div className="bg-panel border border-border rounded-xl p-4">
-              <h3 className="font-bold text-text mb-4 flex items-center gap-2"><Wrench size={18} className="text-purple" /> Status do Rojo</h3>
-              <div className="space-y-3">
-                <div className="flex items-center justify-between p-3 bg-bg border border-border rounded-lg">
-                  <div className="flex items-center gap-2">
-                    <span className={`w-3 h-3 rounded-full ${rojoStatus?.installed ? 'bg-emerald' : 'bg-rose'}`} />
-                    <span className="font-medium text-text">Rojo CLI</span>
-                  </div>
-                  <span className={`text-[11px] font-mono ${rojoStatus?.installed ? 'text-emerald' : 'text-rose'}`}>
-                    {rojoStatus?.installed ? `v${rojoStatus.version || 'instalado'}` : 'Não instalado'}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between p-3 bg-bg border border-border rounded-lg">
-                  <div className="flex items-center gap-2">
-                    <span className={`w-3 h-3 rounded-full ${rojoStatus?.projectExists ? 'bg-emerald' : 'bg-amber'}`} />
-                    <span className="font-medium text-text">Projeto Rojo</span>
-                  </div>
-                  <span className={`text-[11px] font-mono ${rojoStatus?.projectExists ? 'text-emerald' : 'text-amber'}`}>
-                    {rojoStatus?.projectExists ? 'default.project.json encontrado' : 'Não inicializado'}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between p-3 bg-bg border border-border rounded-lg">
-                  <div className="flex items-center gap-2">
-                    <span className={`w-3 h-3 rounded-full ${rojoStatus?.serveRunning ? 'bg-emerald animate-pulse' : 'bg-text-dim'}`} />
-                    <span className="font-medium text-text">Rojo Serve</span>
-                  </div>
-                  <span className={`text-[11px] font-mono ${rojoStatus?.serveRunning ? 'text-emerald' : 'text-text-dim'}`}>
-                    {rojoStatus?.serveRunning ? `Rodando na porta ${rojoStatus.servePort || 34872}` : 'Parado'}
-                  </span>
-                </div>
-                {rojoStatus?.lastBuild && (
-                  <div className="p-3 bg-bg border border-border rounded-lg">
-                    <div className="font-medium text-text mb-1">Último Build</div>
-                    <div className="text-[11px] text-text-muted">
-                      {new Date(rojoStatus.lastBuild).toLocaleString('pt-BR')} • {rojoStatus.buildSuccess ? 'Sucesso' : 'Falhou'}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Rojo Actions */}
-            <div className="bg-panel border border-border rounded-xl p-4">
-              <h3 className="font-bold text-text mb-4 flex items-center gap-2"><Terminal size={18} className="text-purple" /> Ações Rojo</h3>
-              <div className="space-y-3">
-                <button onClick={createRojoProject} disabled={rojoStatus?.projectExists} className="w-full btn-primary py-3"><Wrench size={16} className="mr-1" /> Inicializar Projeto Rojo</button>
-                <button onClick={runRojoBuild} disabled={!rojoStatus?.projectExists} className="w-full btn-secondary py-3"><Box size={16} className="mr-1" /> Build (rojo build)</button>
-                <button onClick={runRojoServe} disabled={!rojoStatus?.projectExists || rojoStatus?.serveRunning} className="w-full btn-secondary py-3"><Play size={16} className="mr-1" /> Serve (rojo serve)</button>
-                {rojoStatus?.serveRunning && (
-                  <button onClick={() => {}} disabled className="w-full btn-danger py-3"><Square size={16} className="mr-1" /> Parar Serve</button>
-                )}
-              </div>
-              <div className="mt-6 p-3 bg-bg border border-border rounded-lg">
-                <h4 className="font-medium text-text mb-2">default.project.json</h4>
-                <pre className="text-[10px] text-text-muted overflow-auto max-h-64">{rojoStatus?.projectConfig ? JSON.stringify(rojoStatus.projectConfig, null, 2) : 'Execute "Inicializar Projeto Rojo" para criar'}</pre>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
+      <div className="flex-1 flex-center text-text-muted">Game Engine em desenvolvimento</div>
     </div>
   );
 }
 
-function ProjectTree({ structure }: { structure: any }) {
-  const renderNode = (node: any, depth: number = 0) => {
-    if (!node) return null;
-    const isDir = node.type === 'directory';
-    const hasChildren = node.children && node.children.length > 0;
-    
-    return (
-      <div key={node.path} className="select-none">
-        <div className="flex items-center gap-1 px-2 py-1" style={{ paddingLeft: `${depth * 16 + 8}px` }}>
-          {hasChildren && (
-            <span className="text-text-dim cursor-pointer select-none" style={{ width: '16px', display: 'inline-block' }}>
-              {node.expanded ? '▼' : '▶'}
-            </span>
-          )}
-          {!hasChildren && <span style={{ width: '16px', display: 'inline-block' }} />}
-          <span className={`text-[11px] ${isDir ? 'text-purple' : 'text-text'} font-mono`}>
-            {isDir ? <FolderTree size={14} /> : node.ext === '.luau' ? <FileCode size={14} /> : node.ext === '.json' ? <FileText size={14} /> : <FileCode size={14} />}
-            {node.name}
-          </span>
-        </div>
-        {hasChildren && node.expanded && (
-          <div>{node.children.map((c: any) => renderNode(c, depth + 1))}</div>
-        )}
-      </div>
-    );
-  };
-
-  return <div className="p-4 font-mono text-[11px] max-h-[calc(100vh-300px)] overflow-auto">{renderNode(structure)}</div>;
-}
-
+// ============================================
+// Autonomous View
+// ============================================
 export function AutonomousView() {
-  const [tasks, setTasks] = useState<any[]>([]);
-  const [autonomyLevel, setAutonomyLevel] = useState<string>('HIGH');
-  const [approvals, setApprovals] = useState<any[]>([]);
-  const [memory, setMemory] = useState<any>(null);
-  const [agentPool, setAgentPool] = useState<any[]>([]);
-  const [recovery, setRecovery] = useState<any>(null);
-  const [loading, setLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState<'tasks' | 'autonomy' | 'approvals' | 'memory' | 'recovery'>('tasks');
-
-  useEffect(() => {
-    loadAll();
-    const id = setInterval(loadAll, 5000);
-    return () => clearInterval(id);
-  }, []);
-
-  const loadAll = async () => {
-    try {
-      const [t, a, m, p, r] = await Promise.all([
-        api<any>('/api/tasks').catch(() => ({})),
-        api<any>('/api/autonomy').catch(() => ({})),
-        api<any>('/api/shared-memory').catch(() => ({})),
-        api<any>('/api/agents/pool').catch(() => ({})),
-        api<any>('/api/tasks/recovery').catch(() => ({}))
-      ]);
-      setTasks(t.tasks || []);
-      setAutonomyLevel(a.level || 'HIGH');
-      setMemory(m.memory || null);
-      setAgentPool(p.agents || []);
-      setRecovery(r);
-    } catch {}
-  };
-
-  const setAutonomy = async (level: string) => {
-    setLoading(true);
-    try {
-      await api('/api/autonomy', { method: 'POST', body: JSON.stringify({ level }) });
-      setAutonomyLevel(level);
-    } catch (err: any) {
-      alert('Erro: ' + (err?.message || String(err)));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const recoverTasks = async () => {
-    setLoading(true);
-    try {
-      const res = await api<any>('/api/tasks/recover', { method: 'POST' });
-      setRecovery(res);
-      loadAll();
-    } catch (err: any) {
-      alert('Erro: ' + (err?.message || String(err)));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const approveTask = async (approvalId: string, approved: boolean) => {
-    try {
-      await api(`/api/approvals/${approvalId}`, { method: 'POST', body: JSON.stringify({ approved }) });
-      setApprovals(prev => prev.filter(a => a.id !== approvalId));
-    } catch (err: any) {
-      alert('Erro: ' + (err?.message || String(err)));
-    }
-  };
-
-  const pauseExecution = async () => {
-    try {
-      await api('/api/tasks/pause', { method: 'POST' });
-      loadAll();
-    } catch (err: any) {
-      alert('Erro: ' + (err?.message || String(err)));
-    }
-  };
-
-  const resumeExecution = async () => {
-    try {
-      await api('/api/tasks/resume', { method: 'POST' });
-      loadAll();
-    } catch (err: any) {
-      alert('Erro: ' + (err?.message || String(err)));
-    }
-  };
-
-  const stopExecution = async () => {
-    try {
-      await api('/api/stop', { method: 'POST' });
-      loadAll();
-    } catch (err: any) {
-      alert('Erro: ' + (err?.message || String(err)));
-    }
-  };
-
-  const tabs = [
-    { id: 'tasks' as const, label: 'Fila de Tarefas', icon: <ListChecks size={16} /> },
-    { id: 'autonomy' as const, label: 'Nível de Autonomia', icon: <Brain size={16} /> },
-    { id: 'approvals' as const, label: 'Aprovações Pendentes', icon: <AlertCircle size={16} /> },
-    { id: 'memory' as const, label: 'Memória Compartilhada', icon: <Database size={16} /> },
-    { id: 'recovery' as const, label: 'Recuperação', icon: <RotateCcw size={16} /> },
-  ];
-
   return (
-    <div className="flex flex-col h-full bg-bg">
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 bg-bg-elev border-b border-border shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-600 to-purple-700 flex items-center justify-center text-white font-bold">
-            <Brain size={20} />
-          </div>
-          <div>
-            <h2 className="font-bold text-text">Inteligência Autônoma</h2>
-            <p className="text-[11px] text-text-muted">Fila de tarefas, nível de autonomia, aprovações e recuperação</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono ${
-            autonomyLevel === 'HIGH' ? 'bg-emerald/15 text-emerald' :
-            autonomyLevel === 'BALANCED' ? 'bg-amber/15 text-amber' :
-            'bg-rose/15 text-rose'
-          }`}>
-            {autonomyLevel}
-          </span>
-        </div>
+    <div className="h-full w-full flex flex-col bg-bg-deep">
+      <div className="p-4 border-b border-border-default bg-bg-elevated shrink-0">
+        <h2 className="font-bold text-text-primary">Autônomo Multi-Agente</h2>
       </div>
+      <div className="flex-1 flex-center text-text-muted">Autônomo em desenvolvimento</div>
+    </div>
+  );
+}
 
-      {/* Tabs */}
-      <div className="flex gap-0.5 px-3 py-2 bg-bg-elev/50 border-b border-border shrink-0 overflow-x-auto">
-        {tabs.map(t => (
-          <button
-            key={t.id}
-            onClick={() => setActiveTab(t.id)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
-              activeTab === t.id
-                ? 'bg-purple-600/20 text-purple-300 border border-purple-500/30'
-                : 'text-text-muted hover:text-text hover:bg-panel'
-            }`}
-          >
-            {t.icon} {t.label}
-          </button>
-        ))}
+// ============================================
+// Creative Studio View (alias)
+// ============================================
+export function CreativeStudioView() {
+  return <StudioView />;
+}
+
+// ============================================
+// Execution Plan View
+// ============================================
+export function ExecutionPlanView({ tasks, agents }: { tasks: any[]; agents: any[] }) {
+  return (
+    <div className="h-full w-full flex flex-col bg-bg-deep">
+      <div className="p-4 border-b border-border-default bg-bg-elevated shrink-0">
+        <h2 className="font-bold text-text-primary">Plano de Execução</h2>
       </div>
-
-      {/* Content */}
       <div className="flex-1 overflow-auto p-4">
-        {activeTab === 'tasks' && (
-          <TaskQueueView tasks={tasks} onPause={pauseExecution} onResume={resumeExecution} onStop={stopExecution} />
-        )}
-        {activeTab === 'autonomy' && (
-          <AutonomyLevelView level={autonomyLevel} onChange={setAutonomy} loading={loading} />
-        )}
-        {activeTab === 'approvals' && (
-          <ApprovalsView approvals={approvals} onApprove={approveTask} />
-        )}
-        {activeTab === 'memory' && (
-          <SharedMemoryView memory={memory} agentPool={agentPool} />
-        )}
-        {activeTab === 'recovery' && (
-          <RecoveryView recovery={recovery} onRecover={recoverTasks} />
-        )}
-      </div>
-    </div>
-  );
-}
-
-function TaskQueueView({ tasks, onPause, onResume, onStop }: { tasks: any[]; onPause: () => void; onResume: () => void; onStop: () => void }) {
-  const statusColors: Record<string, string> = {
-    pending: 'text-text-dim',
-    running: 'text-amber',
-    completed: 'text-emerald',
-    failed: 'text-rose',
-    interrupted: 'text-amber',
-    blocked: 'text-rose',
-    cancelled: 'text-text-dim'
-  };
-
-  const statusIcons: Record<string, React.ReactNode> = {
-    pending: <Circle size={12} className="text-text-dim" />,
-    running: <Loader2 size={12} className="text-amber animate-spin" />,
-    completed: <CheckCircle size={12} className="text-emerald" />,
-    failed: <XCircle size={12} className="text-rose" />,
-    interrupted: <Pause size={12} className="text-amber" />,
-    blocked: <AlertCircle size={12} className="text-rose" />,
-    cancelled: <Slash size={12} className="text-text-dim" />
-  };
-
-  if (tasks.length === 0) {
-    return (
-      <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim bg-panel border border-border rounded-xl">
-        <ListChecks size={48} className="opacity-30" />
-        <p>Nenhuma tarefa na fila</p>
-        <p className="text-xs">As tarefas aparecerão aqui quando o pipeline for executado</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex flex-col h-full">
-      {/* Controls */}
-      <div className="flex gap-2 mb-4">
-        <button onClick={onPause} className="btn-sm btn-secondary"><Pause size={14} className="mr-1" /> Pausar</button>
-        <button onClick={onResume} className="btn-sm btn-secondary"><Play size={14} className="mr-1" /> Retomar</button>
-        <button onClick={onStop} className="btn-sm btn-danger"><Square size={14} className="mr-1" /> Parar</button>
-      </div>
-
-      {/* Task List */}
-      <div className="bg-panel border border-border rounded-lg overflow-hidden">
-        <div className="grid grid-cols-[80px_1fr_100px_100px_120px] gap-2 px-3 py-2 bg-bg-elev border-b border-border text-[10px] font-bold text-text-muted">
-          <span>Status</span>
-          <span>Título / Descrição</span>
-          <span>Agente</span>
-          <span>Prioridade</span>
-          <span>Ações</span>
-        </div>
-        <div className="max-h-[500px] overflow-auto">
-          {tasks.map(t => (
-            <div key={t.id} className="grid grid-cols-[80px_1fr_100px_100px_120px] gap-2 px-3 py-2 border-b border-border/30 hover:bg-bg-elev/50">
-              <div className="flex items-center gap-2">
-                {statusIcons[t.status] || <Circle size={12} className="text-text-dim" />}
-                <span className={statusColors[t.status] || 'text-text-dim'} font-mono text-sm>{t.status}</span>
-              </div>
-              <div className="flex flex-col min-w-0">
-                <span className="font-medium text-text truncate">{t.title}</span>
-                {t.description && <span className="text-[11px] text-text-muted truncate">{t.description}</span>}
-              </div>
-              <span className="text-[11px] text-text-muted font-mono">{t.agent}</span>
-              <span className="text-[11px] text-text-muted font-mono">P{t.priority}</span>
-              <div className="flex gap-1">
-                {t.status === 'interrupted' && (
-                  <button className="btn-sm btn-secondary px-2" title="Retomar"><RotateCcw size={12} /></button>
-                )}
-                {t.status === 'failed' && t.attempts < t.maxAttempts && (
-                  <button className="btn-sm btn-secondary px-2" title="Retry"><RefreshCw size={12} /></button>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function AutonomyLevelView({ level, onChange, loading }: { level: string; onChange: (l: string) => void; loading: boolean }) {
-  const levels = [
-    { id: 'RESTRICTED', label: 'Restrito', desc: 'Exige aprovação para qualquer ação', icon: <Shield size={24} />, color: 'bg-rose/15 text-rose' },
-    { id: 'BALANCED', label: 'Balanceado', desc: 'Executa análise; pede aprovação para push/deploy', icon: <Scale size={24} />, color: 'bg-amber/15 text-amber' },
-    { id: 'HIGH', label: 'Alto', desc: 'Executa pipeline completo automaticamente (padrão)', icon: <Zap size={24} />, color: 'bg-emerald/15 text-emerald' },
-  ];
-
-  return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-      {levels.map(l => (
-        <button
-          key={l.id}
-          onClick={() => onChange(l.id)}
-          disabled={loading}
-          className={`p-6 bg-panel border border-border rounded-xl text-left transition-all ${level === l.id ? 'ring-2 ring-purple-500 bg-purple-600/10' : 'hover:border-purple-500/50'}`}
-        >
-          <div className={`w-12 h-12 rounded-xl flex items-center justify-center mb-4 ${l.color}`}>{l.icon}</div>
-          <h3 className="font-bold text-lg text-text mb-1">{l.label}</h3>
-          <p className="text-sm text-text-muted">{l.desc}</p>
-          {level === l.id && <div className="mt-3 text-sm text-purple-400 font-medium">✓ Ativo</div>}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function ApprovalsView({ approvals, onApprove }: { approvals: any[]; onApprove: (id: string, approved: boolean) => void }) {
-  if (approvals.length === 0) {
-    return (
-      <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim bg-panel border border-border rounded-xl">
-        <AlertCircle size={48} className="opacity-30" />
-        <p>Nenhuma aprovação pendente</p>
-        <p className="text-xs">Aprovações aparecerão aqui quando necessárias</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-3">
-      {approvals.map(a => (
-        <div key={a.id} className="bg-panel border border-border rounded-lg p-4">
-          <div className="flex justify-between items-start mb-2">
-            <div>
-              <span className="font-bold text-text">{a.action}</span>
-              <span className="ml-2 text-[10px] px-2 py-0.5 rounded bg-amber/15 text-amber">Pendente</span>
-            </div>
-            <span className="text-[10px] text-text-dim">#{a.id.slice(-8)}</span>
-          </div>
-          <div className="text-sm text-text-muted mb-3 font-mono">{JSON.stringify(a.metadata).slice(0, 200)}</div>
-          <div className="flex gap-2 justify-end">
-            <button onClick={() => onApprove(a.id, false)} className="btn-sm btn-danger"><X size={14} className="mr-1" /> Rejeitar</button>
-            <button onClick={() => onApprove(a.id, true)} className="btn-sm btn-primary"><Check size={14} className="mr-1" /> Aprovar</button>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function SharedMemoryView({ memory, agentPool }: { memory: any; agentPool: any[] }) {
-  return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <div className="bg-panel border border-border rounded-xl p-4">
-        <h3 className="font-bold text-text mb-3 flex items-center gap-2"><Database size={18} className="text-purple" /> Memória Compartilhada</h3>
-        {memory ? (
-          <div className="space-y-3 text-sm">
-            <div className="flex justify-between"><span className="text-text-muted">Projetos</span><span className="font-bold font-mono text-text">{memory.projects || 0}</span></div>
-            <div className="flex justify-between"><span className="text-text-muted">Decisões</span><span className="font-bold font-mono text-text">{memory.decisions || 0}</span></div>
-            <div className="flex justify-between"><span className="text-text-muted">Erros/Soluções</span><span className="font-bold font-mono text-text">{memory.errors || 0}</span></div>
-            <div className="flex justify-between"><span className="text-text-muted">Tarefas Pendentes</span><span className="font-bold font-mono text-text">{memory.pendingTasks || 0}</span></div>
-            <div className="flex justify-between"><span className="text-text-muted">Histórico de Conv.</span><span className="font-bold font-mono text-text">{memory.conversationHistory || 0}</span></div>
+        {tasks.length === 0 ? (
+          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim">
+            <ZapIcon size={48} className="opacity-30" />
+            <p>Nenhuma tarefa registrada</p>
+            <p className="text-xs">Execute uma tarefa para ver o plano aqui</p>
           </div>
         ) : (
-          <p className="text-text-dim">Carregando...</p>
-        )}
-      </div>
-      <div className="bg-panel border border-border rounded-xl p-4">
-        <h3 className="font-bold text-text mb-3 flex items-center gap-2"><Users size={18} className="text-purple" /> Pool de Agentes</h3>
-        {agentPool.length > 0 ? (
-          <div className="space-y-2">
-            {agentPool.map((a: any) => (
-              <div key={a.id || a.name} className="flex items-center justify-between p-2 bg-bg border border-border rounded-lg">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-purple/10 flex items-center justify-center text-purple"><Bot size={16} /></div>
-                  <div>
-                    <span className="font-medium text-text">{a.name}</span>
-                    <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-emerald/15 text-emerald">{a.status || 'idle'}</span>
-                  </div>
+          <div className="space-y-3">
+            {tasks.map((task, i) => (
+              <div key={i} className="bg-bg-panel border border-border-default rounded-lg p-4">
+                <div className="flex items-center gap-3 mb-2">
+                  <span className={`badge ${isActive(task.status) ? 'badge-running' : task.status === 'completed' || task.status === 'success' || task.status === 'done' ? 'badge-success' : task.status === 'error' || task.status === 'failed' ? 'badge-error' : 'badge-neutral'}`}>
+                    {getStatusLabel(task.status)}
+                  </span>
+                  <h3 className="font-semibold text-text-primary">{task.label || task.currentStep || 'Tarefa'}</h3>
+                  <span className="ml-auto text-text-muted text-sm">{task.agent || '—'}</span>
                 </div>
-                <span className="text-[11px] text-text-dim font-mono">Tarefas: {a.tasksCompleted || 0}</span>
+                <div className="text-sm text-text-muted mb-3">{task.currentStep || 'Aguardando...'}</div>
+                {typeof task.progress === 'number' && (
+                  <div className="h-2 bg-bg-elevated rounded-full overflow-hidden">
+                    <div className="h-full bg-purple-500 rounded-full transition-all" style={{ width: `${Math.max(0, Math.min(100, task.progress))}%` }} />
+                  </div>
+                )}
               </div>
             ))}
           </div>
-        ) : (
-          <p className="text-text-dim">Nenhum agente no pool</p>
         )}
       </div>
     </div>
   );
 }
 
-function RecoveryView({ recovery, onRecover }: { recovery: any; onRecover: () => void }) {
+// ============================================
+// Models View
+// ============================================
+export function ModelsView() {
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <div className="bg-panel border border-border rounded-xl p-6 text-center">
-        <h3 className="font-bold text-text mb-2 flex items-center justify-center gap-2"><RotateCcw size={20} className="text-purple" /> Recuperação de Tarefas</h3>
-        <p className="text-text-muted mb-6">Restaura tarefas interrompidas por reinício do processo. Tarefas "running" viram "interrupted" e podem ser retomadas.</p>
-        <button onClick={onRecover} className="btn-primary w-full max-w-xs"><RotateCcw size={16} className="mr-1" /> Recuperar Tarefas Interrompidas</button>
-        {recovery && (
-          <div className="mt-4 p-4 bg-bg border border-border rounded-lg text-left text-sm">
-            <div className="flex justify-between mb-1"><span className="text-text-muted">Marcadas como interrupted</span><span className="font-mono text-text">{recovery.markedInterrupted?.length || 0}</span></div>
-            <div className="flex justify-between mb-1"><span className="text-text-muted">Retomadas</span><span className="font-mono text-text">{recovery.resumedTaskIds?.length || 0}</span></div>
-            <div className="flex justify-between"><span className="text-text-muted">Fila atual</span><span className="font-mono text-text">{recovery.queue?.length || 0}</span></div>
-          </div>
-        )}
+    <div className="h-full w-full flex flex-col bg-bg-deep">
+      <div className="p-4 border-b border-border-default bg-bg-elevated shrink-0">
+        <h2 className="font-bold text-text-primary">Modelos de IA</h2>
       </div>
-      <div className="bg-panel border border-border rounded-xl p-4">
-        <h3 className="font-bold text-text mb-3 flex items-center gap-2"><History size={18} className="text-purple" /> Relatório de Recuperação</h3>
-        <pre className="text-[10px] text-text-muted bg-bg border border-border rounded p-3 max-h-80 overflow-auto">{JSON.stringify(recovery?.report || {}, null, 2)}</pre>
+      <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim">
+        <Brain size={48} className="opacity-30" />
+        <p>Gerenciamento de modelos em desenvolvimento</p>
+        <p className="text-xs">Configure provedores e modelos nas configurações</p>
       </div>
     </div>
   );

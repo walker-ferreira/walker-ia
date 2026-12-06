@@ -1,4 +1,5 @@
 export interface Agent {
+  id: string;
   name: string;
   role: string;
   status: string;
@@ -7,6 +8,8 @@ export interface Agent {
 }
 
 export interface Task {
+  id: string;
+  agent?: string;
   status: string;
   currentStep?: string;
   label?: string;

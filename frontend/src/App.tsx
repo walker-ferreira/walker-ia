@@ -123,10 +123,10 @@ export default function App() {
     setLayout(newLayout);
     switch (newLayout) {
       case 'chat':
-        setExplorerW(240); setAgentsW(300); setBottomH(200); setLeftTab('conv'); if (activeSession) setView('chat'); else void newSession();
+        setExplorerW(240); setAgentsW(300); setBottomH(200); setShowExplorer(true); setShowBottom(false); setLeftTab('conv'); if (activeSession) setView('chat'); else void newSession();
         break;
       case 'dev':
-        setExplorerW(280); setAgentsW(320); setBottomH(300); setLeftTab('files'); setView('editor');
+        setExplorerW(240); setAgentsW(280); setBottomH(240); setShowExplorer(true); setShowAgents(true); setShowBottom(true); setLeftTab('files'); setView('editor');
         break;
       case 'multiagent':
         setExplorerW(200); setAgentsW(400); setBottomH(250); setLeftTab('agents'); setView('autonomous');
@@ -303,7 +303,7 @@ export default function App() {
       />
       <ProjectPermissions key={project} project={project} onWriteChange={setWriteAllowed} />
       {sessionError && <div role="alert" className="p-3 text-rose-400 bg-panel">{sessionError} <button className="ml-3 underline" onClick={()=>setSessionError('')}>Fechar</button></div>}
-      <div className="flex flex-1 min-h-0 overflow-hidden">
+      <div className="studio-workspace flex flex-1 min-h-0 overflow-hidden">
         <Sidebar connected={connected}
           view={view as ViewId}
           onView={(v) => { if (v === 'chat' && !activeSession) { void newSession(); } else setView(v as ExtendedViewId); }}
@@ -322,22 +322,23 @@ export default function App() {
             {leftTab === 'agents' && <AgentsPanel agents={status.agents} tasks={status.tasks} />}
           </div>
         </div>
-        {showExplorer && <Splitter orientation="v" onDrag={dx => setExplorerW(w => clamp(w + dx, 200, 480))} />}
+        {showExplorer && <div className="hidden md:flex shrink-0"><Splitter orientation="v" onDrag={dx => setExplorerW(w => clamp(w + dx, 200, 480))} /></div>}
         <main className="premium-main flex-1 min-w-0 flex flex-col overflow-hidden">
           <div className="premium-workbar"><div className="premium-breadcrumb"><span>Workspace</span><span>/</span><strong>{view === "home" ? "Visão geral" : view === "chat" ? "Conversa" : view}</strong></div><div className="premium-panel-controls"><button title="Alternar explorador" aria-pressed={showExplorer} onClick={()=>setShowExplorer(v=>!v)}><FolderTree size={15}/><span>Arquivos</span></button><button title="Alternar agentes" aria-pressed={showAgents} onClick={()=>setShowAgents(v=>!v)}><Users size={15}/><span>Agentes</span></button><button title="Alternar terminal" aria-pressed={showBottom} onClick={()=>setShowBottom(v=>!v)}><Terminal size={15}/><span>Terminal</span></button><button title="Nova conversa" onClick={()=>void newSession()}><Plus size={15}/></button></div></div>
           <div className="flex-1 min-h-0 relative overflow-hidden">
             {renderView()}
           </div>
           {showBottom && <Splitter orientation="h" onDrag={dy => setBottomH(h => clamp(h - dy, 120, 480))} />}
-          <div style={{ height: showBottom ? bottomH : 0, display: showBottom ? undefined : "none" }} className="border-t border-border bg-bg-elev shrink-0 flex flex-col min-h-[120px] max-h-[480px]">
+          <div style={{ height: showBottom ? bottomH : 0, display: showBottom ? undefined : "none" }} className="studio-bottom-dock bg-bg-elev shrink-0 flex flex-col min-h-[120px] max-h-[480px]">
             {showBottom && <BottomPanel />}
           </div>
         </main>
+        {showAgents && <div className="hidden xl:flex shrink-0"><Splitter orientation="v" onDrag={dx => setAgentsW(w => clamp(w - dx, 260, 520))} /></div>}
         <div style={{ width: agentsW, display: showAgents ? undefined : "none" }} className="premium-agents hidden xl:flex flex-col border-l border-border shrink-0 min-w-[260px] max-w-[520px] bg-bg-elev/50">
           <AgentsPanel agents={status.agents} tasks={status.tasks} />
         </div>
-        {showAgents && <Splitter orientation="v" onDrag={dx => setAgentsW(w => clamp(w - dx, 260, 520))} />}
       </div>
+      <footer className="studio-statusbar"><span><span className={'connection-dot '+(connected===true?'connected':connected===false?'disconnected':'')}/>WALKER IA 9.0</span><span className="status-secondary">Projeto: {PROJECTS.find(p=>p.id===project)?.name||project}</span><span>Modo: {mode==='AUTOFREE'?'AUTO FREE':mode}</span><span className="status-secondary">Modelo: {model==='auto'?'Automático':model}</span><span className="status-grow"/><span>Agentes: {connected===true?(status.agents||[]).filter(a=>['running','working','busy'].includes(a.status)).length+'/'+(status.agents||[]).length:'—'}</span><span>Tarefas: {connected===true?(status.tasks||[]).filter(t=>t.status==='running').length:'—'}</span><span className="status-secondary">{connected===true?(status.running?'Em execução':'Conectado'):connected===false?'Offline':'Conectando'}</span></footer>
     </div>
   );
 }

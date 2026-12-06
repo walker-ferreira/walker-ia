@@ -434,10 +434,19 @@ export class MasterAgent extends BaseAgent {
         report.agentPoolDistribution = distribution;
         eventBus.emitEvent('agent_pool:distributed', { taskId, assignments: distribution.assignments.length });
 
+        // Create task-to-assignment map for provider/model routing
+        const assignmentMap = new Map();
+        for (const a of distribution.assignments) {
+          assignmentMap.set(a.taskId, { provider: a.provider, model: a.model });
+        }
+
         const executor = async (t) => {
+          // Get assigned provider/model for this task
+          const assignment = assignmentMap.get(t.id) || { provider: 'multi', model: 'auto' };
+          const taskContext = { ...t, assignedProvider: assignment.provider, assignedModel: assignment.model };
           if (t.agent === 'qa') {
             recordStep('Validação Estática e Testes de Integridade', 'TEST_AGENT', 'Verificando se arquivos atendem aos critérios de qualidade');
-            let testResult = await this.agents.test.runTests(contextBus);
+            let testResult = await this.agents.test.runTests(contextBus, taskContext);
 
             // FASE 4.6: Ciclo de autocorreção — se testes falharam, tenta curar
             if (testResult.failed > 0) {
@@ -450,7 +459,7 @@ export class MasterAgent extends BaseAgent {
               });
               // Reexecuta testes após cura
               if (healResult.healed || healResult.fixedFiles.length > 0) {
-                testResult = await this.agents.test.runTests(contextBus);
+                testResult = await this.agents.test.runTests(contextBus, taskContext);
               }
               // Registra correção malsucedida na memória (evita repetir)
               if (!healResult.healed) {
@@ -465,13 +474,13 @@ export class MasterAgent extends BaseAgent {
           }
           if (t.agent === 'security') {
             recordStep('Análise Estática e Auditoria de Segurança', 'REVIEW_AGENT', 'Escaneando arquivos por bugs e vulnerabilidades');
-            const reviewResult = await this.agents.review.reviewProject(contextBus);
+            const reviewResult = await this.agents.review.reviewProject(contextBus, taskContext);
             report.reviewSummary = reviewResult;
             return { review: reviewResult };
           }
           if (t.agent === 'architect') {
             recordStep('Arquitetura e Compatibilidade', 'ARCHITECT_AGENT', 'Verificando organização e dependências');
-            const archResult = await this.agents.review.reviewArchitecture(contextBus);
+            const archResult = await this.agents.review.reviewArchitecture(contextBus, taskContext);
             report.architectSummary = archResult;
             return { architect: archResult };
           }
@@ -479,7 +488,7 @@ export class MasterAgent extends BaseAgent {
             const reviewResult = report.reviewSummary;
             if (reviewResult && reviewResult.totalFindings > 0) {
               recordStep('Correção Automática de Falhas', 'FIX_AGENT', `Aplicando correções para ${reviewResult.totalFindings} apontamentos`);
-              const fixResult = await this.agents.fix.fixFindings(contextBus);
+              const fixResult = await this.agents.fix.fixFindings(contextBus, taskContext);
               report.fixesSummary = fixResult;
               memoryManager.recordErrorSolution({
                 error: `${reviewResult.totalFindings} apontamentos detectados em ${contextBus.projectName}`,

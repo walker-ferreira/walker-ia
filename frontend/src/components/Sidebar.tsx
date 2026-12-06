@@ -192,7 +192,7 @@ export default function Sidebar({
         <span className={`status-dot ${connected === true ? 'online' : connected === false ? 'offline' : 'idle'}`} style={{ width: '7px', height: '7px' }} />
         {!collapsed && (
           <span className="text-[10px] text-text-muted flex-1 truncate">
-            {connected === true ? 'Conectado' : connected === false ? 'Sem conexão' : 'Conectando'} · v9.0
+            {connected === true ? 'Conectado' : connected === false ? 'Sem conexão' : 'Conectando'} · v10.1
           </span>
         )}
       </div>

@@ -6,7 +6,7 @@ export class FixAgent extends BaseAgent {
     super('FIX_AGENT', 'Corretor Automático de Bugs e Vulnerabilidades');
   }
 
-  async fixFindings(contextBus) {
+  async fixFindings(contextBus, taskContext = {}) {
     return this.run('Corrigir Problemas Detectados', async () => {
       // Cria checkpoint antes das correções para permitir rollback se necessário
       contextBus.createCheckpoint('pre-fix');

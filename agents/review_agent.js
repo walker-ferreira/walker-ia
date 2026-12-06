@@ -1,14 +1,18 @@
 import { BaseAgent } from './base_agent.js';
 import { LuauAnalyzer } from '../roblox/luau_analyzer.js';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 
 export class ReviewAgent extends BaseAgent {
   constructor() {
     super('REVIEW_AGENT', 'Auditor de Código e Vulnerabilidades');
   }
 
-  async reviewProject(contextBus) {
+  async reviewProject(contextBus, taskContext = {}) {
+    const workspaceRoot = taskContext.workspaceRoot;
     return this.run('Revisar Projeto', async () => {
-      const allFiles = contextBus.getAllFiles();
+      // Read files from disk for real review, fallback to contextBus
+      const allFiles = await this.getFilesFromDisk(workspaceRoot, contextBus);
       const findings = [];
 
       for (const file of allFiles) {
@@ -55,12 +59,55 @@ export class ReviewAgent extends BaseAgent {
   }
 
   /**
+   * Get files from disk for real review, fallback to contextBus.
+   */
+  async getFilesFromDisk(workspaceRoot, contextBus) {
+    if (!workspaceRoot) {
+      return contextBus.getAllFiles();
+    }
+    
+    const files = [];
+    const walk = async (dir) => {
+      try {
+        const entries = await fs.readdir(dir, { withFileTypes: true });
+        for (const entry of entries) {
+          const fullPath = path.join(dir, entry.name);
+          if (entry.isDirectory()) {
+            // Skip node_modules, .git, .walker, generated, dist
+            if (!['node_modules', '.git', '.walker', 'generated', 'dist'].includes(entry.name)) {
+              await walk(fullPath);
+            }
+          } else if (entry.isFile()) {
+            const relPath = path.relative(workspaceRoot, fullPath);
+            // Only review code files
+            if (/\.(luau|lua|js|ts|tsx|jsx|py|json|md)$/i.test(entry.name)) {
+              try {
+                const content = await fs.readFile(fullPath, 'utf-8');
+                files.push({ path: relPath, content });
+              } catch {
+                // Ignore unreadable files
+              }
+            }
+          }
+        }
+      } catch {
+        // Fallback to contextBus
+        return contextBus.getAllFiles();
+      }
+    };
+    
+    await walk(workspaceRoot);
+    return files.length > 0 ? files : contextBus.getAllFiles();
+  }
+
+  /**
    * Revisão arquitetural: estrutura de pastas, dependências, organização.
    * Roda em paralelo com reviewProject para cobrir dimensões diferentes.
    */
-  async reviewArchitecture(contextBus) {
+  async reviewArchitecture(contextBus, taskContext = {}) {
+    const workspaceRoot = taskContext.workspaceRoot;
     return this.run('Revisão Arquitetural', async () => {
-      const allFiles = contextBus.getAllFiles();
+      const allFiles = await this.getFilesFromDisk(workspaceRoot, contextBus);
       const findings = [];
       const warnings = [];
 

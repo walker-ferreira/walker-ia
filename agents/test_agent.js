@@ -6,7 +6,7 @@ export class TestAgent extends BaseAgent {
     super('TEST_AGENT', 'Executor de Testes Automatizados e Validação');
   }
 
-  async runTests(contextBus) {
+  async runTests(contextBus, taskContext = {}) {
     return this.run('Executar Testes e Validações', async () => {
       const allFiles = contextBus.getAllFiles();
       const results = [];

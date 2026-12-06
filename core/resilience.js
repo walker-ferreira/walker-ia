@@ -3,6 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { eventBus } from './events.js';
+import { VERSION_LABEL } from './version.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -11,7 +12,7 @@ const CHECKPOINT_DIR = path.join(DATA_DIR, 'checkpoints');
 const TASKS_FILE = path.join(DATA_DIR, 'tasks_state.json');
 
 /**
- * Gerenciador de Resiliência e Sistema Antitravamento do WALKER IA 2.0.
+ * Gerenciador de Resiliência e Sistema Antitravamento do ${VERSION_LABEL}.
  * Responsável por checkpoints persistentes, controle de pausa/cancelamento,
  * fila de tarefas, detecção de loops, retries e telemetria real de CPU/RAM.
  */

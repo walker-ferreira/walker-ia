@@ -15,7 +15,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { ToolRegistry } from './tool_registry.js';
 import { synthesizeSpeech } from './multimodal.js';
-import { generate3DModel } from './creative_studio.js';
+import { generate3DModel, AssetManager } from './creative_studio.js';
 import { generateImage } from './creative_studio.js';
 import { computerUse, isEmergencyActive } from './computer_use.js';
 import { resolveWorkspaceRoot } from './workspace.js';
@@ -103,6 +103,10 @@ export async function executeTool(intent, workspaceRoot, options = {}) {
           if (!args.text) return { ok: false, error: 'texto ausente', tool, durationMs: Date.now() - startTime };
           const out = outPath(`tts_${Date.now()}.wav`, resolvedRoot);
           const r = synthesizeSpeech(args.text, out);
+          if (r.ok) {
+            const mgr = new AssetManager();
+            mgr.register({ path: r.out, category: 'audio', license: 'ai_generated', tags: ['walker', 'tts'] });
+          }
           result = { ok: true, tool, out, bytes: r.bytes, durationSec: r.durationSec };
           break;
         }
@@ -110,6 +114,10 @@ export async function executeTool(intent, workspaceRoot, options = {}) {
           if (isEmergencyActive()) return { ok: false, error: 'emergency stop ativo', tool, durationMs: Date.now() - startTime };
           const out = outPath(`screenshot_${Date.now()}.png`, resolvedRoot);
           const r = computerUse.screenshot(out);
+          if (r.ok) {
+            const mgr = new AssetManager();
+            mgr.register({ path: r.out, category: 'imagem', license: 'captura', tags: ['walker', 'screenshot'] });
+          }
           result = { ok: true, tool, out, ...r };
           break;
         }
@@ -136,13 +144,25 @@ export async function executeTool(intent, workspaceRoot, options = {}) {
           const shape = SHAPE_MAP[String(args.shape || 'cube').toLowerCase()] || 'cube';
           const out = outPath(`model_${shape}_${Date.now()}.obj`, resolvedRoot);
           const r = generate3DModel(shape, out);
-          result = { ok: true, tool, out, ...r };
+          if (r.ok) {
+            const mgr = new AssetManager();
+            mgr.register({ path: r.out, category: 'modelo_3d', license: 'procedural', tags: ['walker', 'procedural', shape] });
+            result = { ok: true, tool, out, ...r };
+          } else {
+            result = { ok: false, tool, error: r.reason, shape, out };
+          }
           break;
         }
         case 'image': {
           if (!args.prompt) return { ok: false, error: 'prompt ausente', tool, durationMs: Date.now() - startTime };
           const r = await generateImage(args.prompt, {});
-          result = { ok: true, tool, ...r };
+          if (r.ok) {
+            const mgr = new AssetManager();
+            mgr.register({ path: r.out, category: 'imagem', license: 'ai_generated', tags: ['walker', 'ai_generated'] });
+            result = { ok: true, tool, ...r };
+          } else {
+            result = { ok: false, tool, error: r.reason };
+          }
           break;
         }
         default:

@@ -10,12 +10,13 @@ import { resilienceManager } from './resilience.js';
 import { memoryManager } from './memory_manager.js';
 import { securityGuard } from './security_guard.js';
 import { toolsManager } from './tools_manager.js';
-import { authorizationManager } from './authorization.js';
+import { authorizationManager, resolveProjectId } from './authorization.js';
 import { PullRequestReviewer } from './pr_reviewer.js';
 import { classifyCommand, interpretCommand } from './command_interpreter.js';
 import { buildPlan } from './planner.js';
 import { resolveWorkspaceRoot } from './workspace.js';
 import { auditLogger } from './audit_logger.js';
+import { VERSION, VERSION_LABEL, getUserAgent } from './version.js';
 import path from 'node:path';
 import { decomposeCommand, resolveDependencies } from './task_decomposer.js';
 
@@ -240,6 +241,7 @@ export class NexusOrchestrator {
 
     const resolvedMode = this.router.resolveMode(mode, message);
     const workspaceRoot = resolveWorkspaceRoot(explicitWorkspace);
+    const canonicalProjectId = resolveProjectId(project);
 
     // Process attachments if provided
     let attachmentContext = '';
@@ -272,7 +274,7 @@ export class NexusOrchestrator {
       }
     }
 
-    const sid = sessionId || this.memory.createSession('Nova conversa', project);
+    const sid = sessionId || this.memory.createSession('Nova conversa', canonicalProjectId);
     const contextForSession = () => ({ ...this.memory.retrieveRelevantContext(message), recentMessages: this.memory.getSessionMessages(sid, 5) });
     
     // Extended tool permissions mapping (Fase 9.0)
@@ -291,8 +293,8 @@ export class NexusOrchestrator {
       github_create_branch: 'git:branch', github_create_pull_request: 'git:pr',
       // Test/Run tools
       run_tests: 'test:run', run_command: 'test:run',
-      // Creative tools (read-only equivalent)
-      tts: 'file:read', model3d: 'file:read', image: 'file:read'
+      // Creative tools (WRITE - they produce files)
+      tts: 'file:write', model3d: 'file:write', image: 'file:write'
     };
     
     const checkedTool = async (step, executor, stepIndex, totalSteps) => {
@@ -319,11 +321,11 @@ export class NexusOrchestrator {
       if (!permission) {
         result = { ok: false, tool: name, error: 'Ferramenta não autorizada neste fluxo de chat.', args: step.args };
       } else {
-        const grant = this.authorization.check(project, permission);
+        const grant = this.authorization.check(canonicalProjectId, permission);
         if (!grant.allowed) {
           result = { ok: false, tool: name, error: grant.reason, args: step.args };
         } else {
-          const autonomy = await this.autonomyManager.checkPermission(permission, { project });
+          const autonomy = await this.autonomyManager.checkPermission(permission, { project: canonicalProjectId });
           if (!autonomy.allowed) {
             result = { ok: false, tool: name, error: 'Aprovação necessária.', args: step.args };
           } else {
@@ -338,14 +340,14 @@ export class NexusOrchestrator {
         }
       }
       
-      auditLogger.log('chat', name, result.ok ? 'success' : 'blocked', { project });
-      this.eventBus.emitEvent('chat:tool', { project, tool: name, ok: result.ok });
+      auditLogger.log('chat', name, result.ok ? 'success' : 'blocked', { project: canonicalProjectId });
+      this.eventBus.emitEvent('chat:tool', { project: canonicalProjectId, tool: name, ok: result.ok });
       emit(result.ok ? 'success' : 'error', result.ok ? 'Ferramenta executada.' : result.error);
       return result;
     };
 
     this._chatStartTime = Date.now();
-    this.logStage('chat_start', 'Iniciando chat', { mode: resolvedMode, model, project, messageLength: message.length });
+    this.logStage('chat_start', 'Iniciando chat', { mode: resolvedMode, model, project: canonicalProjectId, messageLength: message.length });
     
     // FASE 9.0: Decomposição semântica de comandos complexos em subtarefas
     // Usa task_decomposer para identificar múltiplas funcionalidades e atribuir agentes especializados
@@ -369,6 +371,60 @@ export class NexusOrchestrator {
         });
       }
     }
+
+    // FASE 10.1: Route code-change intents through MASTER_AGENT for full pipeline (review, fix, test)
+    if (intent.requiresCodeChanges || intent.requiresPipeline) {
+      this.logStage('master_agent', 'Roteando para MASTER_AGENT pipeline', { intent: intent.intent, mode: resolvedModel });
+      onEvent('progress', { stage: 'master_agent', message: 'Iniciando pipeline multiagente (review, fix, test)...', elapsedMs: Date.now() - this._chatStartTime });
+      
+      try {
+        const masterResult = await this.masterAgent.executeCommand(message, contextBus, {
+          mode: resolvedMode,
+          model,
+          project: canonicalProjectId,
+          workspaceRoot,
+          signal,
+          owner: 'walker-ferreira',
+          repo: 'SKY-HATCH-LEGENDS',
+          intent
+        });
+        
+        // Convert MASTER_AGENT result to chat format
+        const toolResult = {
+          source: 'master_agent_pipeline',
+          steps: masterResult.taskQueue ? [] : [], // Will be populated from pipeline
+          finalAnswer: masterResult.aiAnalysis || 'Pipeline concluído.',
+          iterations: 1,
+          totalDurationMs: masterResult.durationMs || 0,
+          taskDecomposition: masterResult.decomposition?.subtasks || taskDecomposition,
+          masterAgentResult: masterResult
+        };
+        
+        // Generate final reply with pipeline summary
+        const reply = typeof masterResult.aiAnalysis === 'string' ? masterResult.aiAnalysis : 
+          `Pipeline ${masterResult.finalStatus || 'concluído'}: ${masterResult.aiAnalysis || 'Ver relatório completo.'}`;
+        
+        // Record conversation
+        this.memory.recordConversation({ role: 'user', text: message, mode: resolvedMode, model, sessionId: sid, project: canonicalProjectId });
+        this.memory.recordConversation({ role: 'assistant', text: reply, mode: resolvedMode, model: masterResult.modelSelection?.model || model, sessionId: sid, project: canonicalProjectId });
+        
+        return { 
+          reply, 
+          sessionId: sid, 
+          mode: resolvedMode, 
+          model: masterResult.modelSelection?.model || model, 
+          provider: masterResult.modelSelection?.provider || 'master_agent',
+          usage: masterResult.aiUsage || {},
+          aiError: null,
+          tool: toolResult,
+          masterAgent: masterResult
+        };
+      } catch (masterErr) {
+        this.logStage('master_agent_error', 'Erro no MASTER_AGENT, fallback para chat padrão', { error: masterErr.message });
+        onEvent('progress', { stage: 'fallback', message: 'Erro no pipeline, usando chat padrão...', elapsedMs: Date.now() - this._chatStartTime });
+        // Fall through to standard chat flow
+      }
+    }
     
     // FASE 8.1: Walker Intelligence Core — IA planeja ferramentas e encadeia tarefas
     // Com análise iterativa de resultados
@@ -383,7 +439,7 @@ export class NexusOrchestrator {
         `${m.role === 'user' ? 'Usuário' : 'Walker'}: ${m.text.slice(0, 300)}`
       ).join('\n');
 
-      const fullContext = `Projeto: ${project}\n${contextSummary}${attachmentContext}`;
+      const fullContext = `Projeto: ${canonicalProjectId}\n${contextSummary}${attachmentContext}`;
       
       messageWithAttachments = attachmentContext ? `${message}\n\n${attachmentContext}` : message;
 
@@ -434,6 +490,24 @@ export class NexusOrchestrator {
           const result = await checkedTool(step, executeTool, stepIndex, plan.steps.length);
           results.push(result);
           allResults.push(result);
+          
+          // Evidence-based progress: include actual tool result evidence
+          onEvent('progress', {
+            stage: 'tool_result',
+            message: `${step.tool}: ${result.ok ? '✅' : '❌'} ${result.error || 'concluído'}`,
+            currentTool: step.tool,
+            stepIndex: stepIndex + 1,
+            totalSteps: plan.steps.length,
+            elapsedMs: Date.now() - this._chatStartTime,
+            agent: 'Walker Intelligence Core',
+            evidence: {
+              tool: step.tool,
+              ok: result.ok,
+              error: result.error,
+              outputPath: result.out || result.args?.path,
+              durationMs: result.durationMs
+            }
+          });
         }
 
         // Análise dos resultados pelo modelo
@@ -473,6 +547,30 @@ export class NexusOrchestrator {
       };
       this.logStage('tools_complete', 'Ferramentas concluídas', { totalSteps: allResults.length, durationMs: toolResult.totalDurationMs });
       onEvent('progress', { stage: 'tools_complete', message: `${allResults.length} ferramenta(s) executada(s) em ${(toolResult.totalDurationMs / 1000).toFixed(1)}s`, elapsedMs: toolResult.totalDurationMs });
+
+      // FASE 10.1: Auto-test execution after code generation
+      const codeGenTools = allResults.filter(r => r.ok && (r.tool === 'write_file' || r.tool === 'edit_file' || r.tool === 'apply_patch'));
+      if (codeGenTools.length > 0) {
+        this.logStage('auto_test', 'Executando testes automáticos após geração de código', { filesModified: codeGenTools.map(r => r.args?.path).filter(Boolean) });
+        onEvent('progress', { stage: 'auto_test', message: 'Executando testes automáticos...', elapsedMs: Date.now() - this._chatStartTime });
+        
+        try {
+          const { executeTool } = await import('./tool_executor.js');
+          const testResult = await checkedTool({ tool: 'run_tests', args: {} }, executeTool, allResults.length + 1, allResults.length + 1);
+          allResults.push(testResult);
+          toolResult.steps = allResults;
+          toolResult.autoTestRun = true;
+          toolResult.autoTestResult = testResult;
+          
+          if (testResult.ok) {
+            onEvent('progress', { stage: 'auto_test', message: 'Testes passaram ✅', elapsedMs: Date.now() - this._chatStartTime, evidence: { passed: testResult.result?.passed, failed: testResult.result?.failed, total: testResult.result?.total } });
+          } else {
+            onEvent('progress', { stage: 'auto_test', message: 'Testes falharam ❌: ' + (testResult.error || 'erro desconhecido'), elapsedMs: Date.now() - this._chatStartTime, evidence: { error: testResult.error, stdout: testResult.result?.stdout, stderr: testResult.result?.stderr } });
+          }
+        } catch (testErr) {
+          this.logStage('auto_test_error', 'Erro ao executar testes automáticos', { error: testErr.message });
+        }
+      }
     } catch (e) { 
       if (signal?.aborted) throw e;
       onEvent('progress', { stage: 'planning_error', message: 'Falha no planejamento: ' + e.message });
@@ -483,14 +581,14 @@ export class NexusOrchestrator {
     if (signal?.aborted) throw new Error('Execução cancelada.');
     const context = contextForSession();
 
-    this.memory.recordConversation({ role: 'user', text: message, mode: resolvedMode, model, sessionId: sid, project });
+    this.memory.recordConversation({ role: 'user', text: message, mode: resolvedMode, model, sessionId: sid, project: canonicalProjectId });
 
     const historyLines = context.recentMessages
       .map(m => `${m.role === 'user' ? 'Usuário' : 'WALKER IA'}: ${m.text.slice(0, 500)}`)
       .join('\n');
 
     const systemPrompt = [
-      'Você é o WALKER IA 2.0, plataforma multiagente autônoma.',
+      `Você é o ${VERSION_LABEL}, plataforma multiagente autônoma.`,
       'Responda em Português (pt-BR) de forma precisa, técnica e direta.',
       'REGRA ABSOLUTA: Nunca instrua ou tente abrir o Roblox Studio.',
       context.relevantProjects.length ? `Projetos conhecidos: ${context.relevantProjects.map(p => `${p.name} (${p.repo})`).join(', ')}` : ''
@@ -551,7 +649,7 @@ export class NexusOrchestrator {
 
     if (signal?.aborted) throw new Error('Execução cancelada.');
     const finalReply = failedTools.length ? reply + '\n\nOperações não concluídas:\n' + failedTools.map(r => '- ' + r.tool + ': ' + (r.error || 'falha')).join('\n') : reply;
-    this.memory.recordConversation({ role: 'assistant', text: finalReply, mode: resolvedMode, model: usedModel, sessionId: sid, project });
+    this.memory.recordConversation({ role: 'assistant', text: finalReply, mode: resolvedMode, model: usedModel, sessionId: sid, project: canonicalProjectId });
 
     // FASE 8.1: persiste sessao para recuperacao apos fechar o Kilo
     try {
@@ -560,7 +658,9 @@ export class NexusOrchestrator {
     } catch { /* best-effort */ }
 
     this.logStage('chat_complete', 'Chat concluído', { model: usedModel, provider: usedProvider, aiError: aiError?.message });
+    const overallOk = !aiError && failedTools.length === 0;
     return {
+      ok: overallOk,
       reply: finalReply,
       sessionId: sid,
       mode: resolvedMode,

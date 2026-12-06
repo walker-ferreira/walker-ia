@@ -477,7 +477,7 @@ export default function App() {
       <footer className="h-[28px] min-h-[28px] flex items-center gap-3 px-3 bg-bg-elevated border-t border-border-default flex-shrink-0 overflow-hidden text-xs" style={{ background: 'linear-gradient(180deg, var(--bg-elevated), var(--bg-surface))' }}>
         <span className="flex-gap-2">
           <span className={`status-dot ${connected === true ? 'online' : connected === false ? 'offline' : 'idle'}`} />
-          <span className="wordmark-walker-sm">WALKER IA 9.0</span>
+          <span className="wordmark-walker-sm">WALKER IA 10.1</span>
         </span>
         <span className="text-text-muted flex-gap-2"><span className="status-secondary">Projeto:</span><strong className="text-text-secondary">{PROJECTS.find(p => p.id === project)?.name || project}</strong></span>
         <span className="text-text-muted flex-gap-2"><span className="status-secondary">Modo:</span><strong className="text-text-secondary">{mode === 'AUTOFREE' ? 'AUTO FREE' : mode}</strong></span>
@@ -612,7 +612,7 @@ function HomeView({ onNewSession, onOpenProject, layout, applyLayout, setView, m
       </div>
 
       <div className="mt-4 text-text-dim text-sm flex-gap-2">
-        <span>v9.0</span><span className="text-border-strong">·</span><span className="badge badge-purple">AUTO FREE</span><span className="text-border-strong">·</span><span>Autonomous Intelligence Studio</span>
+        <span>v10.1</span><span className="text-border-strong">·</span><span className="badge badge-purple">AUTO FREE</span><span className="text-border-strong">·</span><span>Autonomous Intelligence Studio</span>
       </div>
     </div>
   );

@@ -1,8 +1,9 @@
 import { BaseAgent } from './base_agent.js';
 import { autonomyManager } from '../core/autonomy_manager.js';
+import { VERSION_LABEL } from '../core/version.js';
 
 /**
- * Agente Especializado em Desenvolvimento de Jogos (WALKER IA 2.0).
+ * Agente Especializado em Desenvolvimento de Jogos (${VERSION_LABEL}).
  * Gera arquiteturas modulares e seguras para Roblox/Luau/Rojo (combate, NPCs, inventário, multiplayer)
  * e código multi-engine sem nunca abrir Roblox Studio.
  */

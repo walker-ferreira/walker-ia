@@ -5,6 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { securityGuard } from './security_guard.js';
 import { eventBus } from './events.js';
+import { VERSION_LABEL } from './version.js';
 
 const execAsync = promisify(exec);
 const execFileAsync = promisify(execFile);
@@ -27,7 +28,7 @@ const TRACKED_TOOLS = [
 ];
 
 /**
- * Gerenciador de Ferramentas Avançadas do WALKER IA 2.0.
+ * Gerenciador de Ferramentas Avançadas do ${VERSION_LABEL}.
  * Verifica disponibilidade real no ambiente antes de executar e protege contra comandos inseguros.
  */
 export class ToolsManager {

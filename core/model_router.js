@@ -1,5 +1,5 @@
 /**
- * Roteador Multimodelos e Modos de Inteligência do WALKER IA 2.0.
+ * Roteador Multimodelos e Modos de Inteligência do WALKER IA 10.1.
  * Classifica modelos por especialidade e seleciona automaticamente o melhor
  * provedor/modelo disponível de acordo com o modo e o tipo de tarefa.
  */

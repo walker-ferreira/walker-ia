@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { eventBus } from '../core/events.js';
+import { getUserAgent } from '../core/version.js';
 
 /**
  * Calcula o SHA de um blob Git exatamente como o Git faz:
@@ -86,7 +87,7 @@ export class GitHubConnector {
   getHeaders() {
     return {
       'Accept': 'application/vnd.github.v3+json',
-      'User-Agent': 'WalkerIA-Orchestrator/2.0',
+      'User-Agent': getUserAgent(),
       'Authorization': `token ${this.token}`
     };
   }

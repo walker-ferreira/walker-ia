@@ -373,7 +373,7 @@ function WelcomeScreen({ onPick, onNewSession, onOpenProject }: { onPick: (s: st
       </div>
 
       <div className="mt-4 text-text-dim text-sm flex-gap-2">
-        <span>v9.0</span><span className="text-border-strong">·</span><span className="badge badge-purple">AUTO FREE</span><span className="text-border-strong">·</span><span>Autonomous Intelligence Studio</span>
+        <span>v10.1</span><span className="text-border-strong">·</span><span className="badge badge-purple">AUTO FREE</span><span className="text-border-strong">·</span><span>Autonomous Intelligence Studio</span>
       </div>
     </div>
   );

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { securityGuard } from './security_guard.js';
 import { eventBus } from './events.js';
+import { VERSION_LABEL } from './version.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -26,7 +27,7 @@ const DEFAULT_MEMORY = {
 };
 
 /**
- * Gerenciador de Memória Inteligente (Curto e Longo Prazo) do WALKER IA 2.0.
+ * Gerenciador de Memória Inteligente (Curto e Longo Prazo) do ${VERSION_LABEL}.
  * Armazena contexto persistente com redação obrigatória de segredos e
  * recuperação seletiva por relevância para economizar tokens.
  */

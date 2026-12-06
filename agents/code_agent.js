@@ -11,7 +11,12 @@ export class CodeAgent extends BaseAgent {
       const existing = contextBus.getFile(path);
       let newContent;
 
-      if (aiConnector.geminiKey || aiConnector.openaiKey || aiConnector.anthropicKey) {
+      // Use getKey() method instead of non-existent properties
+      const hasGeminiKey = Boolean(aiConnector.getKey('gemini'));
+      const hasOpenAIKey = Boolean(aiConnector.getKey('openai'));
+      const hasAnthropicKey = Boolean(aiConnector.getKey('anthropic'));
+      
+      if (hasGeminiKey || hasOpenAIKey || hasAnthropicKey) {
         const prompt = `Arquivo: ${path}\nConteúdo Atual:\n${existing || '(Novo Arquivo)'}\n\nInstrução:\n${instruction}\n\nRetorne EXCLUSIVAMENTE o código do arquivo sem formatação adicional.`;
         newContent = await aiConnector.generateText({
           prompt,

@@ -38,13 +38,13 @@ const ALL_TOOLS = [...FILE_TOOLS, ...CREATIVE_TOOLS];
 
 const TOOL_DESCRIPTIONS = {
   read_file: 'Lê um arquivo do workspace. Retorna conteúdo e tamanho.',
-  write_file: 'Cria ou sobrescreve um arquivo no workspace. Retorna path e bytes escritos.',
+  write_file: 'Cria ou sobrescreve um arquivo no workspace. Retorna path e bytes escritos. USE PARA CRIAR ARQUIVOS DE TESTE (.test.js, .spec.js, test_*.lua, etc.).',
   edit_file: 'Substitui uma ocorrência exata de texto em um arquivo. Use replaceAll para múltiplas.',
   list_directory: 'Lista arquivos e diretórios de um caminho. Retorna entries com name, type, path.',
   search_code: 'Busca texto em arquivos do workspace. Retorna matches com file, line, preview.',
   apply_patch: 'Aplica um patch unificado a um arquivo.',
   run_command: 'Executa comando no workspace (com segurança). Retorna stdout, stderr, exitCode.',
-  run_tests: 'Executa os testes do projeto (npm test / node --test).',
+  run_tests: 'EXECUTA testes do projeto (npm test / node --test). NÃO cria arquivos de teste — use write_file/edit_file para CRIAR testes.',
   git_status: 'Status do git no workspace (arquivos modificados, staged, untracked).',
   git_diff: 'Diff do git no workspace (mudanças não commitadas).',
   git_commit: 'Commit local (sem push). Requer message.',

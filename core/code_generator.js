@@ -1,5 +1,6 @@
 import { isSafeRepoPath } from '../connectors/github_connector.js';
 import { LuauAnalyzer } from '../roblox/luau_analyzer.js';
+import { MegaPromptBuilder } from './mega_prompts.js';
 
 const CHANGE_SCHEMA = `{
   "summary": "string",

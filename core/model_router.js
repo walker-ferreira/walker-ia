@@ -227,12 +227,12 @@ export class ModelRouter {
     const isAvailable = (provider) => {
       const status = providerStatus?.[provider];
       if (!status) return false;
-      // Se available === null, o health check ainda não rodou; considerar como potencialmente disponível
+      // Se available === null ou undefined, o health check ainda não rodou; considerar como potencialmente disponível
       // Se available === false, falhou explicitamente no health check
       // Se limited, desativado temporariamente
       // Também verifica circuit breaker do model_router
       if (this.isCircuitOpen(provider)) return false;
-      return (status.available === true || status.available === null) && !status.limited;
+      return (status.available === true || status.available === null || status.available === undefined) && !status.limited;
     };
 
     const available = MODEL_CATALOG.filter(m => isConfigured(m.provider) && isAvailable(m.provider));

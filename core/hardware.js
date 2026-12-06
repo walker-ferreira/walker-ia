@@ -23,10 +23,11 @@ export class HardwareDetector {
       return this.cache;
     }
 
+    const gpu = await this._detectGPU();
     const hw = {
       cpu: this._detectCPU(),
       ram: this._detectRAM(),
-      gpu: await this._detectGPU(),
+      gpus: gpu.detected ? [gpu] : [],
       disk: this._detectDisk(),
       platform: os.platform(),
       arch: os.arch(),
@@ -144,11 +145,12 @@ export class HardwareDetector {
   /** Verifica se Ollama pode rodar com o hardware atual. */
   async canRunOllama(minVRAMMB = 2048, minRAMGB = 4) {
     const hw = await this.detectHardware();
+    const gpu = hw.gpus[0];
     const checks = {
-      vram: hw.gpu.vramMB >= minVRAMMB,
+      vram: (gpu?.vramMB || 0) >= minVRAMMB,
       ram: hw.ram.totalGB >= minRAMGB,
       cpu: hw.cpu.cores >= 4,
-      gpuDetected: hw.gpu.detected
+      gpuDetected: gpu?.detected === true
     };
     
     return {
@@ -161,8 +163,9 @@ export class HardwareDetector {
 
   _getOllamaRecommendations(hw, minVRAMMB, minRAMGB) {
     const recs = [];
-    if (hw.gpu.vramMB < minVRAMMB) {
-      recs.push(`VRAM insuficiente: ${hw.gpu.vramMB}MB (mínimo ${minVRAMMB}MB). Considere modelos menores (7B quantizado 4-bit precisa ~4GB VRAM).`);
+    const gpu = hw.gpus[0];
+    if ((gpu?.vramMB || 0) < minVRAMMB) {
+      recs.push(`VRAM insuficiente: ${gpu?.vramMB || 0}MB (mínimo ${minVRAMMB}MB). Considere modelos menores (7B quantizado 4-bit precisa ~4GB VRAM).`);
     }
     if (hw.ram.totalGB < minRAMGB) {
       recs.push(`RAM do sistema insuficiente: ${hw.ram.totalGB}GB (mínimo ${minRAMGB}GB).`);
@@ -170,7 +173,7 @@ export class HardwareDetector {
     if (hw.cpu.cores < 4) {
       recs.push(`CPU com poucos cores: ${hw.cpu.cores} (recomendado 4+).`);
     }
-    if (!hw.gpu.detected) {
+    if (!gpu?.detected) {
       recs.push('GPU não detectada - Ollama rodará apenas em CPU (muito lento para modelos >7B).');
     }
     return recs;
@@ -179,7 +182,8 @@ export class HardwareDetector {
   /** Lista modelos Ollama recomendados para o hardware atual. */
   async getRecommendedOllamaModels() {
     const hw = await this.detectHardware();
-    const vramMB = hw.gpu.vramMB || 0;
+    const gpu = hw.gpus[0];
+    const vramMB = gpu?.vramMB || 0;
     const ramGB = hw.ram.totalGB || 0;
     
     const models = [];
@@ -216,11 +220,33 @@ export function detectHardware(force = false) {
 
 /** Retorna orçamento de VRAM disponível para modelos locais (MB). */
 export function vramBudget() {
-  return hardware.detectHardware().then(hw => hw.gpu.vramMB || 0);
+  return hardware.detectHardware().then(hw => hw.gpus?.[0]?.vramMB || 0);
 }
 
 /** Síncrono - usa cache se disponível. */
 export function vramBudgetSync() {
   const hw = hardware.cache;
-  return hw?.gpu?.vramMB || 0;
+  return hw?.gpus?.[0]?.vramMB || 0;
+}
+
+/** Síncrono - retorna CPU/RAM do cache ou detecção básica (sem GPU). */
+export function detectHardwareSync() {
+  const hw = hardware.cache;
+  if (hw) return hw;
+  // Fallback básico sem GPU
+  return {
+    cpu: hardware._detectCPU(),
+    ram: hardware._detectRAM(),
+    gpus: [],
+    disk: hardware._detectDisk(),
+    platform: hardware.platform || 'unknown',
+    arch: hardware.arch || 'unknown',
+    nodeVersion: process.version,
+    detectedAt: new Date().toISOString()
+  };
+}
+
+/** Detecta GPUs disponíveis (retorna array). */
+export async function detectGPU() {
+  return hardware.detectHardware().then(hw => hw.gpus.filter(g => g.detected));
 }

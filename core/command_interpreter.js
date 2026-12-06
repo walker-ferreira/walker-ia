@@ -36,6 +36,11 @@ function scoreIntent(text) {
   const scores = Object.fromEntries(Object.values(INTENTS).map(i => [i, 0]));
   const add = (intent, weight, regex) => { if (regex.test(t)) scores[intent] += weight; };
 
+// Engine detection: only match standalone words, not file extensions/paths
+// Use negative lookbehind to avoid matching "luau" in "service.luau" etc.
+  const engineRegex = /(?<![.\w])\b(roblox|luau|rojo|unity|unreal|godot)\b(?=\s|$|[.,;!?])/;
+  const hasEngine = engineRegex.test(t);
+  
   // Publish - requires explicit publish/deploy verbs
   add('publish', 5, /\b(publique|publish|commit|push|deploy|publicar|enviar\s+ao\s+github)\b/);
   // Tests - requires explicit test verbs
@@ -43,16 +48,18 @@ function scoreIntent(text) {
   // Fix - requires explicit fix/bug verbs
   add('fix_errors', 5, /\b(corrig|fix|bug|erro|defeito|consert)\b/);
   // Game dev - REQUIRES engine/framework context (roblox, luau, unity, unreal, godot)
-  add('game_dev', 8, /\b(roblox|luau|rojo)\b/);
-  add('game_dev', 5, /\b(unity|unreal|godot)\b/);
+  add('game_dev', 8, engineRegex);
+  add('game_dev', 5, /\b(unity|unreal|godot)\b(?=\s|$|[.,;!?])/);
   // Only boost game_dev for npc/inventario/combate/jogo IF engine context present
-  const hasEngine = /\b(roblox|luau|rojo|unity|unreal|godot)\b/.test(t);
   if (hasEngine) {
     add('game_dev', 4, /\b(npc|invent[aá]rio|combate|jogo|game)\b/);
   }
-  // Create map - requires engine context + map/level keywords
+  // Create map - requires engine context + map/level keywords, OR explicit 3D map terms
   if (hasEngine) {
     add('create_map', 6, /\b(mapa|map|nível|level|terreno|cen[aá]rio|world|fase)\b/);
+  } else {
+    // Allow create_map without engine for explicit 3D/map creation requests
+    add('create_map', 5, /\b(mapa\s+3d|mapa\s+tridimensional|terreno\s+3d|criar\s+mapa)\b/);
   }
   // UI - requires UI-specific terms
   add('create_ui', 5, /\b(interface|html|css|layout|tela|painel|dashboard|frontend)\b/);
@@ -111,7 +118,7 @@ function scoreIntent(text) {
   const requiresCodeChanges = ['create_code', 'edit_code', 'fix_errors', 'game_dev', 'create_map', 'create_ui'].includes(intent);
 
   const entities = {
-    game: (t.match(/\b(roblox|luau|rojo|unity|unreal|godot)\b/) || [])[0] || null,
+    game: (t.match(engineRegex) || [])[0] || null,
     features: [],
     files: []
   };

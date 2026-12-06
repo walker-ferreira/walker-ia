@@ -6,11 +6,11 @@
  * - VRAM => limita modelos locais.
  * - CPU cores => teto de workers.
  */
-import { detectHardware, vramBudget } from './hardware.js';
+import { detectHardwareSync, vramBudgetSync } from './hardware.js';
 
 export function adaptiveConcurrency() {
-  const hw = detectHardware();
-  const vram = vramBudget();
+  const hw = detectHardwareSync();
+  const vram = vramBudgetSync();
   const cores = hw.cpu.cores;
   // Base por CPU.
   let workers = Math.max(1, Math.floor(cores / 2));
@@ -18,11 +18,11 @@ export function adaptiveConcurrency() {
   if (hw.ram.freeGB < 1.5) workers = Math.min(workers, 1);
   else if (hw.ram.freeGB < 3) workers = Math.min(workers, 2);
   // Teto por VRAM para modelos locais.
-  const localLLMConcurrency = vram.canRunLocalLLM ? 1 : 0;
+  const localLLMConcurrency = vram >= 1024 ? 1 : 0;
   return {
     workers,
     localLLMConcurrency,
-    reason: `cpu=${cores} cores, ramLivre=${hw.ram.freeGB}GB, vramUsable=${vram.usableMB}MB`,
+    reason: `cpu=${cores} cores, ramLivre=${hw.ram.freeGB}GB, vramUsable=${vram}MB`,
     hardware: hw
   };
 }

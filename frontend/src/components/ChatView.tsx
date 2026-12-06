@@ -96,6 +96,8 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce, compos
     try { localStorage.setItem(draftKey, JSON.stringify({ input: showExpandedEditor ? expandedInput : input })); } catch {}
   }, [draftKey, input, expandedInput, showExpandedEditor]);
 
+  const [streamProgress, setStreamProgress] = useState<any>(null);
+  
   const send = useCallback(async (preset?: string) => {
     const draft = (typeof preset === 'string' ? preset : (showExpandedEditor ? expandedInput : input)).trim();
     const text = draft || (attachments.length ? 'Analise os arquivos anexados.' : '');
@@ -106,6 +108,7 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce, compos
     const ac = new AbortController();
     abortRef.current = ac;
     setBusy(true);
+    setStreamProgress(null);
 
     // Validate attachments
     try {
@@ -138,6 +141,7 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce, compos
       await streamChat(text, mode, model, (e) => {
         if (e.event === 'progress') {
           setStreamMeta(e.data.message);
+          setStreamProgress(e.data);
           setMsgs(m => m.map(x => x.id === asstId ? { ...x, meta: e.data.message } : x));
         } else if (e.event === 'tool') {
           setMsgs(m => m.map(x => {
@@ -164,6 +168,7 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce, compos
       setBusy(false);
       abortRef.current = null;
       setStreamMeta('');
+      setStreamProgress(null);
     }
   }, [input, expandedInput, showExpandedEditor, attachments, busy, mode, model, project, loadSessionId]);
 
@@ -263,7 +268,7 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce, compos
         ) : (
           msgs.map(m => <Bubble key={m.id} msg={m} onRetry={() => { const previous=msgs.slice(0,msgs.findIndex(x=>x.id===m.id)).reverse().find(x=>x.role==='user'); if(previous) setInput(previous.text); inputRef.current?.focus(); }} />)
         )}
-        {busy && <StreamingIndicator meta={streamMeta} />}
+        {busy && <StreamingIndicator meta={streamMeta} progress={streamProgress} />}
       </div>
 
       {/* Composer */}
@@ -297,6 +302,7 @@ export default function ChatView({ mode, model, loadSessionId, loadNonce, compos
         charCount={charCount}
         lineCount={lineCount}
         streamMeta={streamMeta}
+        progress={streamProgress}
         MODES={MODES}
         onKeyDown={handleKeyDown}
         handleInputChange={handleInputChange}
@@ -347,12 +353,33 @@ function WelcomeScreen({ onPick, onNewSession, onOpenProject }: { onPick: (s: st
   );
 }
 
-function StreamingIndicator({ meta }: { meta: string }) {
+function StreamingIndicator({ meta, progress }: { meta: string; progress?: any }) {
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    const start = progress?.elapsedMs ? Date.now() - progress.elapsedMs : Date.now();
+    const interval = setInterval(() => setElapsed(Date.now() - start), 1000);
+    return () => clearInterval(interval);
+  }, [progress?.elapsedMs]);
+  
   return (
     <div className="animate-slide-up px-4 py-3 bg-purple-600/10 border-t border-purple-500/20">
       <div className="flex items-center gap-3 text-sm text-text-muted">
         <div className="think-dots"><span></span><span></span><span></span></div>
         <span className="text-purple-400 font-mono">{meta || 'Processando...'}</span>
+        {progress && (
+          <>
+            {progress.currentTool && (
+              <span className="text-amber-400 font-mono">[{progress.currentTool}]</span>
+            )}
+            {progress.stepIndex !== undefined && progress.totalSteps && (
+              <span className="text-text-dim font-mono">({progress.stepIndex}/{progress.totalSteps})</span>
+            )}
+            {progress.agent && (
+              <span className="text-text-dim">• {progress.agent}</span>
+            )}
+            <span className="text-text-dim font-mono ml-auto">{(elapsed / 1000).toFixed(1)}s</span>
+          </>
+        )}
       </div>
     </div>
   );
@@ -524,6 +551,7 @@ interface ComposerProps {
   loadHistory: () => void;
   charCount: number; lineCount: number;
   streamMeta: string;
+  progress: any;
   MODES: string[];
   onKeyDown: (e: React.KeyboardEvent) => void;
   handleInputChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void;
@@ -544,6 +572,18 @@ function Composer({
   handleCompositionEnd, inputRef, expandedInputRef, micRef, composerSettings
 }: ComposerProps) {
   const activeInput = showExpandedEditor ? expandedInput : input;
+  const [elapsedTime, setElapsedTime] = useState(0);
+  const [progress, setProgress] = useState<any>(null);
+
+  useEffect(() => {
+    if (busy) {
+      const start = Date.now();
+      const interval = setInterval(() => setElapsedTime(Date.now() - start), 1000);
+      return () => clearInterval(interval);
+    } else {
+      setElapsedTime(0);
+    }
+  }, [busy]);
 
   const handleDragOver = (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); setDragActive(true); };
   const handleDragLeave = (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); setDragActive(false); };
@@ -730,6 +770,16 @@ function Composer({
             <div className="flex items-center gap-2 text-xs text-text-muted">
               <div className="think-dots"><span></span><span></span><span></span></div>
               <span className="text-purple-400 font-mono">{streamMeta || 'Processando...'}</span>
+              {progress?.currentTool && (
+                <span className="text-amber-400 font-mono">[{progress.currentTool}]</span>
+              )}
+              {progress?.stepIndex !== undefined && progress?.totalSteps && (
+                <span className="text-text-dim font-mono">({progress.stepIndex}/{progress.totalSteps})</span>
+              )}
+              {progress?.agent && (
+                <span className="text-text-dim">• {progress.agent}</span>
+              )}
+              <span className="text-text-dim font-mono ml-auto">{(elapsedTime / 1000).toFixed(1)}s</span>
             </div>
           </div>
         )}

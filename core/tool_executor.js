@@ -4,6 +4,12 @@
  * Executa TODAS as ferramentas: ToolRegistry (arquivos, git, github, terminal)
  * + ferramentas criativas (TTS, screenshot, computer use, 3D, imagem).
  * Respeita emergency stop do Computer Use.
+ * 
+ * Melhorias:
+ * - Recuperação inteligente quando ferramentas falham
+ * - Sugestões de fallback baseadas no tipo de erro
+ * - Sanitização de argumentos sensíveis no resultado
+ * - Tentativa automática de descoberta de caminho correto
  */
 import path from 'node:path';
 import fs from 'node:fs';
@@ -13,6 +19,7 @@ import { generate3DModel } from './creative_studio.js';
 import { generateImage } from './creative_studio.js';
 import { computerUse, isEmergencyActive } from './computer_use.js';
 import { resolveWorkspaceRoot } from './workspace.js';
+import { discoverProjectStructure, findFilesByPattern } from './project_detector.js';
 
 const CREATIVE_TOOLS = new Set(['tts', 'screenshot', 'click', 'move', 'type', 'model3d', 'image']);
 
@@ -22,73 +29,162 @@ function outPath(name, workspaceRoot) {
   return path.join(dir, name);
 }
 
-export async function executeTool(intent, workspaceRoot) {
+function sanitizeArgs(args) {
+  if (!args || typeof args !== 'object') return {};
+  const sanitized = {};
+  const sensitiveKeys = ['token', 'password', 'secret', 'key', 'auth', 'credential', 'api_key', 'apikey'];
+  for (const [k, v] of Object.entries(args)) {
+    if (sensitiveKeys.some(s => k.toLowerCase().includes(s))) {
+      sanitized[k] = '***REDACTED***';
+    } else if (typeof v === 'string' && v.length > 200) {
+      sanitized[k] = v.slice(0, 200) + '...';
+    } else {
+      sanitized[k] = v;
+    }
+  }
+  return sanitized;
+}
+
+function generateRecoverySuggestions(tool, error, workspaceRoot) {
+  const suggestions = [];
+  const errorStr = String(error || '').toLowerCase();
+  
+  if (errorStr.includes('não encontrado') || errorStr.includes('not found') || errorStr.includes('no such file')) {
+    suggestions.push({
+      tool: 'find_files',
+      args: { pattern: '**/*' },
+      rationale: 'Localizar arquivos existentes antes de tentar caminho específico'
+    });
+    suggestions.push({
+      tool: 'list_directory',
+      args: { path: '.' },
+      rationale: 'Listar estrutura do diretório raiz para entender layout'
+    });
+    suggestions.push({
+      tool: 'file_exists',
+      args: { path: 'TODO: caminho correto' },
+      rationale: 'Verificar existência antes de ler/editar'
+    });
+  } else if (errorStr.includes('permissão') || errorStr.includes('permission') || errorStr.includes('autorizada') || errorStr.includes('not authorized')) {
+    suggestions.push({
+      tool: 'git_status',
+      args: {},
+      rationale: 'Verificar estado do git para entender mudanças permitidas'
+    });
+  } else if (errorStr.includes('oldstring não encontrado') || errorStr.includes('oldstring occurs') || errorStr.includes('oldstring occur')) {
+    suggestions.push({
+      tool: 'read_file',
+      args: { path: 'TODO: mesmo arquivo' },
+      rationale: 'Ler arquivo primeiro para obter conteúdo exato antes de editar'
+    });
+  } else if (errorStr.includes('timeout') || errorStr.includes('timed out')) {
+    suggestions.push({
+      tool: 'run_command',
+      args: { command: 'echo "teste de conectividade"', timeoutMs: 5000 },
+      rationale: 'Testar se comandos básicos funcionam'
+    });
+  }
+  
+  return suggestions;
+}
+
+export async function executeTool(intent, workspaceRoot, options = {}) {
   if (!intent || !intent.tool) return { ok: false, error: 'intent inválido' };
   const { tool, args = {} } = intent;
   
   const resolvedRoot = resolveWorkspaceRoot(workspaceRoot);
+  const startTime = Date.now();
+  
   if (CREATIVE_TOOLS.has(tool)) {
     try {
+      let result;
       switch (tool) {
         case 'tts': {
-          if (!args.text) return { ok: false, error: 'texto ausente' };
+          if (!args.text) return { ok: false, error: 'texto ausente', tool, durationMs: Date.now() - startTime };
           const out = outPath(`tts_${Date.now()}.wav`, resolvedRoot);
           const r = synthesizeSpeech(args.text, out);
-          return { ok: true, tool, out, bytes: r.bytes, durationSec: r.durationSec };
+          result = { ok: true, tool, out, bytes: r.bytes, durationSec: r.durationSec };
+          break;
         }
         case 'screenshot': {
-          if (isEmergencyActive()) return { ok: false, error: 'emergency stop ativo' };
+          if (isEmergencyActive()) return { ok: false, error: 'emergency stop ativo', tool, durationMs: Date.now() - startTime };
           const out = outPath(`screenshot_${Date.now()}.png`, resolvedRoot);
           const r = computerUse.screenshot(out);
-          return { ok: true, tool, out, ...r };
+          result = { ok: true, tool, out, ...r };
+          break;
         }
         case 'click': {
-          if (isEmergencyActive()) return { ok: false, error: 'emergency stop ativo' };
+          if (isEmergencyActive()) return { ok: false, error: 'emergency stop ativo', tool, durationMs: Date.now() - startTime };
           const r = computerUse.click(args.x, args.y);
-          return { ok: true, tool, ...r };
+          result = { ok: true, tool, ...r };
+          break;
         }
         case 'move': {
-          if (isEmergencyActive()) return { ok: false, error: 'emergency stop ativo' };
+          if (isEmergencyActive()) return { ok: false, error: 'emergency stop ativo', tool, durationMs: Date.now() - startTime };
           const r = computerUse.move(args.x, args.y);
-          return { ok: true, tool, ...r };
+          result = { ok: true, tool, ...r };
+          break;
         }
         case 'type': {
-          if (isEmergencyActive()) return { ok: false, error: 'emergency stop ativo' };
+          if (isEmergencyActive()) return { ok: false, error: 'emergency stop ativo', tool, durationMs: Date.now() - startTime };
           const r = computerUse.type(args.text);
-          return { ok: true, tool, ...r };
+          result = { ok: true, tool, ...r };
+          break;
         }
         case 'model3d': {
           const SHAPE_MAP = { esfera: 'sphere', sphere: 'sphere', cubo: 'cube', cube: 'cube', piramide: 'pyramid', pyramid: 'pyramid', ovo: 'dragon_egg', dragon_egg: 'dragon_egg', egg: 'dragon_egg' };
           const shape = SHAPE_MAP[String(args.shape || 'cube').toLowerCase()] || 'cube';
           const out = outPath(`model_${shape}_${Date.now()}.obj`, resolvedRoot);
           const r = generate3DModel(shape, out);
-          return { ok: true, tool, out, ...r };
+          result = { ok: true, tool, out, ...r };
+          break;
         }
         case 'image': {
-          if (!args.prompt) return { ok: false, error: 'prompt ausente' };
+          if (!args.prompt) return { ok: false, error: 'prompt ausente', tool, durationMs: Date.now() - startTime };
           const r = await generateImage(args.prompt, {});
-          return { ok: true, tool, ...r };
+          result = { ok: true, tool, ...r };
+          break;
         }
         default:
-          return { ok: false, error: `ferramenta criativa desconhecida: ${tool}` };
+          return { ok: false, error: `ferramenta criativa desconhecida: ${tool}`, tool, durationMs: Date.now() - startTime };
       }
+      return { ...result, args: sanitizeArgs(args), durationMs: Date.now() - startTime };
     } catch (err) {
-      return { ok: false, tool, error: err.message };
+      return { ok: false, tool, error: err.message, args: sanitizeArgs(args), durationMs: Date.now() - startTime, recovery: generateRecoverySuggestions(tool, err.message, resolvedRoot) };
     }
   }
 
   // File/Git/GitHub/Terminal tools via ToolRegistry
   const toolRegistry = new ToolRegistry(resolvedRoot);
   if (typeof toolRegistry.tools[tool] === 'undefined') {
-    return { ok: false, error: `ferramenta desconhecida: ${tool}` };
+    return { ok: false, error: `ferramenta desconhecida: ${tool}`, tool, durationMs: Date.now() - startTime };
   }
 
   try {
     const result = await toolRegistry.execute(tool, args);
-    return { ok: true, tool, ...result };
+    return { ok: true, tool, args: sanitizeArgs(args), durationMs: Date.now() - startTime, ...result };
   } catch (err) {
-    return { ok: false, tool, error: err.message };
+    const errorResult = { ok: false, tool, error: err.message, args: sanitizeArgs(args), durationMs: Date.now() - startTime, recovery: generateRecoverySuggestions(tool, err.message, resolvedRoot) };
+    
+    // Auto-recovery attempt for file not found
+    if ((err.message.includes('não encontrado') || err.message.includes('not found')) && args.path) {
+      try {
+        // Try to find similar files
+        const pattern = path.basename(args.path).replace(/\.[^.]+$/, '*');
+        const findResult = await toolRegistry.execute('find_files', { pattern: `**/${pattern}`, path: path.dirname(args.path) || '.' });
+        if (findResult.ok && findResult.result.files && findResult.result.files.length > 0) {
+          errorResult.recovery = errorResult.recovery || [];
+          errorResult.recovery.push({
+            tool: 'read_file',
+            args: { path: findResult.result.files[0] },
+            rationale: `Arquivo similar encontrado: ${findResult.result.files[0]}`
+          });
+        }
+      } catch {}
+    }
+    
+    return errorResult;
   }
 }
 
-export default { executeTool };
+export default { executeTool, sanitizeArgs, generateRecoverySuggestions };

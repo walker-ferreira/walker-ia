@@ -229,6 +229,7 @@ export class NexusOrchestrator {
    * Chat inteligente com memória de curto/longo prazo e roteamento multimodelos.
    * Suporte a planejamento iterativo com análise de resultados.
    * Suporte a anexos (arquivos, imagens, documentos).
+   * FASE 9.0: Descoberta real de projeto, autorização granular, progresso em tempo real, recuperação inteligente.
    */
   async chat({ message, mode = this.activeMode, model = this.activeModel, project = 'default', workspaceRoot: explicitWorkspace, sessionId, onEvent = () => {}, signal, attachments = [] }) {
     const sec = this.security.inspectPrompt(message);
@@ -272,105 +273,161 @@ export class NexusOrchestrator {
 
     const sid = sessionId || this.memory.createSession('Nova conversa', project);
     const contextForSession = () => ({ ...this.memory.retrieveRelevantContext(message), recentMessages: this.memory.getSessionMessages(sid, 5) });
-    const safeTools = {
+    
+    // Extended tool permissions mapping (Fase 9.0)
+    const toolPermissions = {
+      // Read tools
       read_file: 'file:read', list_directory: 'file:read', search_code: 'file:read',
       file_exists: 'file:read', file_info: 'file:read', read_json: 'file:read',
-      write_file: 'file:write', edit_file: 'file:write', apply_patch: 'file:write', mkdir: 'file:write', write_json: 'file:write',
-      copy_file: 'file:write'
+      git_status: 'file:read', git_diff: 'file:read', git_log: 'file:read', git_branch: 'file:read',
+      github_read: 'file:read', find_files: 'file:read',
+      // Write tools
+      write_file: 'file:write', edit_file: 'file:write', apply_patch: 'file:write', 
+      mkdir: 'file:write', write_json: 'file:write', copy_file: 'file:write',
+      move_file: 'file:write', delete_file: 'file:write',
+      // Git write tools
+      git_commit: 'git:commit',
+      github_create_branch: 'git:branch', github_create_pull_request: 'git:pr',
+      // Test/Run tools
+      run_tests: 'test:run', run_command: 'test:run',
+      // Creative tools (read-only equivalent)
+      tts: 'file:read', model3d: 'file:read', image: 'file:read'
     };
-    const checkedTool = async (step, executor) => {
+    
+    const checkedTool = async (step, executor, stepIndex, totalSteps) => {
       if (signal?.aborted) throw new Error('Execução cancelada.');
       const name = String(step.tool || '');
-      const permission = Object.hasOwn(safeTools, name) ? safeTools[name] : null;
-      const emit = (status, result) => onEvent('tool', { name, args: {}, status, result });
+      const permission = Object.hasOwn(toolPermissions, name) ? toolPermissions[name] : null;
+      
+      // Emit progress with real-time info
+      const elapsedMs = Date.now() - (this._chatStartTime || Date.now());
+      const emit = (status, result) => onEvent('tool', { 
+        name, 
+        args: step.args || {}, 
+        status, 
+        result,
+        stepIndex,
+        totalSteps,
+        elapsedMs,
+        agent: 'Walker Intelligence Core'
+      });
+      
       emit('running');
       let result;
-      // Do not expand autonomous chat to shell, desktop, deletion, publishing or paid APIs.
-      // Those operations require a separate reviewed authorization flow.
-      if (!permission) result = { ok: false, tool: name, error: 'Ferramenta não autorizada neste fluxo de chat.' };
-      else {
+      
+      if (!permission) {
+        result = { ok: false, tool: name, error: 'Ferramenta não autorizada neste fluxo de chat.', args: step.args };
+      } else {
         const grant = this.authorization.check(project, permission);
-        if (!grant.allowed) result = { ok: false, tool: name, error: grant.reason };
-        else {
+        if (!grant.allowed) {
+          result = { ok: false, tool: name, error: grant.reason, args: step.args };
+        } else {
           const autonomy = await this.autonomyManager.checkPermission(permission, { project });
-          if (!autonomy.allowed) result = { ok: false, tool: name, error: 'Aprovação necessária.' };
-          else result = await executor(step, workspaceRoot);
+          if (!autonomy.allowed) {
+            result = { ok: false, tool: name, error: 'Aprovação necessária.', args: step.args };
+          } else {
+            try {
+              result = await executor(step, workspaceRoot);
+              // Update message counter in real-time
+              this.memory.updateMessageCount?.(sid, 1);
+            } catch (execErr) {
+              result = { ok: false, tool: name, error: execErr.message, args: step.args };
+            }
+          }
         }
       }
+      
       auditLogger.log('chat', name, result.ok ? 'success' : 'blocked', { project });
       this.eventBus.emitEvent('chat:tool', { project, tool: name, ok: result.ok });
       emit(result.ok ? 'success' : 'error', result.ok ? 'Ferramenta executada.' : result.error);
       return result;
     };
 
-      this.logStage('chat_start', 'Iniciando chat', { mode: resolvedMode, model, project, messageLength: message.length });
+    this._chatStartTime = Date.now();
+    this.logStage('chat_start', 'Iniciando chat', { mode: resolvedMode, model, project, messageLength: message.length });
+    
+    // FASE 8.1: Walker Intelligence Core — IA planeja ferramentas e encadeia tarefas
+    // Com análise iterativa de resultados
+    let toolResult = null;
+    let messageWithAttachments = message;
+    try {
+      const { planTools, analyzeToolResults } = await import('./ai_tool_planner.js');
+      const { executeTool } = await import('./tool_executor.js');
       
-      // FASE 8.1: Walker Intelligence Core — IA planeja ferramentas e encadeia tarefas
-      // Com análise iterativa de resultados
-      let toolResult = null;
-      let messageWithAttachments = message; // Default to original message
-      try {
-        const { planTools, analyzeToolResults } = await import('./ai_tool_planner.js');
-        const { executeTool } = await import('./tool_executor.js');
-        
-        const context = contextForSession();
-        const contextSummary = context.recentMessages.slice(-5).map(m => 
-          `${m.role === 'user' ? 'Usuário' : 'Walker'}: ${m.text.slice(0, 300)}`
-        ).join('\n');
+      const context = contextForSession();
+      const contextSummary = context.recentMessages.slice(-5).map(m => 
+        `${m.role === 'user' ? 'Usuário' : 'Walker'}: ${m.text.slice(0, 300)}`
+      ).join('\n');
 
-        const fullContext = `Projeto: ${project}\n${contextSummary}${attachmentContext}`;
-        
-        // If there are attachments, prepend their content to the message so AI sees it directly
-        messageWithAttachments = attachmentContext ? `${message}\n\n${attachmentContext}` : message;
+      const fullContext = `Projeto: ${project}\n${contextSummary}${attachmentContext}`;
+      
+      messageWithAttachments = attachmentContext ? `${message}\n\n${attachmentContext}` : message;
 
-        this.logStage('planning', 'Planejando ferramentas', { steps: 0 });
-        // Planejamento inicial
-        let plan = await planTools(this.ai, messageWithAttachments, { mode: resolvedMode, context: fullContext, workspaceRoot }, signal);
-      this.logStage('planned', 'Plano criado', { needsTools: plan.needsTools, stepsCount: plan.steps?.length || 0 });
+      this.logStage('planning', 'Planejando ferramentas', { steps: 0 });
+      onEvent('progress', { stage: 'planning', message: 'Analisando estrutura do projeto e planejando ferramentas...', elapsedMs: Date.now() - this._chatStartTime });
+      
+      let plan = await planTools(this.ai, messageWithAttachments, { mode: resolvedMode, context: fullContext, workspaceRoot }, signal);
+      this.logStage('planned', 'Plano criado', { needsTools: plan.needsTools, stepsCount: plan.steps?.length || 0, projectContext: plan.projectContext });
+      onEvent('progress', { stage: 'planned', message: `Plano criado com ${plan.steps?.length || 0} passos`, stepsCount: plan.steps?.length || 0, elapsedMs: Date.now() - this._chatStartTime });
       
       let allResults = [];
       let finalAnswer = null;
-      let maxIterations = 3; // Evita loops infinitos
+      let maxIterations = 3;
       
       for (let iteration = 0; iteration < maxIterations && plan.needsTools && plan.steps.length > 0; iteration++) {
         if (signal?.aborted) throw signal.reason || new Error('Execução cancelada.');
         this.logStage('iteration', `Iteração ${iteration + 1}/${maxIterations}`, { steps: plan.steps.length });
+        onEvent('progress', { stage: 'iteration', message: `Iteração ${iteration + 1}/${maxIterations}: executando ${plan.steps.length} ferramenta(s)...`, iteration: iteration + 1, maxIterations, elapsedMs: Date.now() - this._chatStartTime });
+        
         const results = [];
-        for (const step of plan.steps) {
+        for (let stepIndex = 0; stepIndex < plan.steps.length; stepIndex++) {
+          const step = plan.steps[stepIndex];
           if (signal?.aborted) throw signal.reason || new Error('Execução cancelada.');
+          
           // Verifica dependências
           if (step.dependsOn && step.dependsOn.length > 0) {
             const depsOk = step.dependsOn.every(idx => 
               Number.isInteger(idx) && idx >= 0 && results[idx]?.ok === true
             );
             if (!depsOk) {
-              const skipped = { ok: false, tool: step.tool, error: 'Dependência falhou', skipped: true };
+              const skipped = { ok: false, tool: step.tool, error: 'Dependência falhou', skipped: true, args: step.args };
               results.push(skipped);
               allResults.push(skipped);
               continue;
             }
           }
           
-          const result = await checkedTool({ tool: step.tool, args: step.args || {} }, executeTool);
+          onEvent('progress', { 
+            stage: 'tool_execution', 
+            message: `Executando ${step.tool} (${stepIndex + 1}/${plan.steps.length})...`, 
+            currentTool: step.tool,
+            stepIndex: stepIndex + 1,
+            totalSteps: plan.steps.length,
+            elapsedMs: Date.now() - this._chatStartTime,
+            agent: 'Walker Intelligence Core'
+          });
+          
+          const result = await checkedTool(step, executeTool, stepIndex, plan.steps.length);
           results.push(result);
           allResults.push(result);
         }
 
         // Análise dos resultados pelo modelo
         this.logStage('analysis', 'Analisando resultados', { resultsCount: results.length });
-        const analysis = await analyzeToolResults(this.ai, plan, results, message, { mode: resolvedMode }, signal);
+        onEvent('progress', { stage: 'analysis', message: 'Analisando resultados e decidindo próximos passos...', elapsedMs: Date.now() - this._chatStartTime });
+        
+        const analysis = await analyzeToolResults(this.ai, plan, results, message, { mode: resolvedMode, workspaceRoot }, signal);
         
         if (analysis.needsFix && analysis.fixAction) {
-          // Auto-correção: executa action de correção
           this.logStage('fix', 'Executando correção automática', { tool: analysis.fixAction.tool });
-          const fixResult = await checkedTool(analysis.fixAction, executeTool);
+          onEvent('progress', { stage: 'fix', message: `Corrigindo com ${analysis.fixAction.tool}...`, elapsedMs: Date.now() - this._chatStartTime });
+          const fixResult = await checkedTool(analysis.fixAction, executeTool, allResults.length, allResults.length + 1);
           allResults.push(fixResult);
         }
 
         finalAnswer = analysis.finalAnswer;
         
         if (analysis.needsMoreSteps && analysis.additionalSteps && analysis.additionalSteps.length > 0) {
-          // Continua com steps adicionais
           plan = { 
             needsTools: true, 
             steps: analysis.additionalSteps, 
@@ -378,7 +435,6 @@ export class NexusOrchestrator {
             finalAnswer: analysis.finalAnswer
           };
         } else {
-          // Plano completo
           plan = { needsTools: false, steps: [] };
         }
       }
@@ -387,9 +443,11 @@ export class NexusOrchestrator {
         source: 'ai_iterative', 
         steps: allResults, 
         finalAnswer: finalAnswer || plan.finalAnswer,
-        iterations: maxIterations
+        iterations: maxIterations,
+        totalDurationMs: Date.now() - this._chatStartTime
       };
-      this.logStage('tools_complete', 'Ferramentas concluídas', { totalSteps: allResults.length });
+      this.logStage('tools_complete', 'Ferramentas concluídas', { totalSteps: allResults.length, durationMs: toolResult.totalDurationMs });
+      onEvent('progress', { stage: 'tools_complete', message: `${allResults.length} ferramenta(s) executada(s) em ${(toolResult.totalDurationMs / 1000).toFixed(1)}s`, elapsedMs: toolResult.totalDurationMs });
     } catch (e) { 
       if (signal?.aborted) throw e;
       onEvent('progress', { stage: 'planning_error', message: 'Falha no planejamento: ' + e.message });

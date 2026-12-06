@@ -518,14 +518,33 @@ function EditorTabs({ tabs, activeTab, saveState, canSave, onTabClick, onTabClos
   );
 }
 function ProjectPermissions({project,onWriteChange}:{project:string;onWriteChange:(v:boolean)=>void}){
- const [permissions,setPermissions]=useState<Record<string,boolean>|null>(null);
- const [error,setError]=useState('');const [busy,setBusy]=useState(false);
- const [expanded,setExpanded]=useState(false);
- useEffect(()=>{let alive=true;const load=()=>api<{permissions:Record<string,boolean>}>('/api/authorization?project='+encodeURIComponent(project)).then(d=>{if(alive){setPermissions(d.permissions||{});onWriteChange(d.permissions?.['file:write']===true);setError('');}}).catch(e=>{if(alive){setError(String(e.message||e));setPermissions(null);onWriteChange(false);}});void load();const id=setInterval(load,10000);return()=>{alive=false;clearInterval(id)}},[project,onWriteChange]);
- const grant=async(permission:'file:read'|'file:write',granted:boolean)=>{
-  if(busy)return;if(granted&&permission==='file:write'&&!window.confirm('Autorizar alterações locais neste projeto? Isso não autoriza publicação.'))return;
-  setBusy(true);setError('');
-  try{const r=await api<{success:boolean}>('/api/authorization/grant',{method:'POST',body:JSON.stringify({project,permission,granted})});if(!r.success)throw new Error('Permissão não alterada.');const d=await api<{permissions:Record<string,boolean>}>('/api/authorization?project='+encodeURIComponent(project));setPermissions(d.permissions||{});onWriteChange(d.permissions?.['file:write']===true);}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}
- };
- return <div className="premium-permissions" role="status"><button onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded}>Permissões · {permissions===null?'Indisponível':permissions['file:read']?'Leitura autorizada':'Leitura bloqueada'} · {permissions?.['file:write']?'Escrita autorizada':'Somente leitura'}</button>{permissions&&!permissions['file:read']&&<button className="btn-primary" disabled={busy} onClick={()=>void grant('file:read',true)}>Autorizar leitura</button>}{error&&<span className="text-rose-400">{error}</span>}{expanded&&permissions&&<div className="flex gap-2 flex-wrap">{(['file:read','file:write'] as const).map(p=><button key={p} className="btn-secondary" disabled={busy} onClick={()=>void grant(p,!permissions[p])}>{permissions[p]?'Revogar ':'Autorizar '}{p==='file:read'?'leitura':'escrita local'}</button>)}</div>}</div>
+  const [permissions,setPermissions]=useState<Record<string,boolean>|null>(null);
+  const [error,setError]=useState('');const [busy,setBusy]=useState(false);
+  const [expanded,setExpanded]=useState(false);
+  useEffect(()=>{let alive=true;const load=()=>api<{permissions:Record<string,boolean>}>('/api/authorization?project='+encodeURIComponent(project)).then(d=>{if(alive){setPermissions(d.permissions||{});onWriteChange(d.permissions?.['file:write']===true);setError('');}}).catch(e=>{if(alive){setError(String(e.message||e));setPermissions(null);onWriteChange(false);}});void load();const id=setInterval(load,10000);return()=>{alive=false;clearInterval(id)}},[project,onWriteChange]);
+  const grant=async(permission:'file:read'|'file:write',granted:boolean)=>{
+    if(busy)return;if(granted&&permission==='file:write'&&!window.confirm('Autorizar alterações locais neste projeto? Isso não autoriza publicação.'))return;
+    setBusy(true);setError('');
+    try{const r=await api<{success:boolean}>('/api/authorization/grant',{method:'POST',body:JSON.stringify({project,permission,granted})});if(!r.success)throw new Error('Permissão não alterada.');const d=await api<{permissions:Record<string,boolean>}>('/api/authorization?project='+encodeURIComponent(project));setPermissions(d.permissions||{});onWriteChange(d.permissions?.['file:write']===true);}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}
+  };
+  const readOk = permissions?.['file:read'] === true;
+  const writeOk = permissions?.['file:write'] === true;
+  return (
+    <div className="premium-permissions" role="status">
+      <button onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded}>
+        Permissões · {permissions===null?'Indisponível':readOk?'Leitura OK':'Leitura bloqueada'} · {writeOk?'Escrita OK':'Somente leitura'}
+      </button>
+      {permissions && !readOk && <button className="btn-primary btn-sm" disabled={busy} onClick={()=>void grant('file:read',true)}>Autorizar leitura</button>}
+      {error && <span className="text-rose-400 text-xs">{error}</span>}
+      {expanded && permissions && (
+        <div className="flex-wrap">
+          {(['file:read','file:write'] as const).map(p=>
+            <button key={p} className="btn-secondary btn-sm" disabled={busy} onClick={()=>void grant(p,!permissions[p])}>
+              {permissions[p]?'Revogar ':'Autorizar '}{p==='file:read'?'leitura':'escrita local'}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }

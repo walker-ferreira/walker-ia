@@ -489,15 +489,18 @@ async function handleRequest(req, res) {
     return sendJson(res, 200, { history });
   }
 
-  // Sessoes de conversa (listar/criar/renomear/excluir/mensagens)
+  // Sessoes de conversa (listar/criar/renomear/fixar/arquivar/duplicar/excluir/mensagens)
   if (pathname === '/api/conversations/sessions' && req.method === 'GET') {
     if (!orchestrator.memory?.listSessions) return sendJson(res, 200, { sessions: [] });
-    return sendJson(res, 200, { sessions: orchestrator.memory.listSessions() });
+    const project = parsedUrl.searchParams.get('project') || null;
+    return sendJson(res, 200, { sessions: orchestrator.memory.listSessions({ project }) });
   }
   if (pathname === '/api/conversations/session/new' && req.method === 'POST') {
     if (!orchestrator.memory?.createSession) return sendJson(res, 200, { id: null });
-    const { title } = await parseJsonBody(req).catch(() => ({ title: null }));
-    return sendJson(res, 200, { id: orchestrator.memory.createSession(title || 'Nova conversa') });
+    const { title, project, customTitle } = await parseJsonBody(req).catch(() => ({ title: null, project: null, customTitle: false }));
+    const id = orchestrator.memory.createSession(title || 'Nova conversa', project || 'default', Boolean(customTitle));
+    const session = orchestrator.memory.listSessions().find(s => s.id === id) || null;
+    return sendJson(res, 200, { ok: true, id, session });
   }
   if (pathname === '/api/conversations/session/messages' && req.method === 'GET') {
     const sid = parsedUrl.searchParams.get('id') || '';
@@ -505,14 +508,88 @@ async function handleRequest(req, res) {
     return sendJson(res, 200, { messages: msgs });
   }
   if (pathname === '/api/conversations/session/rename' && req.method === 'POST') {
-    const { id, title } = await parseJsonBody(req);
-    const ok = orchestrator.memory?.renameSession ? orchestrator.memory.renameSession(id, title) : false;
-    return sendJson(res, 200, { ok });
+    try {
+      const { id, title } = await parseJsonBody(req);
+      if (!id || !String(title || '').trim()) return sendJson(res, 400, { ok: false, error: 'ID e título são obrigatórios.' });
+      const ok = orchestrator.memory?.renameSession ? orchestrator.memory.renameSession(id, title) : false;
+      if (!ok) return sendJson(res, 404, { ok: false, error: 'Conversa não encontrada.' });
+      return sendJson(res, 200, { ok: true });
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
+  }
+  if (pathname === '/api/conversations/session/pin' && req.method === 'POST') {
+    try {
+      const { id, pinned } = await parseJsonBody(req);
+      if (!id) return sendJson(res, 400, { ok: false, error: 'ID obrigatório.' });
+      const ok = orchestrator.memory?.pinSession ? orchestrator.memory.pinSession(id, pinned !== false) : false;
+      if (!ok) return sendJson(res, 404, { ok: false, error: 'Conversa não encontrada.' });
+      return sendJson(res, 200, { ok: true });
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
+  }
+  if (pathname === '/api/conversations/session/archive' && req.method === 'POST') {
+    try {
+      const { id, archived } = await parseJsonBody(req);
+      if (!id) return sendJson(res, 400, { ok: false, error: 'ID obrigatório.' });
+      const ok = orchestrator.memory?.archiveSession ? orchestrator.memory.archiveSession(id, archived !== false) : false;
+      if (!ok) return sendJson(res, 404, { ok: false, error: 'Conversa não encontrada.' });
+      return sendJson(res, 200, { ok: true });
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
+  }
+  if (pathname === '/api/conversations/session/duplicate' && req.method === 'POST') {
+    try {
+      const { id } = await parseJsonBody(req);
+      if (!id) return sendJson(res, 400, { ok: false, error: 'ID obrigatório.' });
+      const result = orchestrator.memory?.duplicateSession ? orchestrator.memory.duplicateSession(id) : { ok: false, error: 'Não suportado.' };
+      if (!result.ok) return sendJson(res, 404, result);
+      return sendJson(res, 200, result);
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
   }
   if (pathname === '/api/conversations/session/delete' && req.method === 'POST') {
-    const { id } = await parseJsonBody(req);
-    const ok = orchestrator.memory?.deleteSession ? orchestrator.memory.deleteSession(id) : false;
-    return sendJson(res, 200, { ok });
+    try {
+      const { id } = await parseJsonBody(req);
+      if (!id) return sendJson(res, 400, { ok: false, error: 'ID obrigatório.' });
+      const ok = orchestrator.memory?.deleteSession ? orchestrator.memory.deleteSession(id) : false;
+      if (!ok) return sendJson(res, 404, { ok: false, error: 'Conversa não encontrada.' });
+      return sendJson(res, 200, { ok: true });
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
+  }
+  if (pathname === '/api/conversations/sessions/delete-bulk' && req.method === 'POST') {
+    try {
+      const { ids } = await parseJsonBody(req);
+      if (!Array.isArray(ids) || ids.length === 0) return sendJson(res, 400, { ok: false, error: 'Lista de IDs obrigatória.' });
+      const result = orchestrator.memory?.deleteSessions ? orchestrator.memory.deleteSessions(ids) : { ok: false, deletedCount: 0 };
+      return sendJson(res, 200, result);
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
+  }
+  if (pathname === '/api/conversations/sessions/delete-empty' && req.method === 'POST') {
+    try {
+      const { project } = await parseJsonBody(req).catch(() => ({ project: null }));
+      const result = orchestrator.memory?.deleteEmptySessions ? orchestrator.memory.deleteEmptySessions(project || null) : { ok: false, deletedCount: 0 };
+      return sendJson(res, 200, result);
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
+  }
+  if (pathname === '/api/conversations/sessions/clear' && req.method === 'POST') {
+    try {
+      const { project, confirm } = await parseJsonBody(req);
+      if (confirm !== true) return sendJson(res, 400, { ok: false, error: 'Confirmação explícita obrigatória.' });
+      const result = orchestrator.memory?.clearSessions ? orchestrator.memory.clearSessions(project || null) : { ok: false, deletedCount: 0 };
+      return sendJson(res, 200, result);
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
   }
 
   if (pathname === '/api/interpret' && req.method === 'POST') {

@@ -62,9 +62,25 @@ export class MemoryManager {
     }
   }
 
-  recordConversation({ role, text, mode = 'AUTO', model = 'local', sessionId = null }) {
+  static generateAutoTitle(text) {
+    const cleaned = String(text || '')
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/https?:\/\/\S+/g, '')
+      .replace(/[#*_~>\[\]()]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!cleaned) return 'Nova conversa';
+    if (cleaned.length <= 48) return cleaned;
+    const sliced = cleaned.slice(0, 48);
+    const lastSpace = sliced.lastIndexOf(' ');
+    return (lastSpace > 20 ? sliced.slice(0, lastSpace) : sliced).trim() + '…';
+  }
+
+  recordConversation({ role, text, mode = 'AUTO', model = 'local', sessionId = null, project = 'default' }) {
     const safeText = securityGuard.redactSecrets(String(text || '').slice(0, 1000000));
-    const sid = sessionId || this.currentSessionId || this.createSession('Nova conversa');
+    const proj = String(project || 'default').trim() || 'default';
+    const sid = sessionId || this.currentSessionId || this.createSession('Nova conversa', proj, false);
     const entry = {
       id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       ts: new Date().toISOString(),
@@ -72,23 +88,46 @@ export class MemoryManager {
       mode,
       model,
       sessionId: sid,
+      project: proj,
       text: safeText
     };
     this.shortTerm.push(entry);
     if (this.shortTerm.length > 30) this.shortTerm.shift();
 
+    if (!Array.isArray(this.data.conversations)) this.data.conversations = [];
     this.data.conversations.push(entry);
-    if (this.data.conversations.length > 400) this.data.conversations.shift();
+    if (this.data.conversations.length > 2000) this.data.conversations.shift();
+
+    const sess = (this.data.conversationSessions || []).find(x => x.id === sid);
+    if (sess && role === 'user' && !sess.customTitle && (!sess.title || sess.title === 'Nova conversa' || sess.title === 'Sem título')) {
+      const autoTitle = MemoryManager.generateAutoTitle(safeText);
+      if (autoTitle && autoTitle !== 'Nova conversa') {
+        sess.title = autoTitle.slice(0, 80);
+      }
+    }
     this.touchSession(sid);
     this.save();
     return entry;
   }
 
-  createSession(title = 'Nova conversa') {
+  createSession(title = 'Nova conversa', project = 'default', customTitle = false) {
     if (!this.data.conversationSessions) this.data.conversationSessions = [];
     const id = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const now = new Date().toISOString();
-    this.data.conversationSessions.push({ id, title: title.slice(0, 80), createdAt: now, updatedAt: now });
+    const cleanTitle = String(title || 'Nova conversa').trim().slice(0, 80) || 'Nova conversa';
+    const proj = String(project || 'default').trim() || 'default';
+    const isCustom = Boolean(customTitle && cleanTitle !== 'Nova conversa');
+    const session = {
+      id,
+      title: cleanTitle,
+      project: proj,
+      customTitle: isCustom,
+      pinned: false,
+      archived: false,
+      createdAt: now,
+      updatedAt: now
+    };
+    this.data.conversationSessions.push(session);
     this.currentSessionId = id;
     this.save();
     return id;
@@ -99,30 +138,95 @@ export class MemoryManager {
     if (s) s.updatedAt = new Date().toISOString();
   }
 
-  listSessions() {
+  listSessions({ project = null } = {}) {
     const sessions = this.data.conversationSessions || [];
     const counts = {};
     for (const c of this.data.conversations || []) {
       if (c.sessionId) counts[c.sessionId] = (counts[c.sessionId] || 0) + 1;
     }
+    const targetProject = project ? String(project).trim() : null;
     return sessions
-      .map(s => ({ ...s, messages: counts[s.id] || 0 }))
-      .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+      .filter(s => {
+        if (!targetProject || targetProject === 'all') return true;
+        return (s.project || 'default') === targetProject;
+      })
+      .map(s => ({
+        ...s,
+        project: s.project || 'default',
+        pinned: Boolean(s.pinned),
+        archived: Boolean(s.archived),
+        customTitle: Boolean(s.customTitle),
+        messages: counts[s.id] || 0
+      }))
+      .sort((a, b) => {
+        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+        return String(b.updatedAt).localeCompare(String(a.updatedAt));
+      });
   }
 
   getSessionMessages(sessionId, limit = 100) {
     return (this.data.conversations || [])
       .filter(c => c.sessionId === sessionId)
       .slice(-limit)
-      .map(m => ({ role: m.role, text: m.text, model: m.model, ts: m.ts }));
+      .map(m => ({ id: m.id, role: m.role, text: m.text, model: m.model, ts: m.ts }));
   }
 
   renameSession(sessionId, title) {
     const s = (this.data.conversationSessions || []).find(x => x.id === sessionId);
     if (!s) return false;
-    s.title = String(title || '').slice(0, 80) || s.title;
+    const clean = String(title || '').trim().slice(0, 80);
+    if (!clean) return false;
+    s.title = clean;
+    s.customTitle = true;
+    s.updatedAt = new Date().toISOString();
     this.save();
     return true;
+  }
+
+  pinSession(sessionId, pinned = true) {
+    const s = (this.data.conversationSessions || []).find(x => x.id === sessionId);
+    if (!s) return false;
+    s.pinned = Boolean(pinned);
+    this.save();
+    return true;
+  }
+
+  archiveSession(sessionId, archived = true) {
+    const s = (this.data.conversationSessions || []).find(x => x.id === sessionId);
+    if (!s) return false;
+    s.archived = Boolean(archived);
+    if (s.archived) s.pinned = false;
+    this.save();
+    return true;
+  }
+
+  duplicateSession(sessionId) {
+    const s = (this.data.conversationSessions || []).find(x => x.id === sessionId);
+    if (!s) return { ok: false, error: 'Sessão não encontrada.' };
+    const newId = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const now = new Date().toISOString();
+    const copyTitle = `${s.title || 'Nova conversa'} (cópia)`.slice(0, 80);
+    const cloned = {
+      id: newId,
+      title: copyTitle,
+      project: s.project || 'default',
+      customTitle: true,
+      pinned: false,
+      archived: false,
+      createdAt: now,
+      updatedAt: now
+    };
+    this.data.conversationSessions.push(cloned);
+    const msgs = (this.data.conversations || []).filter(c => c.sessionId === sessionId);
+    for (const m of msgs) {
+      this.data.conversations.push({
+        ...m,
+        id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        sessionId: newId
+      });
+    }
+    this.save();
+    return { ok: true, id: newId, session: { ...cloned, messages: msgs.length } };
   }
 
   deleteSession(sessionId) {
@@ -132,6 +236,41 @@ export class MemoryManager {
     if (this.currentSessionId === sessionId) this.currentSessionId = null;
     this.save();
     return (this.data.conversationSessions.length < before);
+  }
+
+  deleteSessions(sessionIds = []) {
+    const ids = new Set((Array.isArray(sessionIds) ? sessionIds : []).map(String));
+    if (ids.size === 0) return { ok: true, deletedCount: 0 };
+    const before = (this.data.conversationSessions || []).length;
+    this.data.conversationSessions = (this.data.conversationSessions || []).filter(x => !ids.has(x.id));
+    this.data.conversations = (this.data.conversations || []).filter(c => !ids.has(c.sessionId));
+    if (this.currentSessionId && ids.has(this.currentSessionId)) this.currentSessionId = null;
+    const deletedCount = before - this.data.conversationSessions.length;
+    this.save();
+    return { ok: true, deletedCount };
+  }
+
+  deleteEmptySessions(project = null) {
+    const counts = {};
+    for (const c of this.data.conversations || []) {
+      if (c.sessionId) counts[c.sessionId] = (counts[c.sessionId] || 0) + 1;
+    }
+    const targetProject = project ? String(project).trim() : null;
+    const emptyIds = (this.data.conversationSessions || [])
+      .filter(s => {
+        if (targetProject && targetProject !== 'all' && (s.project || 'default') !== targetProject) return false;
+        return (counts[s.id] || 0) === 0;
+      })
+      .map(s => s.id);
+    return this.deleteSessions(emptyIds);
+  }
+
+  clearSessions(project = null) {
+    const targetProject = project ? String(project).trim() : null;
+    const targetIds = (this.data.conversationSessions || [])
+      .filter(s => !targetProject || targetProject === 'all' || (s.project || 'default') === targetProject)
+      .map(s => s.id);
+    return this.deleteSessions(targetIds);
   }
 
   getConversationHistory(limit = 50) {

@@ -270,7 +270,7 @@ export class NexusOrchestrator {
       }
     }
 
-    const sid = sessionId || this.memory.createSession('Nova conversa');
+    const sid = sessionId || this.memory.createSession('Nova conversa', project);
     const contextForSession = () => ({ ...this.memory.retrieveRelevantContext(message), recentMessages: this.memory.getSessionMessages(sid, 5) });
     const safeTools = {
       read_file: 'file:read', list_directory: 'file:read', search_code: 'file:read',
@@ -400,7 +400,7 @@ export class NexusOrchestrator {
     if (signal?.aborted) throw new Error('Execução cancelada.');
     const context = contextForSession();
 
-    this.memory.recordConversation({ role: 'user', text: message, mode: resolvedMode, model, sessionId: sid });
+    this.memory.recordConversation({ role: 'user', text: message, mode: resolvedMode, model, sessionId: sid, project });
 
     const historyLines = context.recentMessages
       .map(m => `${m.role === 'user' ? 'Usuário' : 'WALKER IA'}: ${m.text.slice(0, 500)}`)
@@ -432,7 +432,7 @@ export class NexusOrchestrator {
     if (signal?.aborted) throw new Error('Execução cancelada.');
     const failed = evidence.filter(r => !r.ok);
     const finalReply = failed.length ? reply + '\n\nOperações não concluídas:\n' + failed.map(r => '- ' + r.tool + ': ' + (r.error || 'falha')).join('\n') : reply;
-    this.memory.recordConversation({ role: 'assistant', text: finalReply, mode: resolvedMode, model: usedModel, sessionId: sid });
+    this.memory.recordConversation({ role: 'assistant', text: finalReply, mode: resolvedMode, model: usedModel, sessionId: sid, project });
 
     // FASE 8.1: persiste sessao para recuperacao apos fechar o Kilo
     try {

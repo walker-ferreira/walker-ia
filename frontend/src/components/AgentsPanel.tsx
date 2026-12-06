@@ -151,9 +151,7 @@ export default function AgentsPanel({ agents, tasks, specs }: Props) {
             return (
               <details key={agent.id || agent.name + i} className="agent-card group" style={{ borderRadius: '10px' }}>
                 <summary className="flex items-center gap-3 cursor-pointer list-none p-3">
-                  <span style={{ color: statusColor }} className="flex-shrink-0">
-                    {isActive(status) ? <Activity size={18} className="animate-pulse" /> : <Brain size={18} />}
-                  </span>
+                  <span className="flex-shrink-0 w-5 h-5 rounded-full" style={{ backgroundColor: statusColor, opacity: isActive(status) ? 1 : 0.6 }} />
                   <div className="flex-1 min-w-0 flex items-center gap-2">
                     {agentIcon}
                     <div className="min-w-0">

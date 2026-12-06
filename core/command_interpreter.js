@@ -36,42 +36,45 @@ function scoreIntent(text) {
   const scores = Object.fromEntries(Object.values(INTENTS).map(i => [i, 0]));
   const add = (intent, weight, regex) => { if (regex.test(t)) scores[intent] += weight; };
 
-  // Publish
+  // Publish - requires explicit publish/deploy verbs
   add('publish', 5, /\b(publique|publish|commit|push|deploy|publicar|enviar\s+ao\s+github)\b/);
-  // Tests
+  // Tests - requires explicit test verbs
   add('run_tests', 5, /\b(teste|testes|testar|validar|validação|rodar\s+testes)\b/);
-  // Fix
+  // Fix - requires explicit fix/bug verbs
   add('fix_errors', 5, /\b(corrig|fix|bug|erro|defeito|consert)\b/);
-  // Game dev / map
-  add('game_dev', 6, /\b(roblox|unity|unreal|godot|npc|invent[aá]rio|combate|jogo|game)\b/);
-  add('game_dev', 4, /\bluau\b(?!\.)/);
-  add('game_dev', 4, /\brojo\b/);
-  add('create_map', 6, /\b(mapa|map|nível|level|terreno|cenário|world|fase)\b/);
-  // UI
-  add('create_ui', 5, /\b(interface)\b/);
-  add('create_ui', 5, /\b(ui)\b/);
-  add('create_ui', 5, /\b(html)\b/);
-  add('create_ui', 5, /\b(css)\b/);
-  add('create_ui', 5, /\b(layout)\b/);
-  add('create_ui', 5, /\b(tela)\b/);
-  add('create_ui', 5, /\b(painel)\b/);
-  add('create_ui', 5, /\b(dashboard)\b/);
-  add('create_ui', 5, /\b(frontend)\b/);
-  // Code creation
-  add('create_code', 5, /\b(crie|criar|gere|gerar|implemente|implementar|desenvolva|desenvolver|faça|fazer)\b/);
-  add('create_code', 3, /\b(código|função|script|sistema|serviço|api|backend|classe|módulo)\b/);
+  // Game dev - REQUIRES engine/framework context (roblox, luau, unity, unreal, godot)
+  add('game_dev', 8, /\b(roblox|luau|rojo)\b/);
+  add('game_dev', 5, /\b(unity|unreal|godot)\b/);
+  // Only boost game_dev for npc/inventario/combate/jogo IF engine context present
+  const hasEngine = /\b(roblox|luau|rojo|unity|unreal|godot)\b/.test(t);
+  if (hasEngine) {
+    add('game_dev', 4, /\b(npc|invent[aá]rio|combate|jogo|game)\b/);
+  }
+  // Create map - requires engine context + map/level keywords
+  if (hasEngine) {
+    add('create_map', 6, /\b(mapa|map|nível|level|terreno|cen[aá]rio|world|fase)\b/);
+  }
+  // UI - requires UI-specific terms
+  add('create_ui', 5, /\b(interface|html|css|layout|tela|painel|dashboard|frontend)\b/);
+  add('create_ui', 3, /\b(ui)\b/);
+  // Code creation - requires code-specific terms OR creation verb + code context
+  add('create_code', 5, /\b(crie|criar|gere|gerar|implemente|implementar|desenvolva|desenvolver|faça|fazer)\b.*\b(c[oó]digo|fun[cç][aã]o|script|sistema|servi[cç]o|api|backend|classe|m[oó]dulo|biblioteca|algoritmo)\b/);
+  add('create_code', 4, /\b(crie|criar|gere|gerar|implemente|implementar|desenvolva|desenvolver)\b.*\b(c[oó]digo|script|fun[cç][aã]o|classe)\b/);
+  // General creation verbs without code context - lower score, let question/chat handle
+  add('create_code', 2, /\b(crie|criar|gere|gerar|implemente|implementar|desenvolva|desenvolver|faça|fazer)\b/);
+  add('create_code', 1, /\b(c[oó]digo|fun[cç][aã]o|script|sistema|servi[cç]o|api|backend|classe|m[oó]dulo)\b/);
   // Edit
   add('edit_code', 5, /\b(edite|editar|modifique|modificar|altere|alterar|refatore|refatorar|mude|mudar)\b/);
   // Review
   add('review_project', 5, /\b(revise|revisar|audite|auditar|analise|analisar|review|inspecione|inspecionar)\b/);
-  // Question
-  add('question', 4, /^(como|o que|qual|quais|por que|porque|quando|onde|explique|explique-me|dúvida|duvida)\b/);
+  // Question - question words at start
+  add('question', 4, /^(como|o que|qual|quais|por que|porque|quando|onde|explique|explique-me|d[uú]vida|duvida)\b/);
   add('question', 2, /\?\s*$/);
-  // Chat
+  // Chat - fallback
   add('chat', 1, /.*/);
 
-  // Boost create_code if game_dev keywords present with creation verbs
-  if (scores.game_dev > 0 && scores.create_code > 0) scores.game_dev += 2;
+  // Boost create_code if game_dev keywords present with creation verbs AND engine
+  if (hasEngine && scores.game_dev > 0 && scores.create_code > 0) scores.game_dev += 2;
 
   // Determine winner
   let best = 'chat';
@@ -82,9 +85,8 @@ function scoreIntent(text) {
   }
 
   // Desambiguação por contexto: UI/mapa não devem ser engolidos por game_dev
-  const hasEngine = /\b(roblox|luau|jogo|game|unity|unreal|godot)\b/.test(t);
   const hasUi = /\b(interface|html|css|painel|tela|dashboard|frontend)\b/.test(t);
-  const hasMap = /\b(mapa|map|terreno|cenário|world|fase)\b/.test(t);
+  const hasMap = /\b(mapa|map|terreno|cen[aá]rio|world|fase)\b/.test(t);
   if (hasUi && !hasEngine && scores.create_ui > 0 && scores.create_ui >= bestScore - 2) {
     best = 'create_ui'; bestScore = scores.create_ui;
   } else if (hasMap && !hasEngine && scores.create_map > 0 && scores.create_map >= bestScore - 2) {
@@ -98,7 +100,7 @@ function scoreIntent(text) {
   // If no strong signal and short message, treat as question/chat
   const lower = t.trim();
   if (bestScore < 4 && lower.length < 60) {
-    if (/\?/.test(lower) && !/^(olá|ola|oi|hey|hi|hello|bom dia|boa tarde|boa noite|tudo bem)/.test(lower)) best = 'question';
+    if (/\?/.test(lower) && !/^(ol[aá]|ola|oi|hey|hi|hello|bom dia|boa tarde|boa noite|tudo bem)/.test(lower)) best = 'question';
     else best = 'chat';
     bestScore = Math.max(bestScore, 2);
   }
@@ -109,15 +111,15 @@ function scoreIntent(text) {
   const requiresCodeChanges = ['create_code', 'edit_code', 'fix_errors', 'game_dev', 'create_map', 'create_ui'].includes(intent);
 
   const entities = {
-    game: (t.match(/\b(roblox|unity|unreal|godot)\b/) || [])[0] || null,
+    game: (t.match(/\b(roblox|luau|rojo|unity|unreal|godot)\b/) || [])[0] || null,
     features: [],
     files: []
   };
-  if (/\bcombate\b/.test(t)) entities.features.push('combat');
-  if (/\binvent[aá]rio\b/.test(t)) entities.features.push('inventory');
-  if (/\bnpc\b/.test(t)) entities.features.push('npc');
-  if (/\bmapa\b/.test(t)) entities.features.push('map');
-  if (/\bui|interface\b/.test(t)) entities.features.push('ui');
+  if (hasEngine && /\bcombate\b/.test(t)) entities.features.push('combat');
+  if (hasEngine && /\binvent[aá]rio\b/.test(t)) entities.features.push('inventory');
+  if (hasEngine && /\bnpc\b/.test(t)) entities.features.push('npc');
+  if (hasEngine && hasMap) entities.features.push('map');
+  if (hasUi) entities.features.push('ui');
 
   return {
     intent,

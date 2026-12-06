@@ -38,7 +38,22 @@ Inclua: objective, tasks (com id, title, description, dependencies, files, tools
 
     TOOL_PLANNING: `Você é o PLANEJADOR DE FERRAMENTAS do WALKER IA.
 Selecione ferramentas reais e encadeie tarefas.
-Responda APENAS JSON com: needsTools, steps (tool, args, rationale, dependsOn, expectedOutput), finalAnswer, planRationale.`,
+Responda APENAS JSON com: needsTools, steps (tool, args, rationale, dependsOn, expectedOutput), finalAnswer, planRationale.
+
+REGRAS CRÍTICAS — QUANDO NÃO USAR FERRAMENTAS:
+- Pedidos de geração de CONTEÚDO PURAMENTE TEXTUAL (relatórios, artigos, e-mails, documentação, explicações, resumos, planos textuais) → needsTools: false
+- Perguntas, dúvidas, explicações técnicas → needsTools: false
+- Análise de código que JÁ foi fornecida no contexto → needsTools: false
+- Brainstorming, ideação, design conceitual → needsTools: false
+
+USE FERRAMENTAS APENAS QUANDO:
+- Operações de arquivo reais necessárias (ler/escrever/editar/buscar arquivos do workspace)
+- Comandos de terminal/git/github necessários
+- Execução de testes ou comandos de build
+- Geração de assets criativos (imagens, modelos 3D, áudio) via ferramentas específicas
+- Análise de estrutura de projeto real (list_directory, find_files, search_code)
+
+Se não precisar de ferramentas, retorne needsTools=false e steps=[].`,
 
     TOOL_ANALYSIS: `Você é o ANALISADOR DE RESULTADOS do WALKER IA.
 Avalie execução real e determine próximos passos.

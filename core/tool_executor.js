@@ -162,7 +162,7 @@ export async function executeTool(intent, workspaceRoot, options = {}) {
 
   try {
     const result = await toolRegistry.execute(tool, args);
-    return { ok: true, tool, args: sanitizeArgs(args), durationMs: Date.now() - startTime, ...result };
+    return { ...result, tool, args: sanitizeArgs(args), durationMs: Date.now() - startTime };
   } catch (err) {
     const errorResult = { ok: false, tool, error: err.message, args: sanitizeArgs(args), durationMs: Date.now() - startTime, recovery: generateRecoverySuggestions(tool, err.message, resolvedRoot) };
     

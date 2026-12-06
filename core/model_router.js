@@ -158,13 +158,16 @@ export class ModelRouter {
 
   /**
    * Detecta automaticamente o melhor modo de operação se mode === 'AUTO'.
+   * Se o usuário selecionou explicitamente um modo (incluindo AUTOFREE), respeita a escolha.
    */
   resolveMode(requestedMode = 'AUTO', promptText = '') {
     const upper = String(requestedMode || 'AUTO').toUpperCase().replace(/\s+/g, '_');
+    // Se o usuário escolheu explicitamente um modo (não AUTO), respeita a escolha
     if (upper !== 'AUTO' && INTELLIGENCE_MODES[upper]) {
       return upper;
     }
 
+    // Apenas para AUTO: detecta por palavras-chave
     const lower = String(promptText || '').toLowerCase();
     if (/\b(roblox|luau|rojo|unity|unreal|godot|blender|npc|invent[aá]rio|combate|mapa|jogo|game)\b/.test(lower)) {
       return 'GAME_DEV';

@@ -17,6 +17,7 @@ import { buildPlan } from './planner.js';
 import { resolveWorkspaceRoot } from './workspace.js';
 import { auditLogger } from './audit_logger.js';
 import path from 'node:path';
+import { decomposeCommand, resolveDependencies } from './task_decomposer.js';
 
 export class NexusOrchestrator {
   constructor() {
@@ -346,6 +347,29 @@ export class NexusOrchestrator {
     this._chatStartTime = Date.now();
     this.logStage('chat_start', 'Iniciando chat', { mode: resolvedMode, model, project, messageLength: message.length });
     
+    // FASE 9.0: Decomposição semântica de comandos complexos em subtarefas
+    // Usa task_decomposer para identificar múltiplas funcionalidades e atribuir agentes especializados
+    const intent = await interpretCommand(message, this.ai);
+    let taskDecomposition = null;
+    if (intent.requiresPipeline || intent.requiresCodeChanges || message.length > 200) {
+      const existingFiles = contextBus.getAllFiles().map(f => f.path);
+      const decomposition = decomposeCommand(message, { existingFiles });
+      taskDecomposition = resolveDependencies(decomposition.subtasks);
+      if (taskDecomposition.length > 1) {
+        this.logStage('decomposition', 'Comando decomposto em subtarefas', { 
+          subtaskCount: taskDecomposition.length, 
+          ids: taskDecomposition.map(s => s.id),
+          agents: [...new Set(taskDecomposition.map(s => s.agent))]
+        });
+        onEvent('progress', { 
+          stage: 'decomposition', 
+          message: `Decompondo em ${taskDecomposition.length} subtarefas: ${taskDecomposition.map(s => s.title).join(', ')}`, 
+          elapsedMs: Date.now() - this._chatStartTime,
+          subtasks: taskDecomposition.map(s => ({ id: s.id, title: s.title, agent: s.agent }))
+        });
+      }
+    }
+    
     // FASE 8.1: Walker Intelligence Core — IA planeja ferramentas e encadeia tarefas
     // Com análise iterativa de resultados
     let toolResult = null;
@@ -444,7 +468,8 @@ export class NexusOrchestrator {
         steps: allResults, 
         finalAnswer: finalAnswer || plan.finalAnswer,
         iterations: maxIterations,
-        totalDurationMs: Date.now() - this._chatStartTime
+        totalDurationMs: Date.now() - this._chatStartTime,
+        taskDecomposition: taskDecomposition
       };
       this.logStage('tools_complete', 'Ferramentas concluídas', { totalSteps: allResults.length, durationMs: toolResult.totalDurationMs });
       onEvent('progress', { stage: 'tools_complete', message: `${allResults.length} ferramenta(s) executada(s) em ${(toolResult.totalDurationMs / 1000).toFixed(1)}s`, elapsedMs: toolResult.totalDurationMs });

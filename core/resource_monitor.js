@@ -30,12 +30,12 @@ export async function getResourceSnapshot() {
   // Normalize to percentage (loadAvg is per-core on Unix, total on Windows wmic)
   const cpuPct = os.platform() === 'win32' ? cpuLoad : Math.min(100, Math.round((cpuLoad / cpuCores) * 100));
   return {
-    ram: hw.ram,
+    ram: { ...hw.ram, usedPct: hw.ram.usedPercent },
     cpu: { model: hw.cpu.model, cores: cpuCores, loadAvg: cpuLoad, loadPct: cpuPct },
     gpu: hw.gpu,
     vram,
     freeMemGB: hw.ram.freeGB,
-    pressure: hw.ram.usedPct > 85 ? 'high' : (hw.ram.usedPct > 70 ? 'medium' : 'low')
+    pressure: hw.ram.usedPercent > 85 ? 'high' : (hw.ram.usedPercent > 70 ? 'medium' : 'low')
   };
 }
 

@@ -114,7 +114,7 @@ export default function App() {
   const [explorerW, setExplorerW] = useState(280);
   const [agentsW, setAgentsW] = useState(320);
   const [bottomH, setBottomH] = useState(240);
-  const [leftTab, setLeftTab] = useState<'files' | 'conv' | 'agents' | 'tasks'>('files');
+  const [leftTab, setLeftTab] = useState<'files' | 'conv' | 'agents' | 'tasks'>('conv');
   const [activeSession, setActiveSession] = useState<string | null>(null);
   const [sessionNonce, setSessionNonce] = useState(0);
   const [initialPrompt, setInitialPrompt] = useState('');
@@ -130,7 +130,8 @@ export default function App() {
       setProjectsError(null);
       const data = await api<{projects: any[]; current: string}>('/api/projects');
       setProjectsList(data.projects || []);
-      if (data.current && !projectsList.some(p => p.id === data.current)) {
+      if (data.current && !projectRef.current) {
+        projectRef.current = data.current;
         setProject(data.current);
       }
     } catch (e) {
@@ -138,7 +139,7 @@ export default function App() {
     } finally {
       setProjectsLoading(false);
     }
-  }, [projectsList]);
+  }, []);
 
   useEffect(() => {
     loadProjects();
@@ -482,7 +483,7 @@ export default function App() {
   };
 
   return (
-    <div className="h-full w-full flex flex-col bg-bg-deep text-text-primary font-sans" style={{ fontSize: '13px' }}>
+    <div className="walker-studio h-full w-full flex flex-col bg-bg-deep text-text-primary font-sans" style={{ fontSize: '13px' }}>
       <Topbar
         version={status.version || 'V10.2'}
         branch={status.branch || 'N/D'}
@@ -515,7 +516,7 @@ export default function App() {
         setCollapsed={setCollapsed}
       />
       
-      <div className="flex-1 min-h-0 flex overflow-hidden" style={{ padding: '6px' }}>
+      <div className="studio-workbench flex-1 min-h-0 flex overflow-hidden">
         <Sidebar 
           version={status.version || 'V10.2'}
           onSelectSession={id => setActiveSession(id)}
@@ -537,15 +538,27 @@ export default function App() {
           tasks={status.tasks}
         />
         
-        <div className="splitter-v" onMouseDown={e => startDrag(e, 'v', dx => setExplorerW(w => clamp(w + dx, 200, 520)))} />
+        {showExplorer && <aside className="studio-explorer" style={{width: explorerW}}>
+          <div className="studio-panel-title"><FolderTree size={14}/><strong>WORKSPACE</strong><button className="toolbar-btn" title="Fechar painel" onClick={()=>setShowExplorer(false)}><X size={14}/></button></div>
+          <div className="studio-panel-tabs">
+            <button aria-pressed={leftTab==='conv'} onClick={()=>setLeftTab('conv')}><MessageSquare size={14}/> Conversas</button>
+            <button aria-pressed={leftTab==='files'} onClick={()=>setLeftTab('files')}><FolderOpen size={14}/> Arquivos</button>
+            <button aria-pressed={leftTab==='tasks'} onClick={()=>setLeftTab('tasks')}><Zap size={14}/> Plano</button>
+          </div>
+          <div className="studio-panel-content">
+            {leftTab==='conv' ? <ConversationsPanel key={project+':'+sessionNonce} activeId={activeSession} onLoad={id=>{setInitialPrompt('');setActiveSession(id);setSessionNonce(n=>n+1);setView('chat')}}/> : leftTab==='files' ? <ExplorerView project={project} onOpen={openFile}/> : <AgentsPanel agents={status.agents} tasks={status.tasks} specs={AGENT_SPECS}/>}
+          </div>
+        </aside>}
+        {showExplorer && <div className="studio-explorer-divider splitter-v" onMouseDown={e=>startDrag(e,'v',dx=>setExplorerW(w=>clamp(w+dx,200,420)))}/>}
+
         
-        <main className="flex-1 min-w-0 flex flex-col overflow-hidden" style={{ borderRadius: '12px', border: '1px solid var(--border-default)', background: 'linear-gradient(150deg, var(--bg-surface), var(--bg-base) 65%)' }}>
-          <div className="h-10 min-h-[38px] flex items-center justify-between gap-3 border-b border-border-default px-3 bg-bg-surface/80 backdrop-blur-sm flex-shrink-0">
+        <main className="studio-main flex-1 min-w-0 flex flex-col overflow-hidden" style={{ borderRadius: '12px', border: '1px solid var(--border-default)', background: 'linear-gradient(150deg, var(--bg-surface), var(--bg-base) 65%)' }}>
+          <div className="studio-workbar">
             <div className="flex-gap-2 text-xs text-text-muted">
               <span>Workspace</span><span className="text-border-strong">/</span>
               <strong className="text-text-primary capitalize">{view === 'home' ? 'Visão geral' : view === 'chat' ? 'Conversa' : view === 'editor' ? 'Editor' : view === 'dashboard' ? 'Dashboard' : view === 'creative' ? 'Creative Studio' : view === 'execution' ? 'Execução' : view === 'autonomous' ? 'Autônomo' : view}</strong>
             </div>
-            <div className="flex-gap-1">
+            <div className="studio-work-actions">
               <button onClick={() => setShowExplorer(v => !v)} className="toolbar-btn" aria-pressed={showExplorer} title="Alternar explorador"><FolderTree size={14} /><span className="hidden sm:inline">Arquivos</span></button>
               <button onClick={() => setShowAgents(v => !v)} className="toolbar-btn" aria-pressed={showAgents} title="Alternar agentes"><Users size={14} /><span className="hidden sm:inline">Agentes</span></button>
               <button onClick={() => setShowBottom(v => !v)} className="toolbar-btn" aria-pressed={showBottom} title="Alternar terminal/painel inferior"><Terminal size={14} /><span className="hidden sm:inline">Terminal</span></button>
@@ -566,12 +579,12 @@ export default function App() {
         
         {showAgents && agentsW > 0 && <div className="splitter-v" onMouseDown={e => startDrag(e, 'v', dx => setAgentsW(w => clamp(w - dx, 260, 580)))} />}
         
-        <div style={{ width: showAgents ? agentsW : 0, display: showAgents && agentsW > 0 ? 'flex' : 'none' }} className="hidden xl:flex flex-col border-l border-border-default flex-shrink-0 min-w-[260px] max-w-[580px] bg-bg-surface/50 rounded-r-xl overflow-hidden">
-          <AgentsPanel agents={status.agents} tasks={status.tasks} specs={AGENT_SPECS} />
+        <div style={{ width: showAgents ? agentsW : 0, display: showAgents && agentsW > 0 ? 'flex' : 'none' }} className="studio-agent-dock flex-col flex-shrink-0 overflow-hidden">
+          {showAgents && <AgentsPanel agents={status.agents} tasks={status.tasks} specs={AGENT_SPECS} />}
         </div>
       </div>
       
-      <footer className="h-[28px] min-h-[28px] flex items-center gap-3 px-3 bg-bg-elevated border-t border-border-default flex-shrink-0 overflow-hidden text-xs" style={{ background: 'linear-gradient(180deg, var(--bg-elevated), var(--bg-surface))' }}>
+      <footer className="studio-statusbar h-[28px] min-h-[28px] flex items-center gap-3 px-3 bg-bg-elevated border-t border-border-default flex-shrink-0 overflow-hidden text-xs" style={{ background: 'linear-gradient(180deg, var(--bg-elevated), var(--bg-surface))' }}>
         <span className="flex-gap-2">
           <span className={`status-dot ${connected === true ? 'online' : connected === false ? 'offline' : 'idle'}`} />
           <span className="wordmark-walker-sm">WALKER IA {status.version || 'V10.2'}</span>
@@ -606,12 +619,12 @@ function clamp(v: number, lo: number, hi: number) { return Math.max(lo, Math.min
 
 function startDrag(e: React.MouseEvent, orientation: 'v' | 'h', onDrag: (d: number) => void) {
   e.preventDefault();
-  const startPos = orientation === 'v' ? e.clientX : e.clientY;
+  let lastPos = orientation === 'v' ? e.clientX : e.clientY;
   const target = e.currentTarget;
   target.classList.add('dragging');
   const move = (ev: MouseEvent) => {
     const cur = orientation === 'v' ? ev.clientX : ev.clientY;
-    onDrag(cur - startPos);
+    onDrag(cur - lastPos); lastPos = cur;
   };
   const up = () => { target.classList.remove('dragging'); window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); };
   window.addEventListener('mousemove', move);

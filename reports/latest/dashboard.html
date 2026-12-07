@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>WALKER IA V10.2 — Diagnostic & Quality Dashboard</title>
+<style>
+  :root { --deep:#0B0B10; --base:#14141C; --surface:#1B1B26; --elevated:#222230; --border:#2E2E40; --purple:#8B3DE9; --purple2:#A855F7; --soft:#C4B5FD; --text:#F5F5F5; --muted:#A1A1AA; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Inter,Segoe UI,system-ui,sans-serif; background:var(--deep); color:var(--text); padding:24px; }
+  .wrap { max-width:1320px; margin:0 auto; }
+  header { display:flex; align-items:center; justify-content:space-between; padding:18px 22px; background:var(--surface); border:1px solid var(--border); border-radius:14px; margin-bottom:20px; }
+  .brand { display:flex; align-items:center; gap:14px; }
+  .logo { width:40px; height:40px; border-radius:10px; background:linear-gradient(155deg,#A855F7,#8B3DE9 70%,#4C1D95); display:flex; align-items:center; justify-content:center; font-weight:900; font-size:20px; }
+  h1 { margin:0; font-size:20px; letter-spacing:-0.02em; }
+  .sub { color:var(--muted); font-size:12px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:14px; margin-bottom:20px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:16px; }
+  .kpi { font-size:28px; font-weight:800; color:var(--soft); margin-top:6px; }
+  .panel { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:18px; margin-bottom:20px; }
+  h2 { margin:0 0 12px; font-size:15px; color:var(--soft); }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; }
+  .mono { font-family:Consolas,monospace; color:var(--soft); }
+  .muted { color:var(--muted); }
+  .hint { color:var(--muted); font-size:11px; margin-top:3px; }
+  .badge, .sev { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:600; }
+  .badge-funcional { background:rgba(34,197,94,.15); color:#4ade80; }
+  .badge-degradado { background:rgba(245,158,11,.15); color:#fbbf24; }
+  .badge-indisponível, .badge-falha { background:rgba(239,68,68,.15); color:#f87171; }
+  .badge-não\ configurado, .badge-não\ testado { background:rgba(161,161,170,.15); color:#d4d4d8; }
+  .sev-critical { background:rgba(239,68,68,.2); color:#fca5a5; }
+  .sev-high { background:rgba(249,115,22,.2); color:#fdba74; }
+  .sev-medium { background:rgba(245,158,11,.2); color:#fcd34d; }
+  .sev-low { background:rgba(139,61,233,.2); color:#c4b5fd; }
+  .score-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }
+  .score-item { background:var(--elevated); padding:10px 12px; border-radius:8px; border:1px solid var(--border); }
+  .score-head { display:flex; justify-content:space-between; font-size:12px; margin-bottom:6px; text-transform:capitalize; }
+  .bar { height:6px; background:var(--deep); border-radius:999px; overflow:hidden; }
+  .fill { height:100%; background:linear-gradient(90deg,var(--purple),var(--purple2)); }
+  .filters { display:flex; gap:8px; margin-bottom:10px; }
+  button { background:var(--elevated); color:var(--text); border:1px solid var(--border); padding:6px 12px; border-radius:8px; cursor:pointer; font-size:12px; }
+  button:hover { border-color:var(--purple2); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">W</div>
+      <div>
+        <h1>WALKER IA V10.2 — Diagnostic & Quality Dashboard</h1>
+        <div class="sub">Gerado em 2026-12-07T04:01:55.561Z · Evidências reais (sem simulação)</div>
+      </div>
+    </div>
+    <div class="sub">Score Geral: <strong style="color:#C4B5FD;font-size:16px">98/100</strong></div>
+  </header>
+
+  <div class="grid">
+    <div class="card"><div class="sub">Score de Evidência</div><div class="kpi">98/100</div></div>
+    <div class="card"><div class="sub">Arquivos Auditados</div><div class="kpi">186</div></div>
+    <div class="card"><div class="sub">Achados (Crít/Alt)</div><div class="kpi">0 / 0</div></div>
+    <div class="card"><div class="sub">RAM Sistema</div><div class="kpi">86.5%</div></div>
+  </div>
+
+  <div class="panel">
+    <h2>Pontuação Objetiva (0–100)</h2>
+    <div class="score-grid">
+    <div class="score-item">
+      <div class="score-head"><span>inteligencia</span><strong>15 / 15</strong></div>
+      <div class="bar"><div class="fill" style="width:100%"></div></div>
+    </div>
+  
+    <div class="score-item">
+      <div class="score-head"><span>planejamento</span><strong>10 / 10</strong></div>
+      <div class="bar"><div class="fill" style="width:100%"></div></div>
+    </div>
+  
+    <div class="score-item">
+      <div class="score-head"><span>autonomia</span><strong>10 / 10</strong></div>
+      <div class="bar"><div class="fill" style="width:100%"></div></div>
+    </div>
+  
+    <div class="score-item">
+      <div class="score-head"><span>programacao</span><strong>15 / 15</strong></div>
+      <div class="bar"><div class="fill" style="width:100%"></div></div>
+    </div>
+  
+    <div class="score-item">
+      <div class="score-head"><span>multiagentes</span><strong>10 / 10</strong></div>
+      <div class="bar"><div class="fill" style="width:100%"></div></div>
+    </div>
+  
+    <div class="score-item">
+      <div class="score-head"><span>ferramentas</span><strong>10 / 10</strong></div>
+      <div class="bar"><div class="fill" style="width:100%"></div></div>
+    </div>
+  
+    <div class="score-item">
+      <div class="score-head"><span>seguranca</span><strong>10 / 10</strong></div>
+      <div class="bar"><div class="fill" style="width:100%"></div></div>
+    </div>
+  
+    <div class="score-item">
+      <div class="score-head"><span>estabilidade</span><strong>10 / 10</strong></div>
+      <div class="bar"><div class="fill" style="width:100%"></div></div>
+    </div>
+  
+    <div class="score-item">
+      <div class="score-head"><span>memoria</span><strong>5 / 5</strong></div>
+      <div class="bar"><div class="fill" style="width:100%"></div></div>
+    </div>
+  
+    <div class="score-item">
+      <div class="score-head"><span>desempenho</span><strong>3 / 5</strong></div>
+      <div class="bar"><div class="fill" style="width:60%"></div></div>
+    </div>
+  </div>
+  </div>
+
+  <div class="panel">
+    <h2>Matriz de Subsistemas</h2>
+    <table>
+      <thead><tr><th>Subsistema</th><th>Status</th><th>Detalhe</th></tr></thead>
+      <tbody>
+    <tr>
+      <td><strong>Backend</strong></td>
+      <td><span class="badge badge-funcional">funcional</span></td>
+      <td class="muted">Respondendo em http://127.0.0.1:3750</td>
+    </tr>
+  
+    <tr>
+      <td><strong>Frontend</strong></td>
+      <td><span class="badge badge-não testado">não testado</span></td>
+      <td class="muted">Código-fonte e node_modules presentes</td>
+    </tr>
+  
+    <tr>
+      <td><strong>Assets compilados</strong></td>
+      <td><span class="badge badge-não testado">não testado</span></td>
+      <td class="muted">frontend/dist/index.html encontrado</td>
+    </tr>
+  
+    <tr>
+      <td><strong>Model Router</strong></td>
+      <td><span class="badge badge-não testado">não testado</span></td>
+      <td class="muted">Módulo core/model_router.js presente; execução ainda não verificada</td>
+    </tr>
+  
+    <tr>
+      <td><strong>MASTER_AGENT</strong></td>
+      <td><span class="badge badge-não testado">não testado</span></td>
+      <td class="muted">Módulo agents/master_agent.js presente; execução ainda não verificada</td>
+    </tr>
+  
+    <tr>
+      <td><strong>AgentPool</strong></td>
+      <td><span class="badge badge-não testado">não testado</span></td>
+      <td class="muted">Módulo core/agent_pool.js presente; execução ainda não verificada</td>
+    </tr>
+  
+    <tr>
+      <td><strong>TaskQueue</strong></td>
+      <td><span class="badge badge-não testado">não testado</span></td>
+      <td class="muted">Módulo core/task_queue.js presente; execução ainda não verificada</td>
+    </tr>
+  
+    <tr>
+      <td><strong>Tool Calling</strong></td>
+      <td><span class="badge badge-não testado">não testado</span></td>
+      <td class="muted">Módulo tools/ presente; execução ainda não verificada</td>
+    </tr>
+  
+    <tr>
+      <td><strong>Memória</strong></td>
+      <td><span class="badge badge-funcional">funcional</span></td>
+      <td class="muted">Endpoint /api/shared-memory operacional</td>
+    </tr>
+  
+    <tr>
+      <td><strong>Permissões</strong></td>
+      <td><span class="badge badge-funcional">funcional</span></td>
+      <td class="muted">Sistema de autorização respondendo</td>
+    </tr>
+  
+    <tr>
+      <td><strong>GitHub</strong></td>
+      <td><span class="badge badge-não testado">não testado</span></td>
+      <td class="muted">Git disponível (git version 2.56.1.windows.1); conexão GitHub não testada</td>
+    </tr>
+  
+    <tr>
+      <td><strong>Terminal</strong></td>
+      <td><span class="badge badge-não testado">não testado</span></td>
+      <td class="muted">Backend online; sessão de terminal não executada</td>
+    </tr>
+  
+    <tr>
+      <td><strong>WebSocket</strong></td>
+      <td><span class="badge badge-não testado">não testado</span></td>
+      <td class="muted">Dependência ws verificada</td>
+    </tr>
+  
+    <tr>
+      <td><strong>SSE</strong></td>
+      <td><span class="badge badge-não testado">não testado</span></td>
+      <td class="muted">Endpoint de eventos responde; streaming SSE não testado</td>
+    </tr>
+  
+    <tr>
+      <td><strong>Creative Studio</strong></td>
+      <td><span class="badge badge-não testado">não testado</span></td>
+      <td class="muted">API /api/creative/tools respondendo</td>
+    </tr>
+  
+    <tr>
+      <td><strong>Game Studio</strong></td>
+      <td><span class="badge badge-não testado">não testado</span></td>
+      <td class="muted">API /api/game/engines respondendo</td>
+    </tr>
+  
+    <tr>
+      <td><strong>Rojo</strong></td>
+      <td><span class="badge badge-não configurado">não configurado</span></td>
+      <td class="muted">Binário rojo não encontrado no PATH</td>
+    </tr>
+  
+    <tr>
+      <td><strong>Luau</strong></td>
+      <td><span class="badge badge-não configurado">não configurado</span></td>
+      <td class="muted">Binário luau-analyze não encontrado no PATH</td>
+    </tr>
+  
+    <tr>
+      <td><strong>APIs</strong></td>
+      <td><span class="badge badge-não testado">não testado</span></td>
+      <td class="muted">1 provedor(es) gratuito(s) listado(s); chamadas reais não testadas</td>
+    </tr>
+  
+    <tr>
+      <td><strong>Hardware</strong></td>
+      <td><span class="badge badge-funcional">funcional</span></td>
+      <td class="muted">13th Gen Intel(R) Core(TM) i5-13420H · 12 threads · 7.71 GB RAM</td>
+    </tr>
+  
+    <tr>
+      <td><strong>Dependências</strong></td>
+      <td><span class="badge badge-funcional">funcional</span></td>
+      <td class="muted">node_modules raiz instalado</td>
+    </tr>
+  </tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <h2>Auditoria Estática (66 achados)</h2>
+    <div class="filters">
+      <button onclick="filterSev('all')">Todos</button>
+      <button onclick="filterSev('critical')">Críticos</button>
+      <button onclick="filterSev('high')">Altos</button>
+      <button onclick="filterSev('medium')">Médios</button>
+      <button onclick="filterSev('low')">Baixos</button>
+    </div>
+    <table id="findings-table">
+      <thead><tr><th>Gravidade</th><th>Arquivo</th><th>Categoria</th><th>Causa e Sugestão</th></tr></thead>
+      <tbody>
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">agents/roblox_agent.js:26</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">benchmarks/runner.mjs:71</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">connectors/ai_connector.js:622</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">control_center/server.js:1204</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">control_center/server.js:1215</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/ai_cache.js:79</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/ai_cache.js:98</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/ai_tool_planner.js:151</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/audit_logger.js:34</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/audit_logger.js:36</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/authorization.js:24</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/code_generator.js:152</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/code_index.js:72</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/computer_use.js:37</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/creative_studio.js:30</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/creative_studio.js:38</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/creative_studio.js:42</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/hardware.js:86</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/hardware.js:109</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/hardware.js:122</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/independent_review.js:45</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/project_detector.js:105</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/project_detector.js:133</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/project_detector.js:216</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/project_detector.js:223</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/project_detector.js:263</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/project_detector.js:276</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/project_detector.js:283</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/project_memory.js:38</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/project_memory.js:45</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/resilience.js:306</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/resilience.js:391</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/resilience.js:397</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/resource_monitor.js:19</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/resource_monitor.js:52</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/shared_memory.js:19</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/task_queue.js:56</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/tool_executor.js:203</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/tool_registry.js:125</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">core/tool_registry.js:187</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">diagnostics/engine.mjs:21</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">frontend/src/api.ts:11</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">frontend/src/App.tsx:151</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">frontend/src/App.tsx:155</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">frontend/src/App.tsx:169</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">frontend/src/App.tsx:173</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">frontend/src/App.tsx:220</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">frontend/src/components/ChatView.tsx:113</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">frontend/src/components/ConversationsPanel.tsx:140</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">frontend/src/components/ConversationsPanel.tsx:144</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">frontend/src/components/ConversationsPanel.tsx:149</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">frontend/src/components/ConversationsPanel.tsx:152</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">frontend/src/components/ConversationsPanel.tsx:155</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">frontend/src/components/ConversationsPanel.tsx:158</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">frontend/src/components/ConversationsPanel.tsx:181</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">frontend/src/components/SecondaryViews.tsx:360</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">frontend/src/components/SecondaryViews.tsx:363</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">frontend/src/components/Sidebar.tsx:226</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">frontend/src/components/Sidebar.tsx:306</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">frontend/src/components/TerminalView.tsx:26</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">frontend/src/components/TerminalView.tsx:37</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">performance/monitor.mjs:42</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">reports/generator.mjs:33</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">roblox/luau_analyzer.js:160</td>
+      <td>swallowed-error</td>
+      <td>Bloco catch vazio suprimindo falhas silenciosamente.<div class="hint">Registrar o erro ou propagar estado de falha explícito para a UI/logs.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">scan-secrets.mjs:17</td>
+      <td>duplicate-code</td>
+      <td>Bloco semelhante encontrado também em scan-secrets.js:13.<div class="hint">Extrair utilitário compartilhado para reduzir duplicação.</div></td>
+    </tr>
+  
+    <tr data-sev="low">
+      <td><span class="sev sev-low">low</span></td>
+      <td class="mono">test_views.mjs:5</td>
+      <td>duplicate-code</td>
+      <td>Bloco semelhante encontrado também em check_errors.mjs:5.<div class="hint">Extrair utilitário compartilhado para reduzir duplicação.</div></td>
+    </tr>
+  </tbody>
+    </table>
+  </div>
+</div>
+<script>
+function filterSev(sev) {
+  document.querySelectorAll('#findings-table tbody tr').forEach(tr => {
+    tr.style.display = (sev === 'all' || tr.dataset.sev === sev) ? '' : 'none';
+  });
+}
+</script>
+</body>
+</html>

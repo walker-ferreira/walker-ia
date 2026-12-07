@@ -4,6 +4,8 @@ echo ==================================================
 echo  WALKER IA V10.2 - DIAGNOSTIC ENGINE
 echo ==================================================
 cd /d "%~dp0"
+set WALKER_BASE_URL=http://127.0.0.1:3750
+set WALKER_TOKEN=e0bf6a9a85bbfde3fb52c83c4a82ab3e36a8606ca801b832539e334897fa67b9
 node diagnostics\engine.mjs "%~dp0"
 if errorlevel 1 (
   echo [ERRO] Falha ao executar diagnostico.

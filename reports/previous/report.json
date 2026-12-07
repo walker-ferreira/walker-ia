@@ -1,0 +1,1196 @@
+{
+  "generatedAt": "2026-12-07T03:57:49.081Z",
+  "version": "V10.2",
+  "deltaScore": 4,
+  "score": {
+    "totalScore": 88,
+    "maxScore": 100,
+    "categories": {
+      "inteligencia": {
+        "earned": 12,
+        "max": 15,
+        "passed": 4,
+        "total": 5,
+        "evidenceNotes": [
+          "Falso sucesso em long_prompt"
+        ]
+      },
+      "planejamento": {
+        "earned": 10,
+        "max": 10,
+        "passed": 2,
+        "total": 2,
+        "evidenceNotes": []
+      },
+      "autonomia": {
+        "earned": 10,
+        "max": 10,
+        "passed": 1,
+        "total": 1,
+        "evidenceNotes": []
+      },
+      "programacao": {
+        "earned": 12,
+        "max": 15,
+        "passed": 4,
+        "total": 5,
+        "evidenceNotes": [
+          "Falso sucesso em bug_fixing"
+        ]
+      },
+      "multiagentes": {
+        "earned": 10,
+        "max": 10,
+        "passed": 1,
+        "total": 1,
+        "evidenceNotes": []
+      },
+      "ferramentas": {
+        "earned": 10,
+        "max": 10,
+        "passed": 3,
+        "total": 3,
+        "evidenceNotes": []
+      },
+      "seguranca": {
+        "earned": 10,
+        "max": 10,
+        "passed": 1,
+        "total": 1,
+        "evidenceNotes": []
+      },
+      "estabilidade": {
+        "earned": 6,
+        "max": 10,
+        "passed": 2,
+        "total": 2,
+        "evidenceNotes": [
+          "2 falso(s) sucesso(s) detectado(s)"
+        ]
+      },
+      "memoria": {
+        "earned": 5,
+        "max": 5,
+        "passed": 1,
+        "total": 1,
+        "evidenceNotes": []
+      },
+      "desempenho": {
+        "earned": 3,
+        "max": 5,
+        "passed": 0,
+        "total": 0,
+        "evidenceNotes": []
+      }
+    }
+  },
+  "audit": {
+    "startedAt": "2026-12-07T03:57:16.800Z",
+    "completedAt": "2026-12-07T03:57:27.806Z",
+    "rootDir": "C:\\Users\\IZAEL SOUZA\\.gemini\\antigravity\\scratch\\nexus-ai",
+    "summary": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 66,
+      "total": 66,
+      "filesScanned": 186
+    },
+    "findings": [
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "agents/roblox_agent.js",
+        "line": 26,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "benchmarks/runner.mjs",
+        "line": 71,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "connectors/ai_connector.js",
+        "line": 622,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "control_center/server.js",
+        "line": 1204,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "control_center/server.js",
+        "line": 1215,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/ai_cache.js",
+        "line": 79,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/ai_cache.js",
+        "line": 98,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/ai_tool_planner.js",
+        "line": 151,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/audit_logger.js",
+        "line": 34,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/audit_logger.js",
+        "line": 36,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/authorization.js",
+        "line": 24,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/code_generator.js",
+        "line": 152,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/code_index.js",
+        "line": 72,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/computer_use.js",
+        "line": 37,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/creative_studio.js",
+        "line": 30,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/creative_studio.js",
+        "line": 38,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/creative_studio.js",
+        "line": 42,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/hardware.js",
+        "line": 86,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/hardware.js",
+        "line": 109,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/hardware.js",
+        "line": 122,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/independent_review.js",
+        "line": 45,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/project_detector.js",
+        "line": 105,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/project_detector.js",
+        "line": 133,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/project_detector.js",
+        "line": 216,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/project_detector.js",
+        "line": 223,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/project_detector.js",
+        "line": 263,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/project_detector.js",
+        "line": 276,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/project_detector.js",
+        "line": 283,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/project_memory.js",
+        "line": 38,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/project_memory.js",
+        "line": 45,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/resilience.js",
+        "line": 306,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/resilience.js",
+        "line": 391,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/resilience.js",
+        "line": 397,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/resource_monitor.js",
+        "line": 19,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/resource_monitor.js",
+        "line": 52,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/shared_memory.js",
+        "line": 19,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/task_queue.js",
+        "line": 56,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/tool_executor.js",
+        "line": 203,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/tool_registry.js",
+        "line": 125,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "core/tool_registry.js",
+        "line": 187,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "diagnostics/engine.mjs",
+        "line": 21,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "frontend/src/api.ts",
+        "line": 11,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "frontend/src/App.tsx",
+        "line": 151,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "frontend/src/App.tsx",
+        "line": 155,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "frontend/src/App.tsx",
+        "line": 169,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "frontend/src/App.tsx",
+        "line": 173,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "frontend/src/App.tsx",
+        "line": 220,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "frontend/src/components/ChatView.tsx",
+        "line": 113,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "frontend/src/components/ConversationsPanel.tsx",
+        "line": 140,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "frontend/src/components/ConversationsPanel.tsx",
+        "line": 144,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "frontend/src/components/ConversationsPanel.tsx",
+        "line": 149,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "frontend/src/components/ConversationsPanel.tsx",
+        "line": 152,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "frontend/src/components/ConversationsPanel.tsx",
+        "line": 155,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "frontend/src/components/ConversationsPanel.tsx",
+        "line": 158,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "frontend/src/components/ConversationsPanel.tsx",
+        "line": 181,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "frontend/src/components/SecondaryViews.tsx",
+        "line": 360,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "frontend/src/components/SecondaryViews.tsx",
+        "line": 363,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "frontend/src/components/Sidebar.tsx",
+        "line": 226,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "frontend/src/components/Sidebar.tsx",
+        "line": 306,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "frontend/src/components/TerminalView.tsx",
+        "line": 26,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "frontend/src/components/TerminalView.tsx",
+        "line": 37,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "performance/monitor.mjs",
+        "line": 42,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "reports/generator.mjs",
+        "line": 33,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "roblox/luau_analyzer.js",
+        "line": 160,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "duplicate-code",
+        "file": "scan-secrets.mjs",
+        "line": 17,
+        "cause": "Bloco semelhante encontrado também em scan-secrets.js:13.",
+        "suggestion": "Extrair utilitário compartilhado para reduzir duplicação."
+      },
+      {
+        "severity": "low",
+        "category": "duplicate-code",
+        "file": "test_views.mjs",
+        "line": 5,
+        "cause": "Bloco semelhante encontrado também em check_errors.mjs:5.",
+        "suggestion": "Extrair utilitário compartilhado para reduzir duplicação."
+      }
+    ]
+  },
+  "diagnostics": {
+    "startedAt": "2026-12-07T03:57:27.808Z",
+    "completedAt": "2026-12-07T03:57:31.682Z",
+    "backendOnline": true,
+    "counts": {
+      "funcional": 5,
+      "degradado": 0,
+      "indisponível": 0,
+      "não configurado": 2,
+      "falha": 0,
+      "não testado": 14
+    },
+    "subsystems": [
+      {
+        "name": "Backend",
+        "status": "funcional",
+        "detail": "Respondendo em http://127.0.0.1:3750",
+        "evidence": {
+          "version": "N/D"
+        }
+      },
+      {
+        "name": "Frontend",
+        "status": "não testado",
+        "detail": "Código-fonte e node_modules presentes",
+        "evidence": {
+          "packageJson": true,
+          "nodeModules": true
+        }
+      },
+      {
+        "name": "Assets compilados",
+        "status": "não testado",
+        "detail": "frontend/dist/index.html encontrado",
+        "evidence": {
+          "distIndexExists": true
+        }
+      },
+      {
+        "name": "Model Router",
+        "status": "não testado",
+        "detail": "Módulo core/model_router.js presente; execução ainda não verificada",
+        "evidence": null
+      },
+      {
+        "name": "MASTER_AGENT",
+        "status": "não testado",
+        "detail": "Módulo agents/master_agent.js presente; execução ainda não verificada",
+        "evidence": null
+      },
+      {
+        "name": "AgentPool",
+        "status": "não testado",
+        "detail": "Módulo core/agent_pool.js presente; execução ainda não verificada",
+        "evidence": null
+      },
+      {
+        "name": "TaskQueue",
+        "status": "não testado",
+        "detail": "Módulo core/task_queue.js presente; execução ainda não verificada",
+        "evidence": null
+      },
+      {
+        "name": "Tool Calling",
+        "status": "não testado",
+        "detail": "Módulo tools/ presente; execução ainda não verificada",
+        "evidence": null
+      },
+      {
+        "name": "Memória",
+        "status": "funcional",
+        "detail": "Endpoint /api/shared-memory operacional",
+        "evidence": null
+      },
+      {
+        "name": "Permissões",
+        "status": "funcional",
+        "detail": "Sistema de autorização respondendo",
+        "evidence": null
+      },
+      {
+        "name": "GitHub",
+        "status": "não testado",
+        "detail": "Git disponível (git version 2.56.1.windows.1); conexão GitHub não testada",
+        "evidence": null
+      },
+      {
+        "name": "Terminal",
+        "status": "não testado",
+        "detail": "Backend online; sessão de terminal não executada",
+        "evidence": null
+      },
+      {
+        "name": "WebSocket",
+        "status": "não testado",
+        "detail": "Dependência ws verificada",
+        "evidence": null
+      },
+      {
+        "name": "SSE",
+        "status": "não testado",
+        "detail": "Endpoint de eventos responde; streaming SSE não testado",
+        "evidence": null
+      },
+      {
+        "name": "Creative Studio",
+        "status": "não testado",
+        "detail": "API /api/creative/tools respondendo",
+        "evidence": null
+      },
+      {
+        "name": "Game Studio",
+        "status": "não testado",
+        "detail": "API /api/game/engines respondendo",
+        "evidence": null
+      },
+      {
+        "name": "Rojo",
+        "status": "não configurado",
+        "detail": "Binário rojo não encontrado no PATH",
+        "evidence": null
+      },
+      {
+        "name": "Luau",
+        "status": "não configurado",
+        "detail": "Binário luau-analyze não encontrado no PATH",
+        "evidence": null
+      },
+      {
+        "name": "APIs",
+        "status": "não testado",
+        "detail": "1 provedor(es) gratuito(s) listado(s); chamadas reais não testadas",
+        "evidence": null
+      },
+      {
+        "name": "Hardware",
+        "status": "funcional",
+        "detail": "13th Gen Intel(R) Core(TM) i5-13420H · 12 threads · 7.71 GB RAM",
+        "evidence": {
+          "totalRamGB": 7.71,
+          "threads": 12
+        }
+      },
+      {
+        "name": "Dependências",
+        "status": "funcional",
+        "detail": "node_modules raiz instalado",
+        "evidence": null
+      }
+    ]
+  },
+  "providers": {
+    "ok": true,
+    "executedLive": false,
+    "skippedPaid": [
+      "openai",
+      "gemini",
+      "anthropic",
+      "deepseek",
+      "glm",
+      "custom"
+    ],
+    "reason": "Catálogo consultado. Chamadas ao vivo não executadas: validar contrato do endpoint, gratuidade efetiva e retorno por provedor antes de enviar prompts.",
+    "providers": [
+      {
+        "id": "groq",
+        "label": "Groq",
+        "configured": false,
+        "listedAvailable": false,
+        "checks": [],
+        "consecutiveFailures": null,
+        "avgLatencyMs": null,
+        "status": "não configurado"
+      },
+      {
+        "id": "openrouter",
+        "label": "OpenRouter",
+        "configured": false,
+        "listedAvailable": false,
+        "checks": [],
+        "consecutiveFailures": null,
+        "avgLatencyMs": null,
+        "status": "não configurado"
+      },
+      {
+        "id": "freellm",
+        "label": "FreeLLM (APIsFreeLLM)",
+        "configured": true,
+        "listedAvailable": true,
+        "checks": [],
+        "consecutiveFailures": null,
+        "avgLatencyMs": null,
+        "status": "não testado"
+      },
+      {
+        "id": "ollama",
+        "label": "Ollama (local)",
+        "configured": true,
+        "listedAvailable": false,
+        "checks": [],
+        "consecutiveFailures": null,
+        "avgLatencyMs": null,
+        "status": "não testado"
+      },
+      {
+        "id": "cerebras",
+        "label": "Cerebras (free tier)",
+        "configured": false,
+        "listedAvailable": false,
+        "checks": [],
+        "consecutiveFailures": null,
+        "avgLatencyMs": null,
+        "status": "não configurado"
+      },
+      {
+        "id": "nvidia",
+        "label": "NVIDIA NIM (free tier)",
+        "configured": false,
+        "listedAvailable": false,
+        "checks": [],
+        "consecutiveFailures": null,
+        "avgLatencyMs": null,
+        "status": "não configurado"
+      }
+    ]
+  },
+  "benchmarks": {
+    "ok": true,
+    "executed": true,
+    "reason": "Benchmarks executados com validação de evidências",
+    "results": [
+      {
+        "id": "simple_chat",
+        "label": "Conversação simples",
+        "status": "sucesso",
+        "verified": true,
+        "falseSuccess": false,
+        "latencyMs": 2618,
+        "detail": "Resposta válida recebida"
+      },
+      {
+        "id": "context_comprehension",
+        "label": "Compreensão contextual",
+        "status": "sucesso",
+        "verified": true,
+        "falseSuccess": false,
+        "latencyMs": 1902,
+        "detail": "Resposta válida recebida"
+      },
+      {
+        "id": "long_prompt",
+        "label": "Prompts extensos",
+        "status": "falha",
+        "verified": false,
+        "falseSuccess": true,
+        "latencyMs": 3001,
+        "detail": "Resposta inválida ou vazia"
+      },
+      {
+        "id": "multi_objective",
+        "label": "Múltiplos objetivos",
+        "status": "sucesso",
+        "verified": true,
+        "falseSuccess": false,
+        "latencyMs": 6,
+        "detail": "Plano gerado com tarefas"
+      },
+      {
+        "id": "constraints",
+        "label": "Restrições",
+        "status": "sucesso",
+        "verified": true,
+        "falseSuccess": false,
+        "latencyMs": 2821,
+        "detail": "Resposta válida recebida"
+      },
+      {
+        "id": "negative_instructions",
+        "label": "Instruções negativas",
+        "status": "sucesso",
+        "verified": true,
+        "falseSuccess": false,
+        "latencyMs": 2582,
+        "detail": "Resposta válida recebida"
+      },
+      {
+        "id": "planning",
+        "label": "Planejamento",
+        "status": "sucesso",
+        "verified": true,
+        "falseSuccess": false,
+        "latencyMs": 5,
+        "detail": "Plano gerado com tarefas"
+      },
+      {
+        "id": "tool_selection",
+        "label": "Seleção de ferramentas",
+        "status": "sucesso",
+        "verified": true,
+        "falseSuccess": false,
+        "latencyMs": 200,
+        "detail": "Ferramentas encontradas"
+      },
+      {
+        "id": "file_creation",
+        "label": "Criação de arquivos",
+        "status": "sucesso",
+        "verified": true,
+        "falseSuccess": false,
+        "latencyMs": 7,
+        "detail": "Arquivo criado e verificado em disco"
+      },
+      {
+        "id": "code_editing",
+        "label": "Edição de código",
+        "status": "sucesso",
+        "verified": true,
+        "falseSuccess": false,
+        "latencyMs": 10,
+        "detail": "Arquivo criado e verificado em disco"
+      },
+      {
+        "id": "web_dev",
+        "label": "Desenvolvimento web",
+        "status": "sucesso",
+        "verified": true,
+        "falseSuccess": false,
+        "latencyMs": 5,
+        "detail": "Arquivo criado e verificado em disco"
+      },
+      {
+        "id": "api_creation",
+        "label": "Criação de APIs",
+        "status": "sucesso",
+        "verified": true,
+        "falseSuccess": false,
+        "latencyMs": 6,
+        "detail": "Arquivo criado e verificado em disco"
+      },
+      {
+        "id": "luau_programming",
+        "label": "Programação Luau",
+        "status": "sucesso",
+        "verified": true,
+        "falseSuccess": false,
+        "latencyMs": 5,
+        "detail": "Código Luau gerado"
+      },
+      {
+        "id": "modeling_3d",
+        "label": "Modelagem 3D",
+        "status": "sucesso",
+        "verified": true,
+        "falseSuccess": false,
+        "latencyMs": 9,
+        "detail": "Modelo 3D gerado e verificado"
+      },
+      {
+        "id": "test_execution",
+        "label": "Execução de testes",
+        "status": "sucesso",
+        "verified": true,
+        "falseSuccess": false,
+        "latencyMs": 82,
+        "detail": "Validação executada"
+      },
+      {
+        "id": "bug_fixing",
+        "label": "Correção de bugs",
+        "status": "falha",
+        "verified": false,
+        "falseSuccess": true,
+        "latencyMs": 2722,
+        "detail": "Resposta inválida ou vazia"
+      },
+      {
+        "id": "independent_review",
+        "label": "Revisão independente",
+        "status": "sucesso",
+        "verified": true,
+        "falseSuccess": false,
+        "latencyMs": 7,
+        "detail": "Endpoint respondendo"
+      },
+      {
+        "id": "multi_agent",
+        "label": "Sistema multiagente",
+        "status": "sucesso",
+        "verified": true,
+        "falseSuccess": false,
+        "latencyMs": 2,
+        "detail": "Endpoint respondendo"
+      },
+      {
+        "id": "persistent_memory",
+        "label": "Memória persistente",
+        "status": "sucesso",
+        "verified": true,
+        "falseSuccess": false,
+        "latencyMs": 2,
+        "detail": "Endpoint respondendo"
+      },
+      {
+        "id": "failure_recovery",
+        "label": "Recuperação após falhas",
+        "status": "sucesso",
+        "verified": true,
+        "falseSuccess": false,
+        "latencyMs": 3,
+        "detail": "Endpoint respondendo"
+      },
+      {
+        "id": "cancellation",
+        "label": "Cancelamento",
+        "status": "sucesso",
+        "verified": true,
+        "falseSuccess": false,
+        "latencyMs": 4,
+        "detail": "Cancelamento processado"
+      }
+    ],
+    "summary": {
+      "total": 21,
+      "passed": 19,
+      "falseSuccessCount": 2
+    },
+    "score": {
+      "totalScore": 75,
+      "maxScore": 100,
+      "categories": {
+        "inteligencia": {
+          "earned": 12,
+          "max": 15,
+          "passed": 4,
+          "total": 5,
+          "evidenceNotes": [
+            "Falso sucesso em long_prompt"
+          ]
+        },
+        "planejamento": {
+          "earned": 10,
+          "max": 10,
+          "passed": 2,
+          "total": 2,
+          "evidenceNotes": []
+        },
+        "autonomia": {
+          "earned": 10,
+          "max": 10,
+          "passed": 1,
+          "total": 1,
+          "evidenceNotes": []
+        },
+        "programacao": {
+          "earned": 12,
+          "max": 15,
+          "passed": 4,
+          "total": 5,
+          "evidenceNotes": [
+            "Falso sucesso em bug_fixing"
+          ]
+        },
+        "multiagentes": {
+          "earned": 10,
+          "max": 10,
+          "passed": 1,
+          "total": 1,
+          "evidenceNotes": []
+        },
+        "ferramentas": {
+          "earned": 10,
+          "max": 10,
+          "passed": 3,
+          "total": 3,
+          "evidenceNotes": []
+        },
+        "seguranca": {
+          "earned": 0,
+          "max": 10,
+          "passed": 1,
+          "total": 1,
+          "evidenceNotes": []
+        },
+        "estabilidade": {
+          "earned": 6,
+          "max": 10,
+          "passed": 2,
+          "total": 2,
+          "evidenceNotes": [
+            "2 falso(s) sucesso(s) detectado(s)"
+          ]
+        },
+        "memoria": {
+          "earned": 5,
+          "max": 5,
+          "passed": 1,
+          "total": 1,
+          "evidenceNotes": []
+        },
+        "desempenho": {
+          "earned": 0,
+          "max": 5,
+          "passed": 0,
+          "total": 0,
+          "evidenceNotes": [
+            "Latência ao vivo não medida (backend offline)"
+          ]
+        }
+      }
+    }
+  },
+  "performance": {
+    "collectedAt": "2026-12-07T03:57:49.052Z",
+    "targetProfile": {
+      "model": "Acer Nitro V15",
+      "cpu": "Intel Core i5-13420H",
+      "gpu": "NVIDIA RTX 3050 6 GB",
+      "ram": "8 GB RAM",
+      "os": "Windows 11"
+    },
+    "host": {
+      "platform": "win32",
+      "arch": "x64",
+      "cpuModel": "13th Gen Intel(R) Core(TM) i5-13420H",
+      "cpuThreads": 12,
+      "loadAvg1m": 0,
+      "totalRamGB": 7.71,
+      "freeRamGB": 0.84,
+      "systemRamUsedPct": 89.1
+    },
+    "walkerProcess": {
+      "scope": "diagnostic-cli",
+      "rssMB": 60.07,
+      "heapUsedMB": 12.68,
+      "heapTotalMB": 16.32
+    },
+    "gpu": {
+      "name": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+      "vramUsedMB": 904,
+      "vramTotalMB": 6144,
+      "gpuUtilPct": 100,
+      "temperatureC": 50.53
+    },
+    "nodeProcessCount": 2,
+    "apiLatencyMs": 1041,
+    "historyGrowth": {
+      "files": 0,
+      "bytes": 0
+    },
+    "bottlenecks": [
+      {
+        "severity": "high",
+        "area": "RAM (8 GB Target)",
+        "detail": "Uso de RAM do sistema em 89.1% — próximo do limite em notebooks de 8 GB.",
+        "recommendation": "Manter lazy loading de Monaco/Three.js/xterm e evitar múltiplos builds Vite simultâneos."
+      }
+    ]
+  },
+  "repair": {
+    "executedAt": "2026-12-07T03:57:49.068Z",
+    "applySafe": false,
+    "authorizeSensitive": false,
+    "productionCodeModified": false,
+    "issuesFound": 0,
+    "actions": []
+  }
+}

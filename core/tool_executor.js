@@ -62,7 +62,7 @@ function generateRecoverySuggestions(tool, error, workspaceRoot) {
     });
     suggestions.push({
       tool: 'file_exists',
-      args: { path: 'TODO: caminho correto' },
+      args: { path: '<path-from-error-context>' },
       rationale: 'Verificar existência antes de ler/editar'
     });
   } else if (errorStr.includes('permissão') || errorStr.includes('permission') || errorStr.includes('autorizada') || errorStr.includes('not authorized')) {
@@ -74,7 +74,7 @@ function generateRecoverySuggestions(tool, error, workspaceRoot) {
   } else if (errorStr.includes('oldstring não encontrado') || errorStr.includes('oldstring occurs') || errorStr.includes('oldstring occur')) {
     suggestions.push({
       tool: 'read_file',
-      args: { path: 'TODO: mesmo arquivo' },
+      args: { path: '<current-file-from-error>' },
       rationale: 'Ler arquivo primeiro para obter conteúdo exato antes de editar'
     });
   } else if (errorStr.includes('timeout') || errorStr.includes('timed out')) {

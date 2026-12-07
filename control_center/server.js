@@ -889,6 +889,37 @@ async function handleRequest(req, res) {
       return sendJson(res, 200, { root, path: rel, entries: [], error: err.message });
     }
   }
+
+  // 10c. Árvore de arquivos recursiva (para ExplorerView tree mode)
+  if (pathname === '/api/fs/tree' && req.method === 'GET') {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const url = new URL(req.url, `http://${req.headers.host}`);
+    const projectId = url.searchParams.get('project') || undefined;
+    const root = await resolveProjectWorkspaceRoot(projectId);
+    const rel = url.searchParams.get('path') || '';
+    const maxDepth = parseInt(url.searchParams.get('depth') || '3', 10);
+    const dir = path.resolve(root, rel);
+    if (!dir.startsWith(root + path.sep) && dir !== root) return sendJson(res, 403, { error: 'Fora do workspace.' });
+    try {
+      function walkTree(currentDir, currentRel, depth) {
+        if (depth <= 0) return { name: path.basename(currentDir) || currentRel, path: currentRel, dir: true, children: [] };
+        const entries = fs.readdirSync(currentDir, { withFileTypes: true })
+          .filter(e => !e.name.startsWith('.') && e.name !== 'node_modules')
+          .sort((a, b) => (b.isDirectory() - a.isDirectory()) || a.name.localeCompare(b.name));
+        const children = entries.map(e => {
+          const childRel = path.relative(root, path.join(currentDir, e.name)).replace(/\\/g, '/');
+          if (e.isDirectory()) return walkTree(path.join(currentDir, e.name), childRel, depth - 1);
+          return { name: e.name, path: childRel, dir: false };
+        });
+        return { name: path.basename(currentDir) || currentRel, path: currentRel, dir: true, children };
+      }
+      const tree = walkTree(dir, rel, maxDepth);
+      return sendJson(res, 200, tree);
+    } catch (err) {
+      return sendJson(res, 200, { name: '', path: rel, dir: true, children: [], error: err.message });
+    }
+  }
   if (pathname === '/api/fs/read' && req.method === 'GET') {
     const fs = await import('node:fs');
     const path = await import('node:path');

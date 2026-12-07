@@ -5,7 +5,8 @@ import {
   Settings, Shield, Bug, TestTube, Wrench, Code, Monitor,
   Network, Server, Layers, Sparkles, GitBranch, Users,
   Palette, Joystick, Globe, Cpu, Database, Terminal, 
-  FileCode, BarChart3, MessageSquare, FolderTree
+  FileCode, BarChart3, MessageSquare, FolderTree,
+  MoreHorizontal, Eye, EyeOff
 } from 'lucide-react';
 import type { Agent, Task } from '../types';
 
@@ -229,30 +230,34 @@ export default function AgentsPanel({ agents, tasks, specs }: Props) {
                   onClick={() => setExpandedAgent(expandedAgent === agent.id ? null : agent.id)}
                   style={{ borderRadius: 'var(--radius-md)' }}
                 >
-                  <span 
-                    className="status-dot flex-shrink-0" 
-                    style={{ 
-                      backgroundColor: statusColor, 
-                      opacity: isActive(status) ? 1 : 0.6,
-                      boxShadow: isActive(status) ? `0 0 8px ${statusColor}` : 'none'
-                    }} 
-                  />
-                  <div className={`agent-icon ${specData.color}`}>
-                    {specData.icon}
+                  <div className="agent-icon-wrapper flex-shrink-0">
+                    <span className={`agent-icon ${specData.color}`}>
+                      {specData.icon}
+                    </span>
                   </div>
-                  <div className="info min-w-0">
+                  <div className="agent-info min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <strong className="name truncate text-sm text-text-primary">{agent.name}</strong>
-                      <span className="text-[10px] text-text-dim font-mono capitalize">{status}</span>
+                      <span className="text-[10px] text-text-dim font-mono capitalize">{specData.role}</span>
                     </div>
-                    <small className="role truncate block text-[10px] text-text-muted">{specData.role}</small>
+                    <small className="role truncate block text-[10px] text-text-muted">{specData.category}</small>
                   </div>
-                  <div className="meta flex items-center gap-2 flex-shrink-0">
+                  <div className="agent-meta flex items-center gap-2 flex-shrink-0">
                     {runningTasks > 0 && (
                       <span className="badge badge-running text-[9px]">
                         <Zap size={8} /> {runningTasks}
                       </span>
                     )}
+                    <span 
+                      className="status-dot flex-shrink-0" 
+                      style={{ 
+                        width: '8px', 
+                        height: '8px',
+                        backgroundColor: statusColor, 
+                        opacity: isActive(status) ? 1 : 0.6,
+                        boxShadow: isActive(status) ? `0 0 8px ${statusColor}` : 'none'
+                      }} 
+                    />
                     <ChevronDown size={12} className="text-text-dim transition-transform" style={{ transform: expandedAgent === agent.id ? 'rotate(180deg)' : 'rotate(0deg)' }} />
                   </div>
                 </button>

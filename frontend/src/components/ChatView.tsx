@@ -279,7 +279,7 @@ export default function ChatView({
   return (
     <div className="premium-chat flex flex-col h-full w-full bg-bg-deep">
       {/* Messages */}
-      <div ref={boxRef} className="premium-messages flex-1 overflow-auto px-4 py-4 space-y-4 min-h-0" style={{ maxWidth: '1150px', margin: '0 auto', width: '100%' }}>
+      <div ref={boxRef} className="premium-messages flex-1 overflow-auto px-4 py-4 space-y-4 min-h-0" style={{ maxWidth: '900px', margin: '0 auto', width: '100%' }}>
         {msgs.length === 0 ? (
           <WelcomeScreen onPick={send} onNewSession={() => { if (!busy) { if (onNewSession) void onNewSession(); else void newSession().then(() => setMsgs([])).catch(e => setMsgs([{ id: uid(), role: 'assistant', text: friendly(e) }])); } }} onOpenProject={onOpenProject} />
         ) : (
@@ -513,7 +513,7 @@ function Bubble({ msg, onRetry }: { msg: ChatMessage; onRetry: (preset?: string)
 
   return (
     <div className={`flex animate-in ${isUser ? 'justify-end' : 'justify-start'}`}>
-      <div className={`message-bubble ${isUser ? 'user' : 'assistant'} max-w-[90%] lg:max-w-[75%] xl:max-w-[65%] `} style={{ borderRadius: 'var(--radius-xl)' }}>
+      <div className={`message-bubble ${isUser ? 'user' : 'assistant'} max-w-[85%] lg:max-w-[70%] xl:max-w-[60%] `} style={{ borderRadius: 'var(--radius-xl)' }}>
         <div className="studio-message-label">
           <span className="studio-message-avatar" style={{ 
             background: isUser ? 'linear-gradient(145deg, #4a405b, #3a304b)' : 'linear-gradient(145deg, #a65af3, #6424b8)'
@@ -523,41 +523,45 @@ function Bubble({ msg, onRetry }: { msg: ChatMessage; onRetry: (preset?: string)
           <strong>{isUser ? 'Você' : 'WALKER IA'}</strong>
         </div>
         {!isUser && msg.streaming && !msg.text ? (
-          <div className="flex items-center gap-2 text-text-muted text-sm">
+          <div className="flex items-center gap-2 text-text-muted text-sm px-1">
             <div className="think-dots"><span></span><span></span><span></span></div>
             <span>{msg.meta || 'Preparando provedor...'}</span>
           </div>
         ) : (
           <>
-            <div className="md-body">
-              <ReactMarkdown
-                remarkPlugins={[remarkGfm]}
-                components={{
-                  code: ({ node, children, ...props }: any) => {
-                    const lang = (node as any).lang || 'text';
-                    const codeStr = Array.isArray(children) ? children.join('') : String(children || '').replace(/\n$/, '');
-                    return (
-                      <div className="code-block my-2" {...props}>
-                        <div className="code-block-header">
-                          <span className="code-block-lang">{lang || 'text'}</span>
-                          <div className="code-block-actions">
-                            <button onClick={() => { navigator.clipboard.writeText(codeStr); setCopied(true); setTimeout(() => setCopied(false), 2000); }} title="Copiar">
-                              <Copy size={13} /> {copied ? 'Copiado!' : 'Copiar'}
-                            </button>
-                            <button className="btn-ghost btn-sm" title="Expandir"><Maximize2 size={13} /></button>
-                            <button className="btn-ghost btn-sm" title="Abrir no Editor"><Code size={13} /></button>
+            <div className="md-body px-1">
+                <ReactMarkdown
+                  remarkPlugins={[remarkGfm]}
+                  components={{
+                    code: ({ node, children, ...props }: any) => {
+                      const isInline = (node as any).parent?.type !== 'pre';
+                      if (isInline) {
+                        return <code {...props} className="inline-code">{String(children || '')}</code>;
+                      }
+                      const lang = (node as any).lang || 'text';
+                      const codeStr = Array.isArray(children) ? children.join('') : String(children || '').replace(/\n$/, '');
+                      return (
+                        <div className="code-block my-2" {...props}>
+                          <div className="code-block-header">
+                            <span className="code-block-lang">{lang || 'text'}</span>
+                            <div className="code-block-actions">
+                              <button onClick={() => { navigator.clipboard.writeText(codeStr); setCopied(true); setTimeout(() => setCopied(false), 2000); }} title="Copiar">
+                                <Copy size={13} /> {copied ? 'Copiado!' : 'Copiar'}
+                              </button>
+                              <button className="btn-ghost btn-sm" title="Expandir"><Maximize2 size={13} /></button>
+                              <button className="btn-ghost btn-sm" title="Abrir no Editor"><Code size={13} /></button>
+                            </div>
                           </div>
+                          <SyntaxHighlighter language={lang} style={oneDark} showLineNumbers={true} wrapLines={true} customStyle={{ margin: 0, borderRadius: '0 0 8px 8px' }}>
+                            {codeStr}
+                          </SyntaxHighlighter>
                         </div>
-                        <SyntaxHighlighter language={lang} style={oneDark} showLineNumbers={true} wrapLines={true} customStyle={{ margin: 0, borderRadius: '0 0 8px 8px' }}>
-                          {codeStr}
-                        </SyntaxHighlighter>
-                      </div>
-                    );
-                  },
-                  pre: ({ children, ...props }: any) => <div {...props} className="my-2">{children}</div>,
-                }}
-              >{msg.text}</ReactMarkdown>
-            </div>
+                      );
+                    },
+                    pre: ({ children, ...props }: any) => <div {...props} className="my-2">{children}</div>,
+                  }}
+                >{msg.text}</ReactMarkdown>
+              </div>
           </>
         )}
         {tools.length > 0 && (
@@ -648,11 +652,11 @@ function Composer({
   if (showExpandedEditor) {
     return (
       <div className="composer-expanded" onKeyDown={(e) => { if (e.key === 'Escape') (setInput(expandedInput), setShowExpandedEditor(false)); if (e.ctrlKey && e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}>
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border-default bg-bg-elevated/80 backdrop-blur-sm">
-          <div className="flex items-center gap-4">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-border-default bg-bg-elevated/80 backdrop-blur-sm">
+          <div className="flex items-center gap-3">
             <button onClick={() => (setInput(expandedInput), setShowExpandedEditor(false))} className="btn-ghost btn-sm" title="Fechar (Esc)"><MinimizeIcon size={16} /> Fechar Editor</button>
             <div className="flex items-center gap-2 text-text-muted text-sm">
-              <span className="font-mono">{charCount} caracteres</span>
+              <span className="font-mono">{charCount} chars</span>
               <span className="divider-v h-5"></span>
               <span className="font-mono">{lineCount} linhas</span>
             </div>
@@ -677,9 +681,9 @@ function Composer({
           </div>
         </div>
 
-        <div className="flex-1 flex flex-col p-6 overflow-hidden">
+        <div className="flex-1 flex flex-col p-4 overflow-hidden">
           {attachments.length > 0 && (
-            <div className="mb-4 p-3 bg-bg-elevated/50 border border-border-default rounded-lg max-h-40 overflow-auto" style={{ borderRadius: 'var(--radius-md)' }}>
+            <div className="mb-3 p-3 bg-bg-elevated/50 border border-border-default rounded-lg max-h-40 overflow-auto" style={{ borderRadius: 'var(--radius-md)' }}>
               <div className="flex items-center justify-between mb-2">
                 <span className="font-medium text-text-primary">Anexos ({attachments.length})</span>
                 <button onClick={() => handleFiles([])} className="text-text-dim hover:text-rose-400 text-sm">Limpar todos</button>
@@ -714,16 +718,16 @@ function Composer({
           />
         </div>
 
-        <div className="flex items-center justify-between px-6 py-4 border-t border-border-default bg-bg-elevated/80 backdrop-blur-sm">
+        <div className="flex items-center justify-between px-4 py-3 border-t border-border-default bg-bg-elevated/80 backdrop-blur-sm">
           <div className="flex items-center gap-2">
             <button onClick={toggleMic} className={`btn-ghost ${micOn ? 'active text-rose-400 animate-pulse' : ''}`} title={micOn ? 'Parar ditado' : 'Ditar (pt-BR)'}><Mic2 size={18} /></button>
             <label className="btn-ghost" title="Anexar arquivos"><PaperclipIcon size={18} /><input type="file" multiple className="hidden" onChange={e => e.target.files && handleFiles(e.target.files)} /></label>
           </div>
           <div className="flex items-center gap-3">
             {busy ? (
-              <button onClick={cancel} className="btn-danger px-6 gap-2"><X size={16} /> <span>Cancelar</span></button>
+              <button onClick={cancel} className="btn-danger px-6 gap-2" style={{ minHeight: '36px' }}><X size={16} /> <span>Cancelar</span></button>
             ) : (
-              <button onClick={() => send()} className="btn-primary px-8 gap-2"><Send size={16} /> <span>Enviar (Ctrl+Enter)</span></button>
+              <button onClick={() => send()} className="btn-primary px-6 gap-2" style={{ minHeight: '36px' }}><Send size={16} /> <span>Enviar (Ctrl+Enter)</span></button>
             )}
           </div>
         </div>
@@ -753,8 +757,8 @@ function Composer({
         </div>
       )}
 
-      <div className="flex flex-col p-4">
-        <div className="studio-composer-input flex items-start gap-3">
+      <div className="flex flex-col p-3">
+        <div className="studio-composer-input flex items-end gap-2">
           <div className="flex-1 min-w-0 relative">
             <textarea
               ref={inputRef}
@@ -765,7 +769,7 @@ function Composer({
               onCompositionEnd={handleCompositionEnd}
               onPaste={handlePaste}
               placeholder="Converse com o WALKER IA... (Enter envia, Shift+Enter quebra linha, clique no ícone de expandir para editor maior)"
-              className="input-lg resize-none bg-transparent placeholder:text-text-dim font-sans text-base w-full" style={{ minHeight: '54px', maxHeight: '180px', fontSize: composerSettings?.fontSize || 14, lineHeight: composerSettings?.lineHeight || 1.6 }}
+              className="input resize-none bg-transparent placeholder:text-text-dim font-sans text-base w-full" style={{ minHeight: '44px', maxHeight: '160px', fontSize: composerSettings?.fontSize || 14, lineHeight: composerSettings?.lineHeight || 1.6, borderRadius: 'var(--radius-md)', padding: '10px 12px' }}
               spellCheck={false}
               aria-label="Mensagem"
               rows={1}
@@ -777,15 +781,15 @@ function Composer({
             )}
           </div>
 
-          <div className="flex flex-col gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button onClick={() => (setExpandedInput(input), setShowExpandedEditor(true))} className="btn-ghost p-2" title="Expandir editor (para prompts longos)"><Maximize2 size={18} /></button>
             <button onClick={toggleMic} ref={micRef} className={`btn-ghost p-2 ${micOn ? 'active text-rose-400 animate-pulse' : ''}`} title={micOn ? 'Parar ditado' : 'Ditar (pt-BR)'}><Mic2 size={18} /></button>
             <label className="btn-ghost p-2" title="Anexar arquivos"><PaperclipIcon size={18} /><input type="file" multiple accept="image/*,.txt,.js,.ts,.py,.lua,.luau,.json,.html,.css,.md,.log" className="hidden" onChange={e => e.target.files && handleFiles(e.target.files)} /></label>
           </div>
         </div>
 
-        <div className="flex items-center justify-between mt-3 pt-3 border-t border-border-default/50">
-          <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex items-center justify-between mt-2 pt-2 border-t border-border-default/50">
+          <div className="flex items-center gap-2 flex-wrap">
             <div className="relative">
               <button onClick={() => setShowModeSelect(!showModeSelect)} className="flex items-center gap-1.5 px-3 py-2 bg-panel border border-border-default rounded-lg text-sm text-text-muted hover:border-purple-500/50 hover:text-white transition-colors" style={{ borderRadius: 'var(--radius-md)' }}>
                 <Zap size={14} className="text-amber-400" />
@@ -808,9 +812,9 @@ function Composer({
 
           <div className="flex items-center gap-2">
             {busy ? (
-              <button onClick={cancel} className="btn-danger px-5 gap-2"><X size={15} /> <span className="hidden sm:inline">Parar</span></button>
+              <button onClick={cancel} className="btn-danger px-5 gap-2" style={{ minHeight: '36px' }}><X size={15} /> <span className="hidden sm:inline">Parar</span></button>
             ) : (
-              <button onClick={() => send()} className="btn-primary px-6 gap-2"><Send size={15} /> <span className="hidden sm:inline">Enviar</span></button>
+              <button onClick={() => send()} className="btn-primary px-5 gap-2" style={{ minHeight: '36px' }}><Send size={15} /> <span className="hidden sm:inline">Enviar</span></button>
             )}
           </div>
         </div>

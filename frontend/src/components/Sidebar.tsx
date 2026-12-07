@@ -161,25 +161,25 @@ export default function Sidebar({
               {group.items.map(item => {
                 const isActive = view === item.id;
                 return (
-                  <button
-                    key={item.id}
-                    title={collapsed ? (item.shortcut ? `${item.label} (${item.shortcut})` : item.label) : ''}
-                    aria-label={item.shortcut ? `${item.label} (${item.shortcut})` : item.label}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={`sidebar-nav-item w-full ${collapsed ? 'justify-center' : ''} ${isActive ? 'active' : ''}`}
-                    onClick={() => handleNavClick(item.id as ViewId)}
-                    style={{ borderRadius: 'var(--radius-sm)' }}
-                  >
-                    <span className="icon" style={{ width: '20px', height: '20px' }}>{item.icon}</span>
-                    {!collapsed && (
-                      <span className="truncate flex-1">{item.label}</span>
-                    )}
-                    {!collapsed && item.shortcut && (
-                      <kbd className="px-1.5 py-0.5 bg-bg-input border border-border-default rounded text-[9px] text-text-dim font-mono flex-shrink-0">
-                        {item.shortcut}
-                      </kbd>
-                    )}
-                  </button>
+                <button
+                  key={item.id}
+                  title={collapsed ? (item.shortcut ? `${item.label} (${item.shortcut})` : item.label) : ''}
+                  aria-label={item.shortcut ? `${item.label} (${item.shortcut})` : item.label}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`sidebar-nav-item w-full ${collapsed ? 'justify-center' : 'justify-start'} ${isActive ? 'active' : ''}`}
+                  onClick={() => handleNavClick(item.id as ViewId)}
+                  style={{ borderRadius: 'var(--radius-sm)' }}
+                >
+                  <span className="icon" style={{ width: '20px', height: '20px', flexShrink: 0 }}>{item.icon}</span>
+                  {!collapsed && (
+                    <span className="truncate flex-1 text-left">{item.label}</span>
+                  )}
+                  {!collapsed && item.shortcut && (
+                    <kbd className="px-1.5 py-0.5 bg-bg-input border border-border-default rounded text-[9px] text-text-dim font-mono flex-shrink-0 ml-auto">
+                      {item.shortcut}
+                    </kbd>
+                  )}
+                </button>
                 );
               })}
             </div>

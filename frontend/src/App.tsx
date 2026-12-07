@@ -86,6 +86,7 @@ export default function App() {
   const [connected, setConnected] = useState<boolean | null>(null);
   const [showExplorer, setShowExplorer] = useState(true);
   const [showAgents, setShowAgents] = useState(true);
+  const [showConversations, setShowConversations] = useState(true);
   const [showBottom, setShowBottom] = useState(false);
   const [mode, setMode] = useState('AUTOFREE');
   const [model, setModel] = useState('auto');
@@ -113,6 +114,7 @@ export default function App() {
   const [saveState, setSaveState] = useState<'saved' | 'dirty' | 'saving'>('saved');
   const [explorerW, setExplorerW] = useState(280);
   const [agentsW, setAgentsW] = useState(320);
+  const [conversationsW, setConversationsW] = useState(300);
   const [bottomH, setBottomH] = useState(240);
   const [leftTab, setLeftTab] = useState<'files' | 'conv' | 'agents' | 'tasks'>('conv');
   const [activeSession, setActiveSession] = useState<string | null>(null);
@@ -162,6 +164,7 @@ export default function App() {
       if (raw) {
         const l = JSON.parse(raw);
         if (l.explorerW) setExplorerW(l.explorerW);
+        if (l.conversationsW) setConversationsW(l.conversationsW);
         if (l.agentsW) setAgentsW(l.agentsW);
         if (l.bottomH) setBottomH(l.bottomH);
         if (l.collapsed != null) setCollapsed(l.collapsed);
@@ -171,8 +174,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    try { localStorage.setItem('walker:layout', JSON.stringify({ explorerW, agentsW, bottomH, collapsed, layout })); } catch {}
-  }, [explorerW, agentsW, bottomH, collapsed, layout]);
+    try { localStorage.setItem('walker:layout', JSON.stringify({ explorerW, conversationsW, agentsW, bottomH, collapsed, layout })); } catch {}
+  }, [explorerW, conversationsW, agentsW, bottomH, collapsed, layout]);
 
   const newSession = useCallback(async (prompt = '') => {
     try {
@@ -195,23 +198,23 @@ export default function App() {
     setLayout(newLayout);
     switch (newLayout) {
       case 'chat':
-        setExplorerW(280); setAgentsW(320); setBottomH(200); setShowExplorer(true); setShowBottom(false); setLeftTab('conv'); 
+        setExplorerW(280); setConversationsW(300); setAgentsW(320); setBottomH(200); setShowExplorer(true); setShowConversations(true); setShowBottom(false); setLeftTab('conv'); 
         if (activeSession) setView('chat'); else void newSession();
         break;
       case 'dev':
-        setExplorerW(280); setAgentsW(300); setBottomH(280); setShowExplorer(true); setShowAgents(true); setShowBottom(true); setLeftTab('files'); setView('editor');
+        setExplorerW(280); setConversationsW(280); setAgentsW(300); setBottomH(280); setShowExplorer(true); setShowAgents(true); setShowConversations(false); setShowBottom(true); setLeftTab('files'); setView('editor');
         break;
       case 'multiagent':
-        setExplorerW(220); setAgentsW(420); setBottomH(260); setLeftTab('agents'); setView('autonomous');
+        setExplorerW(220); setConversationsW(260); setAgentsW(420); setBottomH(260); setShowConversations(false); setLeftTab('agents'); setView('autonomous');
         break;
       case 'dashboard':
-        setExplorerW(220); setAgentsW(320); setBottomH(160); setLeftTab('files'); setView('dashboard');
+        setExplorerW(220); setConversationsW(280); setAgentsW(320); setBottomH(160); setLeftTab('files'); setView('dashboard');
         break;
       case 'creative':
-        setExplorerW(300); setAgentsW(320); setBottomH(220); setLeftTab('files'); setView('creative');
+        setExplorerW(300); setConversationsW(300); setAgentsW(320); setBottomH(220); setLeftTab('files'); setView('creative');
         break;
       case 'execution':
-        setExplorerW(240); setAgentsW(360); setBottomH(300); setLeftTab('tasks'); setView('execution');
+        setExplorerW(240); setConversationsW(280); setAgentsW(360); setBottomH(300); setLeftTab('tasks'); setView('execution');
         break;
     }
     setLayoutMenuOpen(false);
@@ -220,10 +223,12 @@ export default function App() {
   const resetLayout = useCallback(() => {
     try { localStorage.removeItem('walker:layout'); } catch {}
     setExplorerW(260);
+    setConversationsW(300);
     setAgentsW(320);
     setBottomH(240);
     setCollapsed(false);
     setShowExplorer(true);
+    setShowConversations(true);
     setShowAgents(true);
     setShowBottom(false);
     setLayout('chat');
@@ -541,17 +546,23 @@ export default function App() {
         {showExplorer && <aside className="studio-explorer" style={{width: explorerW}}>
           <div className="studio-panel-title"><FolderTree size={14}/><strong>WORKSPACE</strong><button className="toolbar-btn" title="Fechar painel" onClick={()=>setShowExplorer(false)}><X size={14}/></button></div>
           <div className="studio-panel-tabs">
-            <button aria-pressed={leftTab==='conv'} onClick={()=>setLeftTab('conv')}><MessageSquare size={14}/> Conversas</button>
             <button aria-pressed={leftTab==='files'} onClick={()=>setLeftTab('files')}><FolderOpen size={14}/> Arquivos</button>
             <button aria-pressed={leftTab==='tasks'} onClick={()=>setLeftTab('tasks')}><Zap size={14}/> Plano</button>
           </div>
           <div className="studio-panel-content">
-            {leftTab==='conv' ? <ConversationsPanel key={project+':'+sessionNonce} activeId={activeSession} onLoad={id=>{setInitialPrompt('');setActiveSession(id);setSessionNonce(n=>n+1);setView('chat')}}/> : leftTab==='files' ? <ExplorerView project={project} onOpen={openFile}/> : <AgentsPanel agents={status.agents} tasks={status.tasks} specs={AGENT_SPECS}/>}
+            {leftTab==='files' ? <ExplorerView project={project} onOpen={openFile}/> : <AgentsPanel agents={status.agents} tasks={status.tasks} specs={AGENT_SPECS}/>}
           </div>
         </aside>}
         {showExplorer && <div className="studio-explorer-divider splitter-v" onMouseDown={e=>startDrag(e,'v',dx=>setExplorerW(w=>clamp(w+dx,200,420)))}/>}
-
         
+        {showConversations && <aside className="studio-conversations" style={{width: conversationsW}}>
+          <div className="studio-panel-title"><MessageSquare size={14}/><strong>HISTÓRICO</strong><button className="toolbar-btn" title="Fechar histórico" onClick={()=>setShowConversations(false)}><X size={14}/></button></div>
+          <div className="studio-panel-content">
+            <ConversationsPanel key={project+':'+sessionNonce} activeId={activeSession} onLoad={id=>{setInitialPrompt('');setActiveSession(id);setSessionNonce(n=>n+1);setView('chat')}}/>
+          </div>
+        </aside>}
+        {showConversations && <div className="studio-conversations-divider splitter-v" onMouseDown={e=>startDrag(e,'v',dx=>setConversationsW(w=>clamp(w+dx,240,480)))}/>}
+
         <main className="studio-main flex-1 min-w-0 flex flex-col overflow-hidden" style={{ borderRadius: '12px', border: '1px solid var(--border-default)', background: 'linear-gradient(150deg, var(--bg-surface), var(--bg-base) 65%)' }}>
           <div className="studio-workbar">
             <div className="flex-gap-2 text-xs text-text-muted">
@@ -560,6 +571,7 @@ export default function App() {
             </div>
             <div className="studio-work-actions">
               <button onClick={() => setShowExplorer(v => !v)} className="toolbar-btn" aria-pressed={showExplorer} title="Alternar explorador"><FolderTree size={14} /><span className="hidden sm:inline">Arquivos</span></button>
+              <button onClick={() => setShowConversations(v => !v)} className="toolbar-btn" aria-pressed={showConversations} title="Alternar histórico"><MessageSquare size={14} /><span className="hidden sm:inline">Histórico</span></button>
               <button onClick={() => setShowAgents(v => !v)} className="toolbar-btn" aria-pressed={showAgents} title="Alternar agentes"><Users size={14} /><span className="hidden sm:inline">Agentes</span></button>
               <button onClick={() => setShowBottom(v => !v)} className="toolbar-btn" aria-pressed={showBottom} title="Alternar terminal/painel inferior"><Terminal size={14} /><span className="hidden sm:inline">Terminal</span></button>
               <button onClick={() => void newSession()} className="toolbar-btn" title="Nova conversa"><Plus size={14} /></button>

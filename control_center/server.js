@@ -1500,6 +1500,57 @@ async function handleRequest(req, res) {
     return sendJson(res, 200, { ok: true, projectId });
   }
 
+  // 21. Diagnostics Full Validation (V10.2) — Executa validação completa do sistema
+  if (pathname === '/api/diagnostics/full-validation' && req.method === 'POST') {
+    try {
+      const { runSystemDiagnostics } = await import('../diagnostics/engine.mjs');
+      const { runBenchmarks } = await import('../benchmarks/runner.mjs');
+      const { runStaticAudit } = await import('../quality-engine/auditor.mjs');
+      const { collectPerformanceMetrics } = await import('../performance/monitor.mjs');
+      const { runAutoRepair } = await import('../recovery/auto-repair.mjs');
+      const { computeEvidenceScore } = await import('../benchmarks/scorer.mjs');
+      
+      const rootDir = path.join(__dirname, '..');
+      const baseUrl = `http://${req.headers.host}`;
+      const token = req.headers['x-walker-token'] || '';
+      
+      // Run all diagnostics in sequence
+      const [diagnostics, benchmarks, audit, performance, repair] = await Promise.all([
+        runSystemDiagnostics({ rootDir, baseUrl, token }),
+        runBenchmarks({ rootDir, baseUrl, token }),
+        Promise.resolve(runStaticAudit(rootDir)),
+        collectPerformanceMetrics({ rootDir, baseUrl, token }),
+        runAutoRepair({ rootDir, applySafe: false, authorizeSensitive: false })
+      ]);
+      
+      const score = computeEvidenceScore({
+        benchmarkResults: benchmarks.results || [],
+        auditSummary: audit.summary,
+        falseSuccessSummary: {
+          falseSuccessCount: (benchmarks.results || []).filter(r => r.falseSuccess).length
+        },
+        performanceSnapshot: {
+          apiLatencyMs: performance.apiLatencyMs,
+          systemRamUsedPct: performance.host?.systemRamUsedPct
+        },
+        diagnostics
+      });
+      
+      return sendJson(res, 200, {
+        success: true,
+        score,
+        diagnostics,
+        benchmarks,
+        audit: { summary: audit.summary },
+        performance,
+        repair,
+        timestamp: new Date().toISOString()
+      });
+    } catch (err) {
+      return sendJson(res, 500, { success: false, error: err.message });
+    }
+  }
+
   // Rota de API desconhecida: nunca cai no HTML estático
   if (pathname.startsWith('/api/')) {
     return sendJson(res, 404, { error: `Rota de API não encontrada: ${req.method} ${pathname}` });

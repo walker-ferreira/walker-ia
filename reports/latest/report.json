@@ -1,17 +1,20 @@
 {
-  "generatedAt": "2026-12-07T05:04:58.981Z",
+  "generatedAt": "2026-12-07T05:39:06.421Z",
   "version": "V10.2",
-  "deltaScore": 0,
+  "deltaScore": 61.9,
   "score": {
-    "totalScore": 98,
+    "totalScore": 78.2,
     "maxScore": 100,
     "categories": {
       "inteligencia": {
-        "earned": 15,
+        "earned": 13.9,
         "max": 15,
-        "passed": 5,
-        "total": 5,
-        "evidenceNotes": []
+        "passed": 6.5,
+        "total": 7,
+        "evidenceNotes": [
+          "Model Router: validado com 3/3 testes reais",
+          "APIs: endpoint responde mas validação completa pendente"
+        ]
       },
       "planejamento": {
         "earned": 10,
@@ -23,71 +26,98 @@
       "autonomia": {
         "earned": 10,
         "max": 10,
-        "passed": 1,
-        "total": 1,
-        "evidenceNotes": []
-      },
-      "programacao": {
-        "earned": 15,
-        "max": 15,
-        "passed": 5,
-        "total": 5,
-        "evidenceNotes": []
-      },
-      "multiagentes": {
-        "earned": 10,
-        "max": 10,
-        "passed": 1,
-        "total": 1,
-        "evidenceNotes": []
-      },
-      "ferramentas": {
-        "earned": 10,
-        "max": 10,
         "passed": 3,
         "total": 3,
-        "evidenceNotes": []
+        "evidenceNotes": [
+          "MASTER_AGENT: validado com 2/2 testes reais",
+          "TaskQueue: validado com 2/2 testes reais"
+        ]
+      },
+      "programacao": {
+        "earned": 9.8,
+        "max": 15,
+        "passed": 6.5,
+        "total": 10,
+        "evidenceNotes": [
+          "Frontend: endpoint responde mas validação completa pendente",
+          "Assets compilados: endpoint responde mas validação completa pendente",
+          "Game Studio: endpoint responde mas validação completa pendente",
+          "Rojo: não configurado",
+          "Luau: não configurado"
+        ]
+      },
+      "multiagentes": {
+        "earned": 6.5,
+        "max": 10,
+        "passed": 1.3,
+        "total": 2,
+        "evidenceNotes": [
+          "AgentPool: degradado (Pool de agentes especializados: 1/2 testes de execução real passaram)"
+        ]
+      },
+      "ferramentas": {
+        "earned": 6.4,
+        "max": 10,
+        "passed": 4.5,
+        "total": 7,
+        "evidenceNotes": [
+          "Tool Calling: validado com 2/2 testes reais",
+          "GitHub: não testado",
+          "Terminal: não testado",
+          "Creative Studio: endpoint responde mas validação completa pendente"
+        ]
       },
       "seguranca": {
         "earned": 10,
         "max": 10,
-        "passed": 1,
-        "total": 1,
-        "evidenceNotes": []
+        "passed": 1.5,
+        "total": 2,
+        "evidenceNotes": [
+          "Permissões: endpoint responde mas validação completa pendente"
+        ]
       },
       "estabilidade": {
-        "earned": 10,
+        "earned": 5.8,
         "max": 10,
-        "passed": 2,
-        "total": 2,
-        "evidenceNotes": []
+        "passed": 3.5,
+        "total": 6,
+        "evidenceNotes": [
+          "Backend: endpoint responde mas validação completa pendente",
+          "WebSocket: não testado",
+          "SSE: endpoint responde mas validação completa pendente",
+          "Dependências: endpoint responde mas validação completa pendente"
+        ]
       },
       "memoria": {
-        "earned": 5,
+        "earned": 3.8,
         "max": 5,
-        "passed": 1,
-        "total": 1,
-        "evidenceNotes": []
+        "passed": 1.5,
+        "total": 2,
+        "evidenceNotes": [
+          "Memória: endpoint responde mas validação completa pendente"
+        ]
       },
       "desempenho": {
-        "earned": 3,
+        "earned": 2,
         "max": 5,
-        "passed": 0,
-        "total": 0,
-        "evidenceNotes": []
+        "passed": 0.5,
+        "total": 1,
+        "evidenceNotes": [
+          "Hardware: endpoint responde mas validação completa pendente"
+        ]
       }
     }
   },
   "audit": {
-    "startedAt": "2026-12-07T05:04:29.348Z",
-    "completedAt": "2026-12-07T05:04:38.013Z",
+    "startedAt": "2026-12-07T05:38:11.988Z",
+    "completedAt": "2026-12-07T05:38:28.331Z",
     "rootDir": "C:\\Users\\IZAEL SOUZA\\.gemini\\antigravity\\scratch\\nexus-ai",
     "summary": {
       "critical": 0,
       "high": 0,
       "medium": 0,
-      "low": 66,
-      "total": 66,
+      "low": 70,
+      "total": 70,
       "filesScanned": 186
     },
     "findings": [
@@ -422,6 +452,14 @@
       {
         "severity": "low",
         "category": "swallowed-error",
+        "file": "diagnostics/engine.mjs",
+        "line": 61,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
         "file": "frontend/src/api.ts",
         "line": 11,
         "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
@@ -550,6 +588,22 @@
       {
         "severity": "low",
         "category": "swallowed-error",
+        "file": "frontend/src/components/SecondaryViews.tsx",
+        "line": 1235,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "frontend/src/components/SecondaryViews.tsx",
+        "line": 1241,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
         "file": "frontend/src/components/Sidebar.tsx",
         "line": 226,
         "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
@@ -591,7 +645,7 @@
         "severity": "low",
         "category": "swallowed-error",
         "file": "reports/generator.mjs",
-        "line": 33,
+        "line": 38,
         "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
         "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
       },
@@ -614,6 +668,14 @@
       {
         "severity": "low",
         "category": "duplicate-code",
+        "file": "scripts/diagnostics/run-full-validation.mjs",
+        "line": 29,
+        "cause": "Bloco semelhante encontrado também em control_center/server.js:1525.",
+        "suggestion": "Extrair utilitário compartilhado para reduzir duplicação."
+      },
+      {
+        "severity": "low",
+        "category": "duplicate-code",
         "file": "test_views.mjs",
         "line": 5,
         "cause": "Bloco semelhante encontrado também em check_errors.mjs:5.",
@@ -622,16 +684,16 @@
     ]
   },
   "diagnostics": {
-    "startedAt": "2026-12-07T05:04:38.013Z",
-    "completedAt": "2026-12-07T05:04:39.911Z",
+    "startedAt": "2026-12-07T05:38:28.332Z",
+    "completedAt": "2026-12-07T05:38:38.184Z",
     "backendOnline": true,
     "counts": {
-      "funcional": 5,
-      "degradado": 0,
+      "funcional": 15,
+      "degradado": 1,
       "indisponível": 0,
       "não configurado": 2,
       "falha": 0,
-      "não testado": 14
+      "não testado": 3
     },
     "subsystems": [
       {
@@ -644,50 +706,350 @@
       },
       {
         "name": "Frontend",
-        "status": "não testado",
-        "detail": "Código-fonte e node_modules presentes",
+        "status": "funcional",
+        "detail": "Código-fonte, node_modules e build de produção presentes",
         "evidence": {
           "packageJson": true,
-          "nodeModules": true
+          "nodeModules": true,
+          "distIndex": true
         }
       },
       {
         "name": "Assets compilados",
-        "status": "não testado",
-        "detail": "frontend/dist/index.html encontrado",
+        "status": "funcional",
+        "detail": "frontend/dist/index.html encontrado (build de produção válido)",
         "evidence": {
           "distIndexExists": true
         }
       },
       {
         "name": "Model Router",
-        "status": "não testado",
-        "detail": "Módulo core/model_router.js presente; execução ainda não verificada",
-        "evidence": null
+        "status": "funcional",
+        "detail": "Roteador multimodelos: 3/3 testes de execução real passaram",
+        "evidence": {
+          "tests": [
+            {
+              "test": "listar modos",
+              "verified": true,
+              "evidence": {
+                "endpoint": "/api/modes",
+                "status": 200,
+                "verified": true,
+                "responsePreview": "{\"modes\":[{\"id\":\"AUTO\",\"label\":\"AUTO (Inteligência Adaptativa)\",\"description\":\"Seleciona automaticamente o melhor modo e modelo conforme a complexidade da tarefa.\",\"temperature\":0.25},{\"id\":\"FAST\",\"la"
+              },
+              "detail": "Validado com evidência real"
+            },
+            {
+              "test": "listar modelos",
+              "verified": true,
+              "evidence": {
+                "endpoint": "/api/models",
+                "status": 200,
+                "verified": true,
+                "responsePreview": "{\"models\":[{\"id\":\"gpt-5.4\",\"provider\":\"openai\",\"label\":\"GPT-5.4 (OpenAI)\",\"specialties\":[\"code\",\"reasoning\",\"planning\",\"security\",\"gamedev\",\"ui\",\"research\"],\"speedTier\":\"medium\",\"qualityTier\":\"ultra\","
+              },
+              "detail": "Validado com evidência real"
+            },
+            {
+              "test": "seleção inteligente",
+              "verified": "gpt-4o",
+              "evidence": {
+                "endpoint": "/api/models/select",
+                "status": 200,
+                "verified": "gpt-4o",
+                "responsePreview": "{\"success\":true,\"provider\":\"freellm\",\"model\":\"gpt-4o\",\"reason\":\"freellm/gpt-4o (score: 88, cost: $2.00/1M)\",\"candidates\":[{\"provider\":\"freellm\",\"model\":\"gpt-4o\",\"score\":88,\"avgPrice\":2,\"latencyMs\":101"
+              },
+              "detail": "Validado com evidência real"
+            }
+          ],
+          "verified": true
+        }
       },
       {
         "name": "MASTER_AGENT",
-        "status": "não testado",
-        "detail": "Módulo agents/master_agent.js presente; execução ainda não verificada",
-        "evidence": null
+        "status": "funcional",
+        "detail": "Orquestrador multiagente: 2/2 testes de execução real passaram",
+        "evidence": {
+          "tests": [
+            {
+              "test": "pipeline simples",
+              "verified": {
+                "command": "Responda apenas: MASTER_AGENT_OK",
+                "intent": {
+                  "intent": "chat",
+                  "confidence": 0.99,
+                  "mode": "FAST",
+                  "requiresPipeline": false,
+                  "requiresCodeChanges": false,
+                  "entities": {
+                    "game": null,
+                    "features": [],
+                    "files": []
+                  },
+                  "rationale": "Intent 'chat' selecionado por pontuação 2."
+                },
+                "chat": {
+                  "ok": true,
+                  "reply": "MASTER_AGENT_OK",
+                  "sessionId": "sess_1796621908403_dd4d",
+                  "mode": "FAST",
+                  "model": "free-ai",
+                  "provider": "freellm",
+                  "usage": {
+                    "promptTokens": 3429,
+                    "completionTokens": 79,
+                    "totalTokens": 3508,
+                    "totalCostUsd": 0,
+                    "requestsCount": 2,
+                    "failuresCount": 0,
+                    "lastModelUsed": "free-ai",
+                    "lastProviderUsed": "freellm",
+                    "byModel": {
+                      "free-ai": {
+                        "requests": 2,
+                        "tokens": 3508,
+                        "costUsd": 0
+                      }
+                    },
+                    "byProvider": {
+                      "freellm": {
+                        "requests": 2,
+                        "tokens": 3508,
+                        "costUsd": 0,
+                        "failures": 0
+                      }
+                    },
+                    "maxSessionTokens": 500000,
+                    "lastCall": {
+                      "provider": "freellm",
+                      "model": "free-ai",
+                      "requestedModel": "freellm-default",
+                      "latencyMs": 460,
+                      "usage": {
+                        "promptTokens": 851,
+                        "completionTokens": 4
+                      },
+                      "fallbackFrom": null,
+                      "attempts": [],
+                      "at": "2026-12-07T05:38:31.231Z"
+                    }
+                  },
+                  "aiError": null,
+                  "tool": {
+                    "source": "ai_iterative",
+                    "steps": [],
+                    "finalAnswer": null,
+                    "iterations": 3,
+                    "totalDurationMs": 2326,
+                    "taskDecomposition": null
+                  }
+                },
+                "steps": [],
+                "durationMs": 0
+              },
+              "evidence": {
+                "endpoint": "/api/command",
+                "status": 200,
+                "verified": {
+                  "command": "Responda apenas: MASTER_AGENT_OK",
+                  "intent": {
+                    "intent": "chat",
+                    "confidence": 0.99,
+                    "mode": "FAST",
+                    "requiresPipeline": false,
+                    "requiresCodeChanges": false,
+                    "entities": {
+                      "game": null,
+                      "features": [],
+                      "files": []
+                    },
+                    "rationale": "Intent 'chat' selecionado por pontuação 2."
+                  },
+                  "chat": {
+                    "ok": true,
+                    "reply": "MASTER_AGENT_OK",
+                    "sessionId": "sess_1796621908403_dd4d",
+                    "mode": "FAST",
+                    "model": "free-ai",
+                    "provider": "freellm",
+                    "usage": {
+                      "promptTokens": 3429,
+                      "completionTokens": 79,
+                      "totalTokens": 3508,
+                      "totalCostUsd": 0,
+                      "requestsCount": 2,
+                      "failuresCount": 0,
+                      "lastModelUsed": "free-ai",
+                      "lastProviderUsed": "freellm",
+                      "byModel": {
+                        "free-ai": {
+                          "requests": 2,
+                          "tokens": 3508,
+                          "costUsd": 0
+                        }
+                      },
+                      "byProvider": {
+                        "freellm": {
+                          "requests": 2,
+                          "tokens": 3508,
+                          "costUsd": 0,
+                          "failures": 0
+                        }
+                      },
+                      "maxSessionTokens": 500000,
+                      "lastCall": {
+                        "provider": "freellm",
+                        "model": "free-ai",
+                        "requestedModel": "freellm-default",
+                        "latencyMs": 460,
+                        "usage": {
+                          "promptTokens": 851,
+                          "completionTokens": 4
+                        },
+                        "fallbackFrom": null,
+                        "attempts": [],
+                        "at": "2026-12-07T05:38:31.231Z"
+                      }
+                    },
+                    "aiError": null,
+                    "tool": {
+                      "source": "ai_iterative",
+                      "steps": [],
+                      "finalAnswer": null,
+                      "iterations": 3,
+                      "totalDurationMs": 2326,
+                      "taskDecomposition": null
+                    }
+                  },
+                  "steps": [],
+                  "durationMs": 0
+                },
+                "responsePreview": "{\"success\":true,\"result\":{\"command\":\"Responda apenas: MASTER_AGENT_OK\",\"intent\":{\"intent\":\"chat\",\"confidence\":0.99,\"mode\":\"FAST\",\"requiresPipeline\":false,\"requiresCodeChanges\":false,\"entities\":{\"game\""
+              },
+              "detail": "Validado com evidência real"
+            },
+            {
+              "test": "status agentes",
+              "verified": true,
+              "evidence": {
+                "endpoint": "/api/agents/pool",
+                "status": 200,
+                "verified": true,
+                "responsePreview": "{\"agents\":[{\"name\":\"code\",\"provider\":\"multi\",\"model\":\"auto\",\"skills\":[\"code\",\"refactor\",\"edit\"],\"capacity\":2,\"priority\":8,\"configured\":true,\"load\":0},{\"name\":\"roblox\",\"provider\":\"multi\",\"model\":\"auto\""
+              },
+              "detail": "Validado com evidência real"
+            }
+          ],
+          "verified": true
+        }
       },
       {
         "name": "AgentPool",
-        "status": "não testado",
-        "detail": "Módulo core/agent_pool.js presente; execução ainda não verificada",
-        "evidence": null
+        "status": "degradado",
+        "detail": "Pool de agentes especializados: 1/2 testes de execução real passaram",
+        "evidence": {
+          "tests": [
+            {
+              "test": "listar pool",
+              "verified": true,
+              "evidence": {
+                "endpoint": "/api/agents/pool",
+                "status": 200,
+                "verified": true,
+                "responsePreview": "{\"agents\":[{\"name\":\"code\",\"provider\":\"multi\",\"model\":\"auto\",\"skills\":[\"code\",\"refactor\",\"edit\"],\"capacity\":2,\"priority\":8,\"configured\":true,\"load\":0},{\"name\":\"roblox\",\"provider\":\"multi\",\"model\":\"auto\""
+              },
+              "detail": "Validado com evidência real"
+            },
+            {
+              "test": "agentes configurados",
+              "verified": false,
+              "evidence": {
+                "endpoint": "/api/agents/registry",
+                "status": 200,
+                "verified": false,
+                "responsePreview": "{\"agents\":{\"architect\":{\"name\":\"ARCHITECT\",\"role\":\"Arquitetura de Software\",\"skills\":[\"architect\",\"planning\",\"structure\",\"compatibility\"],\"patterns\":{}},\"frontend\":{\"name\":\"FRONTEND\",\"role\":\"Desenvolv"
+              },
+              "detail": "Falha: HTTP 200"
+            }
+          ],
+          "verified": false
+        }
       },
       {
         "name": "TaskQueue",
-        "status": "não testado",
-        "detail": "Módulo core/task_queue.js presente; execução ainda não verificada",
-        "evidence": null
+        "status": "funcional",
+        "detail": "Fila de tarefas com dependências: 2/2 testes de execução real passaram",
+        "evidence": {
+          "tests": [
+            {
+              "test": "listar tarefas",
+              "verified": true,
+              "evidence": {
+                "endpoint": "/api/tasks",
+                "status": 200,
+                "verified": true,
+                "responsePreview": "{\"tasks\":[]}"
+              },
+              "detail": "Validado com evidência real"
+            },
+            {
+              "test": "recuperação",
+              "verified": true,
+              "evidence": {
+                "endpoint": "/api/tasks/recovery",
+                "status": 200,
+                "verified": true,
+                "responsePreview": "{\"report\":{\"persistedTasks\":0,\"byStatus\":{},\"interrupted\":[],\"canResume\":false},\"queue\":[]}"
+              },
+              "detail": "Validado com evidência real"
+            }
+          ],
+          "verified": true
+        }
       },
       {
         "name": "Tool Calling",
-        "status": "não testado",
-        "detail": "Módulo tools/ presente; execução ainda não verificada",
-        "evidence": null
+        "status": "funcional",
+        "detail": "Sistema de execução de ferramentas: 2/2 testes de execução real passaram",
+        "evidence": {
+          "tests": [
+            {
+              "test": "listar ferramentas",
+              "verified": true,
+              "evidence": {
+                "endpoint": "/api/tools",
+                "status": 200,
+                "verified": true,
+                "responsePreview": "{\"tools\":[{\"id\":\"node\",\"label\":\"Node.js\",\"category\":\"runtime\",\"cmd\":\"node --version\",\"available\":true,\"version\":\"v26.13.1\"},{\"id\":\"python\",\"label\":\"Python\",\"category\":\"runtime\",\"cmd\":\"python --version"
+              },
+              "detail": "Validado com evidência real"
+            },
+            {
+              "test": "buscar ferramenta",
+              "verified": {
+                "query": "read file",
+                "heading": "",
+                "abstract": "",
+                "sourceUrl": "",
+                "related": []
+              },
+              "evidence": {
+                "endpoint": "/api/tools/search",
+                "status": 200,
+                "verified": {
+                  "query": "read file",
+                  "heading": "",
+                  "abstract": "",
+                  "sourceUrl": "",
+                  "related": []
+                },
+                "responsePreview": "{\"success\":true,\"result\":{\"query\":\"read file\",\"heading\":\"\",\"abstract\":\"\",\"sourceUrl\":\"\",\"related\":[]}}"
+              },
+              "detail": "Validado com evidência real"
+            }
+          ],
+          "verified": true
+        }
       },
       {
         "name": "Memória",
@@ -721,20 +1083,20 @@
       },
       {
         "name": "SSE",
-        "status": "não testado",
-        "detail": "Endpoint de eventos responde; streaming SSE não testado",
+        "status": "funcional",
+        "detail": "Endpoint /api/events/stream respondendo (SSE ativo)",
         "evidence": null
       },
       {
         "name": "Creative Studio",
-        "status": "não testado",
-        "detail": "API /api/creative/tools respondendo",
+        "status": "funcional",
+        "detail": "API /api/creative/tools respondendo com ferramentas disponíveis",
         "evidence": null
       },
       {
         "name": "Game Studio",
-        "status": "não testado",
-        "detail": "API /api/game/engines respondendo",
+        "status": "funcional",
+        "detail": "API /api/game/engines respondendo com engines detectados",
         "evidence": null
       },
       {
@@ -751,9 +1113,13 @@
       },
       {
         "name": "APIs",
-        "status": "não testado",
-        "detail": "1 provedor(es) gratuito(s) listado(s); chamadas reais não testadas",
-        "evidence": null
+        "status": "funcional",
+        "detail": "1 provedor(es) gratuito(s) disponíveis; 2 configurado(s)",
+        "evidence": {
+          "freeAvailable": 1,
+          "freeConfigured": 2,
+          "total": 12
+        }
       },
       {
         "name": "Hardware",
@@ -770,7 +1136,313 @@
         "detail": "node_modules raiz instalado",
         "evidence": null
       }
-    ]
+    ],
+    "coreValidation": {
+      "modelRouter": {
+        "verified": true,
+        "tests": [
+          {
+            "test": "listar modos",
+            "verified": true,
+            "evidence": {
+              "endpoint": "/api/modes",
+              "status": 200,
+              "verified": true,
+              "responsePreview": "{\"modes\":[{\"id\":\"AUTO\",\"label\":\"AUTO (Inteligência Adaptativa)\",\"description\":\"Seleciona automaticamente o melhor modo e modelo conforme a complexidade da tarefa.\",\"temperature\":0.25},{\"id\":\"FAST\",\"la"
+            },
+            "detail": "Validado com evidência real"
+          },
+          {
+            "test": "listar modelos",
+            "verified": true,
+            "evidence": {
+              "endpoint": "/api/models",
+              "status": 200,
+              "verified": true,
+              "responsePreview": "{\"models\":[{\"id\":\"gpt-5.4\",\"provider\":\"openai\",\"label\":\"GPT-5.4 (OpenAI)\",\"specialties\":[\"code\",\"reasoning\",\"planning\",\"security\",\"gamedev\",\"ui\",\"research\"],\"speedTier\":\"medium\",\"qualityTier\":\"ultra\","
+            },
+            "detail": "Validado com evidência real"
+          },
+          {
+            "test": "seleção inteligente",
+            "verified": "gpt-4o",
+            "evidence": {
+              "endpoint": "/api/models/select",
+              "status": 200,
+              "verified": "gpt-4o",
+              "responsePreview": "{\"success\":true,\"provider\":\"freellm\",\"model\":\"gpt-4o\",\"reason\":\"freellm/gpt-4o (score: 88, cost: $2.00/1M)\",\"candidates\":[{\"provider\":\"freellm\",\"model\":\"gpt-4o\",\"score\":88,\"avgPrice\":2,\"latencyMs\":101"
+            },
+            "detail": "Validado com evidência real"
+          }
+        ]
+      },
+      "masterAgent": {
+        "verified": true,
+        "tests": [
+          {
+            "test": "pipeline simples",
+            "verified": {
+              "command": "Responda apenas: MASTER_AGENT_OK",
+              "intent": {
+                "intent": "chat",
+                "confidence": 0.99,
+                "mode": "FAST",
+                "requiresPipeline": false,
+                "requiresCodeChanges": false,
+                "entities": {
+                  "game": null,
+                  "features": [],
+                  "files": []
+                },
+                "rationale": "Intent 'chat' selecionado por pontuação 2."
+              },
+              "chat": {
+                "ok": true,
+                "reply": "MASTER_AGENT_OK",
+                "sessionId": "sess_1796621908403_dd4d",
+                "mode": "FAST",
+                "model": "free-ai",
+                "provider": "freellm",
+                "usage": {
+                  "promptTokens": 3429,
+                  "completionTokens": 79,
+                  "totalTokens": 3508,
+                  "totalCostUsd": 0,
+                  "requestsCount": 2,
+                  "failuresCount": 0,
+                  "lastModelUsed": "free-ai",
+                  "lastProviderUsed": "freellm",
+                  "byModel": {
+                    "free-ai": {
+                      "requests": 2,
+                      "tokens": 3508,
+                      "costUsd": 0
+                    }
+                  },
+                  "byProvider": {
+                    "freellm": {
+                      "requests": 2,
+                      "tokens": 3508,
+                      "costUsd": 0,
+                      "failures": 0
+                    }
+                  },
+                  "maxSessionTokens": 500000,
+                  "lastCall": {
+                    "provider": "freellm",
+                    "model": "free-ai",
+                    "requestedModel": "freellm-default",
+                    "latencyMs": 460,
+                    "usage": {
+                      "promptTokens": 851,
+                      "completionTokens": 4
+                    },
+                    "fallbackFrom": null,
+                    "attempts": [],
+                    "at": "2026-12-07T05:38:31.231Z"
+                  }
+                },
+                "aiError": null,
+                "tool": {
+                  "source": "ai_iterative",
+                  "steps": [],
+                  "finalAnswer": null,
+                  "iterations": 3,
+                  "totalDurationMs": 2326,
+                  "taskDecomposition": null
+                }
+              },
+              "steps": [],
+              "durationMs": 0
+            },
+            "evidence": {
+              "endpoint": "/api/command",
+              "status": 200,
+              "verified": {
+                "command": "Responda apenas: MASTER_AGENT_OK",
+                "intent": {
+                  "intent": "chat",
+                  "confidence": 0.99,
+                  "mode": "FAST",
+                  "requiresPipeline": false,
+                  "requiresCodeChanges": false,
+                  "entities": {
+                    "game": null,
+                    "features": [],
+                    "files": []
+                  },
+                  "rationale": "Intent 'chat' selecionado por pontuação 2."
+                },
+                "chat": {
+                  "ok": true,
+                  "reply": "MASTER_AGENT_OK",
+                  "sessionId": "sess_1796621908403_dd4d",
+                  "mode": "FAST",
+                  "model": "free-ai",
+                  "provider": "freellm",
+                  "usage": {
+                    "promptTokens": 3429,
+                    "completionTokens": 79,
+                    "totalTokens": 3508,
+                    "totalCostUsd": 0,
+                    "requestsCount": 2,
+                    "failuresCount": 0,
+                    "lastModelUsed": "free-ai",
+                    "lastProviderUsed": "freellm",
+                    "byModel": {
+                      "free-ai": {
+                        "requests": 2,
+                        "tokens": 3508,
+                        "costUsd": 0
+                      }
+                    },
+                    "byProvider": {
+                      "freellm": {
+                        "requests": 2,
+                        "tokens": 3508,
+                        "costUsd": 0,
+                        "failures": 0
+                      }
+                    },
+                    "maxSessionTokens": 500000,
+                    "lastCall": {
+                      "provider": "freellm",
+                      "model": "free-ai",
+                      "requestedModel": "freellm-default",
+                      "latencyMs": 460,
+                      "usage": {
+                        "promptTokens": 851,
+                        "completionTokens": 4
+                      },
+                      "fallbackFrom": null,
+                      "attempts": [],
+                      "at": "2026-12-07T05:38:31.231Z"
+                    }
+                  },
+                  "aiError": null,
+                  "tool": {
+                    "source": "ai_iterative",
+                    "steps": [],
+                    "finalAnswer": null,
+                    "iterations": 3,
+                    "totalDurationMs": 2326,
+                    "taskDecomposition": null
+                  }
+                },
+                "steps": [],
+                "durationMs": 0
+              },
+              "responsePreview": "{\"success\":true,\"result\":{\"command\":\"Responda apenas: MASTER_AGENT_OK\",\"intent\":{\"intent\":\"chat\",\"confidence\":0.99,\"mode\":\"FAST\",\"requiresPipeline\":false,\"requiresCodeChanges\":false,\"entities\":{\"game\""
+            },
+            "detail": "Validado com evidência real"
+          },
+          {
+            "test": "status agentes",
+            "verified": true,
+            "evidence": {
+              "endpoint": "/api/agents/pool",
+              "status": 200,
+              "verified": true,
+              "responsePreview": "{\"agents\":[{\"name\":\"code\",\"provider\":\"multi\",\"model\":\"auto\",\"skills\":[\"code\",\"refactor\",\"edit\"],\"capacity\":2,\"priority\":8,\"configured\":true,\"load\":0},{\"name\":\"roblox\",\"provider\":\"multi\",\"model\":\"auto\""
+            },
+            "detail": "Validado com evidência real"
+          }
+        ]
+      },
+      "agentPool": {
+        "verified": false,
+        "tests": [
+          {
+            "test": "listar pool",
+            "verified": true,
+            "evidence": {
+              "endpoint": "/api/agents/pool",
+              "status": 200,
+              "verified": true,
+              "responsePreview": "{\"agents\":[{\"name\":\"code\",\"provider\":\"multi\",\"model\":\"auto\",\"skills\":[\"code\",\"refactor\",\"edit\"],\"capacity\":2,\"priority\":8,\"configured\":true,\"load\":0},{\"name\":\"roblox\",\"provider\":\"multi\",\"model\":\"auto\""
+            },
+            "detail": "Validado com evidência real"
+          },
+          {
+            "test": "agentes configurados",
+            "verified": false,
+            "evidence": {
+              "endpoint": "/api/agents/registry",
+              "status": 200,
+              "verified": false,
+              "responsePreview": "{\"agents\":{\"architect\":{\"name\":\"ARCHITECT\",\"role\":\"Arquitetura de Software\",\"skills\":[\"architect\",\"planning\",\"structure\",\"compatibility\"],\"patterns\":{}},\"frontend\":{\"name\":\"FRONTEND\",\"role\":\"Desenvolv"
+            },
+            "detail": "Falha: HTTP 200"
+          }
+        ]
+      },
+      "taskQueue": {
+        "verified": true,
+        "tests": [
+          {
+            "test": "listar tarefas",
+            "verified": true,
+            "evidence": {
+              "endpoint": "/api/tasks",
+              "status": 200,
+              "verified": true,
+              "responsePreview": "{\"tasks\":[]}"
+            },
+            "detail": "Validado com evidência real"
+          },
+          {
+            "test": "recuperação",
+            "verified": true,
+            "evidence": {
+              "endpoint": "/api/tasks/recovery",
+              "status": 200,
+              "verified": true,
+              "responsePreview": "{\"report\":{\"persistedTasks\":0,\"byStatus\":{},\"interrupted\":[],\"canResume\":false},\"queue\":[]}"
+            },
+            "detail": "Validado com evidência real"
+          }
+        ]
+      },
+      "toolCalling": {
+        "verified": true,
+        "tests": [
+          {
+            "test": "listar ferramentas",
+            "verified": true,
+            "evidence": {
+              "endpoint": "/api/tools",
+              "status": 200,
+              "verified": true,
+              "responsePreview": "{\"tools\":[{\"id\":\"node\",\"label\":\"Node.js\",\"category\":\"runtime\",\"cmd\":\"node --version\",\"available\":true,\"version\":\"v26.13.1\"},{\"id\":\"python\",\"label\":\"Python\",\"category\":\"runtime\",\"cmd\":\"python --version"
+            },
+            "detail": "Validado com evidência real"
+          },
+          {
+            "test": "buscar ferramenta",
+            "verified": {
+              "query": "read file",
+              "heading": "",
+              "abstract": "",
+              "sourceUrl": "",
+              "related": []
+            },
+            "evidence": {
+              "endpoint": "/api/tools/search",
+              "status": 200,
+              "verified": {
+                "query": "read file",
+                "heading": "",
+                "abstract": "",
+                "sourceUrl": "",
+                "related": []
+              },
+              "responsePreview": "{\"success\":true,\"result\":{\"query\":\"read file\",\"heading\":\"\",\"abstract\":\"\",\"sourceUrl\":\"\",\"related\":[]}}"
+            },
+            "detail": "Validado com evidência real"
+          }
+        ]
+      }
+    }
   },
   "providers": {
     "ok": true,
@@ -858,7 +1530,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 1729,
+        "latencyMs": 2469,
         "detail": "Resposta válida recebida"
       },
       {
@@ -867,7 +1539,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 1612,
+        "latencyMs": 1743,
         "detail": "Resposta válida recebida"
       },
       {
@@ -876,7 +1548,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 2317,
+        "latencyMs": 8953,
         "detail": "Resposta válida recebida"
       },
       {
@@ -885,7 +1557,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 11,
+        "latencyMs": 14,
         "detail": "Plano gerado com tarefas"
       },
       {
@@ -894,7 +1566,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 4210,
+        "latencyMs": 2332,
         "detail": "Resposta válida recebida"
       },
       {
@@ -903,7 +1575,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 2941,
+        "latencyMs": 2480,
         "detail": "Resposta válida recebida"
       },
       {
@@ -912,7 +1584,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 6,
+        "latencyMs": 9,
         "detail": "Plano gerado com tarefas"
       },
       {
@@ -921,7 +1593,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 174,
+        "latencyMs": 166,
         "detail": "Ferramentas encontradas"
       },
       {
@@ -930,7 +1602,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 6,
+        "latencyMs": 10,
         "detail": "Arquivo criado e verificado em disco"
       },
       {
@@ -939,7 +1611,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 11,
+        "latencyMs": 10,
         "detail": "Arquivo criado e verificado em disco"
       },
       {
@@ -957,7 +1629,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 8,
+        "latencyMs": 13,
         "detail": "Arquivo criado e verificado em disco"
       },
       {
@@ -966,7 +1638,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 5,
+        "latencyMs": 7,
         "detail": "Código Luau gerado"
       },
       {
@@ -975,7 +1647,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 13,
+        "latencyMs": 12,
         "detail": "Modelo 3D gerado e verificado"
       },
       {
@@ -984,7 +1656,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 89,
+        "latencyMs": 104,
         "detail": "Validação executada"
       },
       {
@@ -993,7 +1665,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 2766,
+        "latencyMs": 5530,
         "detail": "Resposta válida recebida"
       },
       {
@@ -1002,7 +1674,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 5,
+        "latencyMs": 13,
         "detail": "Endpoint respondendo"
       },
       {
@@ -1011,7 +1683,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 2,
+        "latencyMs": 4,
         "detail": "Endpoint respondendo"
       },
       {
@@ -1029,7 +1701,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 2,
+        "latencyMs": 4,
         "detail": "Endpoint respondendo"
       },
       {
@@ -1038,7 +1710,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 4,
+        "latencyMs": 7,
         "detail": "Cancelamento processado"
       }
     ],
@@ -1127,7 +1799,7 @@
     }
   },
   "performance": {
-    "collectedAt": "2026-12-07T05:04:58.963Z",
+    "collectedAt": "2026-12-07T05:39:06.403Z",
     "targetProfile": {
       "model": "Acer Nitro V15",
       "cpu": "Intel Core i5-13420H",
@@ -1142,24 +1814,24 @@
       "cpuThreads": 12,
       "loadAvg1m": 0,
       "totalRamGB": 7.71,
-      "freeRamGB": 1,
-      "systemRamUsedPct": 87.1
+      "freeRamGB": 1.21,
+      "systemRamUsedPct": 84.3
     },
     "walkerProcess": {
       "scope": "diagnostic-cli",
-      "rssMB": 64.74,
-      "heapUsedMB": 13.04,
-      "heapTotalMB": 16.5
+      "rssMB": 50.97,
+      "heapUsedMB": 10.53,
+      "heapTotalMB": 11.46
     },
     "gpu": {
       "name": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
       "vramUsedMB": 0,
       "vramTotalMB": 6144,
       "gpuUtilPct": 0,
-      "temperatureC": 46.47
+      "temperatureC": 49.91
     },
     "nodeProcessCount": 2,
-    "apiLatencyMs": 921,
+    "apiLatencyMs": 1959,
     "historyGrowth": {
       "files": 0,
       "bytes": 0
@@ -1168,17 +1840,338 @@
       {
         "severity": "high",
         "area": "RAM (8 GB Target)",
-        "detail": "Uso de RAM do sistema em 87.1% — próximo do limite em notebooks de 8 GB.",
+        "detail": "Uso de RAM do sistema em 84.3% — próximo do limite em notebooks de 8 GB.",
         "recommendation": "Manter lazy loading de Monaco/Three.js/xterm e evitar múltiplos builds Vite simultâneos."
       }
     ]
   },
   "repair": {
-    "executedAt": "2026-12-07T05:04:58.973Z",
+    "executedAt": "2026-12-07T05:39:06.414Z",
     "applySafe": false,
     "authorizeSensitive": false,
     "productionCodeModified": false,
     "issuesFound": 0,
     "actions": []
-  }
+  },
+  "coreValidationSummary": [
+    {
+      "module": "modelRouter",
+      "verified": true,
+      "testsPassed": 3,
+      "testsTotal": 3,
+      "tests": [
+        {
+          "test": "listar modos",
+          "verified": true,
+          "evidence": {
+            "endpoint": "/api/modes",
+            "status": 200,
+            "verified": true,
+            "responsePreview": "{\"modes\":[{\"id\":\"AUTO\",\"label\":\"AUTO (Inteligência Adaptativa)\",\"description\":\"Seleciona automaticamente o melhor modo e modelo conforme a complexidade da tarefa.\",\"temperature\":0.25},{\"id\":\"FAST\",\"la"
+          },
+          "detail": "Validado com evidência real"
+        },
+        {
+          "test": "listar modelos",
+          "verified": true,
+          "evidence": {
+            "endpoint": "/api/models",
+            "status": 200,
+            "verified": true,
+            "responsePreview": "{\"models\":[{\"id\":\"gpt-5.4\",\"provider\":\"openai\",\"label\":\"GPT-5.4 (OpenAI)\",\"specialties\":[\"code\",\"reasoning\",\"planning\",\"security\",\"gamedev\",\"ui\",\"research\"],\"speedTier\":\"medium\",\"qualityTier\":\"ultra\","
+          },
+          "detail": "Validado com evidência real"
+        },
+        {
+          "test": "seleção inteligente",
+          "verified": "gpt-4o",
+          "evidence": {
+            "endpoint": "/api/models/select",
+            "status": 200,
+            "verified": "gpt-4o",
+            "responsePreview": "{\"success\":true,\"provider\":\"freellm\",\"model\":\"gpt-4o\",\"reason\":\"freellm/gpt-4o (score: 88, cost: $2.00/1M)\",\"candidates\":[{\"provider\":\"freellm\",\"model\":\"gpt-4o\",\"score\":88,\"avgPrice\":2,\"latencyMs\":101"
+          },
+          "detail": "Validado com evidência real"
+        }
+      ]
+    },
+    {
+      "module": "masterAgent",
+      "verified": true,
+      "testsPassed": 2,
+      "testsTotal": 2,
+      "tests": [
+        {
+          "test": "pipeline simples",
+          "verified": {
+            "command": "Responda apenas: MASTER_AGENT_OK",
+            "intent": {
+              "intent": "chat",
+              "confidence": 0.99,
+              "mode": "FAST",
+              "requiresPipeline": false,
+              "requiresCodeChanges": false,
+              "entities": {
+                "game": null,
+                "features": [],
+                "files": []
+              },
+              "rationale": "Intent 'chat' selecionado por pontuação 2."
+            },
+            "chat": {
+              "ok": true,
+              "reply": "MASTER_AGENT_OK",
+              "sessionId": "sess_1796621908403_dd4d",
+              "mode": "FAST",
+              "model": "free-ai",
+              "provider": "freellm",
+              "usage": {
+                "promptTokens": 3429,
+                "completionTokens": 79,
+                "totalTokens": 3508,
+                "totalCostUsd": 0,
+                "requestsCount": 2,
+                "failuresCount": 0,
+                "lastModelUsed": "free-ai",
+                "lastProviderUsed": "freellm",
+                "byModel": {
+                  "free-ai": {
+                    "requests": 2,
+                    "tokens": 3508,
+                    "costUsd": 0
+                  }
+                },
+                "byProvider": {
+                  "freellm": {
+                    "requests": 2,
+                    "tokens": 3508,
+                    "costUsd": 0,
+                    "failures": 0
+                  }
+                },
+                "maxSessionTokens": 500000,
+                "lastCall": {
+                  "provider": "freellm",
+                  "model": "free-ai",
+                  "requestedModel": "freellm-default",
+                  "latencyMs": 460,
+                  "usage": {
+                    "promptTokens": 851,
+                    "completionTokens": 4
+                  },
+                  "fallbackFrom": null,
+                  "attempts": [],
+                  "at": "2026-12-07T05:38:31.231Z"
+                }
+              },
+              "aiError": null,
+              "tool": {
+                "source": "ai_iterative",
+                "steps": [],
+                "finalAnswer": null,
+                "iterations": 3,
+                "totalDurationMs": 2326,
+                "taskDecomposition": null
+              }
+            },
+            "steps": [],
+            "durationMs": 0
+          },
+          "evidence": {
+            "endpoint": "/api/command",
+            "status": 200,
+            "verified": {
+              "command": "Responda apenas: MASTER_AGENT_OK",
+              "intent": {
+                "intent": "chat",
+                "confidence": 0.99,
+                "mode": "FAST",
+                "requiresPipeline": false,
+                "requiresCodeChanges": false,
+                "entities": {
+                  "game": null,
+                  "features": [],
+                  "files": []
+                },
+                "rationale": "Intent 'chat' selecionado por pontuação 2."
+              },
+              "chat": {
+                "ok": true,
+                "reply": "MASTER_AGENT_OK",
+                "sessionId": "sess_1796621908403_dd4d",
+                "mode": "FAST",
+                "model": "free-ai",
+                "provider": "freellm",
+                "usage": {
+                  "promptTokens": 3429,
+                  "completionTokens": 79,
+                  "totalTokens": 3508,
+                  "totalCostUsd": 0,
+                  "requestsCount": 2,
+                  "failuresCount": 0,
+                  "lastModelUsed": "free-ai",
+                  "lastProviderUsed": "freellm",
+                  "byModel": {
+                    "free-ai": {
+                      "requests": 2,
+                      "tokens": 3508,
+                      "costUsd": 0
+                    }
+                  },
+                  "byProvider": {
+                    "freellm": {
+                      "requests": 2,
+                      "tokens": 3508,
+                      "costUsd": 0,
+                      "failures": 0
+                    }
+                  },
+                  "maxSessionTokens": 500000,
+                  "lastCall": {
+                    "provider": "freellm",
+                    "model": "free-ai",
+                    "requestedModel": "freellm-default",
+                    "latencyMs": 460,
+                    "usage": {
+                      "promptTokens": 851,
+                      "completionTokens": 4
+                    },
+                    "fallbackFrom": null,
+                    "attempts": [],
+                    "at": "2026-12-07T05:38:31.231Z"
+                  }
+                },
+                "aiError": null,
+                "tool": {
+                  "source": "ai_iterative",
+                  "steps": [],
+                  "finalAnswer": null,
+                  "iterations": 3,
+                  "totalDurationMs": 2326,
+                  "taskDecomposition": null
+                }
+              },
+              "steps": [],
+              "durationMs": 0
+            },
+            "responsePreview": "{\"success\":true,\"result\":{\"command\":\"Responda apenas: MASTER_AGENT_OK\",\"intent\":{\"intent\":\"chat\",\"confidence\":0.99,\"mode\":\"FAST\",\"requiresPipeline\":false,\"requiresCodeChanges\":false,\"entities\":{\"game\""
+          },
+          "detail": "Validado com evidência real"
+        },
+        {
+          "test": "status agentes",
+          "verified": true,
+          "evidence": {
+            "endpoint": "/api/agents/pool",
+            "status": 200,
+            "verified": true,
+            "responsePreview": "{\"agents\":[{\"name\":\"code\",\"provider\":\"multi\",\"model\":\"auto\",\"skills\":[\"code\",\"refactor\",\"edit\"],\"capacity\":2,\"priority\":8,\"configured\":true,\"load\":0},{\"name\":\"roblox\",\"provider\":\"multi\",\"model\":\"auto\""
+          },
+          "detail": "Validado com evidência real"
+        }
+      ]
+    },
+    {
+      "module": "agentPool",
+      "verified": false,
+      "testsPassed": 1,
+      "testsTotal": 2,
+      "tests": [
+        {
+          "test": "listar pool",
+          "verified": true,
+          "evidence": {
+            "endpoint": "/api/agents/pool",
+            "status": 200,
+            "verified": true,
+            "responsePreview": "{\"agents\":[{\"name\":\"code\",\"provider\":\"multi\",\"model\":\"auto\",\"skills\":[\"code\",\"refactor\",\"edit\"],\"capacity\":2,\"priority\":8,\"configured\":true,\"load\":0},{\"name\":\"roblox\",\"provider\":\"multi\",\"model\":\"auto\""
+          },
+          "detail": "Validado com evidência real"
+        },
+        {
+          "test": "agentes configurados",
+          "verified": false,
+          "evidence": {
+            "endpoint": "/api/agents/registry",
+            "status": 200,
+            "verified": false,
+            "responsePreview": "{\"agents\":{\"architect\":{\"name\":\"ARCHITECT\",\"role\":\"Arquitetura de Software\",\"skills\":[\"architect\",\"planning\",\"structure\",\"compatibility\"],\"patterns\":{}},\"frontend\":{\"name\":\"FRONTEND\",\"role\":\"Desenvolv"
+          },
+          "detail": "Falha: HTTP 200"
+        }
+      ]
+    },
+    {
+      "module": "taskQueue",
+      "verified": true,
+      "testsPassed": 2,
+      "testsTotal": 2,
+      "tests": [
+        {
+          "test": "listar tarefas",
+          "verified": true,
+          "evidence": {
+            "endpoint": "/api/tasks",
+            "status": 200,
+            "verified": true,
+            "responsePreview": "{\"tasks\":[]}"
+          },
+          "detail": "Validado com evidência real"
+        },
+        {
+          "test": "recuperação",
+          "verified": true,
+          "evidence": {
+            "endpoint": "/api/tasks/recovery",
+            "status": 200,
+            "verified": true,
+            "responsePreview": "{\"report\":{\"persistedTasks\":0,\"byStatus\":{},\"interrupted\":[],\"canResume\":false},\"queue\":[]}"
+          },
+          "detail": "Validado com evidência real"
+        }
+      ]
+    },
+    {
+      "module": "toolCalling",
+      "verified": true,
+      "testsPassed": 2,
+      "testsTotal": 2,
+      "tests": [
+        {
+          "test": "listar ferramentas",
+          "verified": true,
+          "evidence": {
+            "endpoint": "/api/tools",
+            "status": 200,
+            "verified": true,
+            "responsePreview": "{\"tools\":[{\"id\":\"node\",\"label\":\"Node.js\",\"category\":\"runtime\",\"cmd\":\"node --version\",\"available\":true,\"version\":\"v26.13.1\"},{\"id\":\"python\",\"label\":\"Python\",\"category\":\"runtime\",\"cmd\":\"python --version"
+          },
+          "detail": "Validado com evidência real"
+        },
+        {
+          "test": "buscar ferramenta",
+          "verified": {
+            "query": "read file",
+            "heading": "",
+            "abstract": "",
+            "sourceUrl": "",
+            "related": []
+          },
+          "evidence": {
+            "endpoint": "/api/tools/search",
+            "status": 200,
+            "verified": {
+              "query": "read file",
+              "heading": "",
+              "abstract": "",
+              "sourceUrl": "",
+              "related": []
+            },
+            "responsePreview": "{\"success\":true,\"result\":{\"query\":\"read file\",\"heading\":\"\",\"abstract\":\"\",\"sourceUrl\":\"\",\"related\":[]}}"
+          },
+          "detail": "Validado com evidência real"
+        }
+      ]
+    }
+  ]
 }

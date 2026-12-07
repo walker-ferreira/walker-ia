@@ -9,6 +9,11 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function formatEvidenceNotes(notes) {
+  if (!notes || !notes.length) return '';
+  return notes.map(n => `- ${n}`).join('\n');
+}
+
 export function generateConsolidatedReports({
   rootDir = process.cwd(),
   audit,
@@ -37,6 +42,16 @@ export function generateConsolidatedReports({
     ? Math.round((score.totalScore - previousReport.score.totalScore) * 10) / 10
     : null;
 
+  // Prepare core validation summary for all reports
+  const coreValidation = diagnostics?.coreValidation || {};
+  const coreValidationSummary = Object.entries(coreValidation).map(([key, val]) => ({
+    module: key,
+    verified: val.verified === true,
+    testsPassed: val.tests?.filter(t => t.verified).length || 0,
+    testsTotal: val.tests?.length || 0,
+    tests: val.tests || []
+  }));
+
   const consolidated = {
     generatedAt: new Date().toISOString(),
     version: 'V10.2',
@@ -47,13 +62,14 @@ export function generateConsolidatedReports({
     providers,
     benchmarks,
     performance,
-    repair
+    repair,
+    coreValidationSummary
   };
 
-  // 1. JSON
+  // 1. JSON - Complete consolidated report
   fs.writeFileSync(path.join(latestDir, 'report.json'), JSON.stringify(consolidated, null, 2), 'utf-8');
 
-  // 2. Markdown
+  // 2. Markdown - Human readable summary with evidence
   const mdLines = [
     '# WALKER IA V10.2 — Relatório Consolidado de Diagnóstico e Qualidade',
     '',
@@ -62,11 +78,19 @@ export function generateConsolidatedReports({
     `- **Arquivos auditados:** ${audit?.summary?.filesScanned ?? 0}`,
     `- **Achados estáticos (não necessariamente bugs confirmados):** ${audit?.summary?.total ?? 0} (Críticos: ${audit?.summary?.critical ?? 0}, Altos: ${audit?.summary?.high ?? 0}, Médios: ${audit?.summary?.medium ?? 0}, Baixos: ${audit?.summary?.low ?? 0})`,
     '',
+    '## Validação de Módulos Core (Evidência Real)',
+    ...coreValidationSummary.map(c => 
+      `- **${c.module}**: ${c.verified ? '✅ VERIFICADO' : '❌ FALHOU'} — ${c.testsPassed}/${c.testsTotal} testes passaram`
+    ),
+    '',
     '## Subsistemas (Diagnostic Engine)',
-    ...((diagnostics?.subsystems || []).map(s => `- **${s.name}**: \`${s.status}\` — ${s.detail}`)),
+    ...((diagnostics?.subsystems || []).map(s => `- **${s.name}**: \`${s.status}\` — ${s.detail}${s.evidence?.tests ? ` (${s.evidence.tests.filter(t => t.verified).length}/${s.evidence.tests.length} testes)` : ''}`)),
     '',
     '## Pontuação por Categoria',
-    ...Object.entries(score?.categories || {}).map(([k, v]) => `- **${k}**: ${v.earned} / ${v.max}`),
+    ...Object.entries(score?.categories || {}).map(([k, v]) => `- **${k}**: ${v.earned} / ${v.max}${v.evidenceNotes?.length ? ` — ${v.evidenceNotes.join('; ')}` : ''}`),
+    '',
+    '## Evidências por Categoria',
+    ...Object.entries(score?.categories || {}).map(([k, v]) => v.evidenceNotes?.length ? `### ${k}\n${formatEvidenceNotes(v.evidenceNotes)}` : '').filter(Boolean),
     '',
     '## Recursos e Desempenho',
     `- **Host:** ${performance?.host?.cpuModel || 'N/D'} (${performance?.host?.cpuThreads ?? 'N/D'} threads)`,
@@ -84,7 +108,16 @@ export function generateConsolidatedReports({
     <tr>
       <td><strong>${escapeHtml(s.name)}</strong></td>
       <td><span class="badge badge-${escapeHtml(s.status)}">${escapeHtml(s.status)}</span></td>
-      <td class="muted">${escapeHtml(s.detail)}</td>
+      <td class="muted">${escapeHtml(s.detail)}${s.evidence?.tests ? ` <span class="evidence">(${s.evidence.tests.filter(t => t.verified).length}/${s.evidence.tests.length})</span>` : ''}</td>
+    </tr>
+  `).join('');
+
+  const coreValidationRows = coreValidationSummary.map(c => `
+    <tr class="${c.verified ? 'verified' : 'failed'}">
+      <td><strong>${escapeHtml(c.module)}</strong></td>
+      <td><span class="badge ${c.verified ? 'badge-success' : 'badge-error'}">${c.verified ? 'Verificado' : 'Falhou'}</span></td>
+      <td class="mono">${c.testsPassed} / ${c.testsTotal}</td>
+      <td class="muted">${c.tests?.map(t => `${escapeHtml(t.test)}: ${t.verified ? '✓' : '✗'}`).join(' | ') || 'Sem testes'}</td>
     </tr>
   `).join('');
 
@@ -101,6 +134,7 @@ export function generateConsolidatedReports({
     <div class="score-item">
       <div class="score-head"><span>${escapeHtml(k)}</span><strong>${v.earned} / ${v.max}</strong></div>
       <div class="bar"><div class="fill" style="width:${Math.min(100, (v.earned / Math.max(1, v.max)) * 100)}%"></div></div>
+      ${v.evidenceNotes?.length ? `<div class="evidence-notes">${v.evidenceNotes.map(n => `<div>${escapeHtml(n)}</div>`).join('')}</div>` : ''}
     </div>
   `).join('');
 
@@ -111,7 +145,7 @@ export function generateConsolidatedReports({
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>WALKER IA V10.2 — Diagnostic & Quality Dashboard</title>
 <style>
-  :root { --deep:#0B0B10; --base:#14141C; --surface:#1B1B26; --elevated:#222230; --border:#2E2E40; --purple:#8B3DE9; --purple2:#A855F7; --soft:#C4B5FD; --text:#F5F5F5; --muted:#A1A1AA; }
+  :root { --deep:#0B0B10; --base:#14141C; --surface:#1B1B26; --elevated:#222230; --border:#2E2E40; --purple:#8B3DE9; --purple2:#A855F7; --soft:#C4B5FD; --text:#F5F5F5; --muted:#A1A1AA; --success:#22c55e; --error:#ef4444; --warning:#f59e0b; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:Inter,Segoe UI,system-ui,sans-serif; background:var(--deep); color:var(--text); padding:24px; }
   .wrap { max-width:1320px; margin:0 auto; }
@@ -125,6 +159,7 @@ export function generateConsolidatedReports({
   .kpi { font-size:28px; font-weight:800; color:var(--soft); margin-top:6px; }
   .panel { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:18px; margin-bottom:20px; }
   h2 { margin:0 0 12px; font-size:15px; color:var(--soft); }
+  h3 { margin:0 0 8px; font-size:13px; color:var(--soft); }
   table { width:100%; border-collapse:collapse; font-size:12px; }
   th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
   th { color:var(--muted); font-weight:600; }
@@ -136,6 +171,10 @@ export function generateConsolidatedReports({
   .badge-degradado { background:rgba(245,158,11,.15); color:#fbbf24; }
   .badge-indisponível, .badge-falha { background:rgba(239,68,68,.15); color:#f87171; }
   .badge-não\\ configurado, .badge-não\\ testado { background:rgba(161,161,170,.15); color:#d4d4d8; }
+  .badge-success { background:rgba(34,197,94,.15); color:#4ade80; }
+  .badge-error { background:rgba(239,68,68,.15); color:#f87171; }
+  .badge-warning { background:rgba(245,158,11,.15); color:#fbbf24; }
+  .badge-neutral { background:rgba(161,161,170,.15); color:#d4d4d8; }
   .sev-critical { background:rgba(239,68,68,.2); color:#fca5a5; }
   .sev-high { background:rgba(249,115,22,.2); color:#fdba74; }
   .sev-medium { background:rgba(245,158,11,.2); color:#fcd34d; }
@@ -145,9 +184,14 @@ export function generateConsolidatedReports({
   .score-head { display:flex; justify-content:space-between; font-size:12px; margin-bottom:6px; text-transform:capitalize; }
   .bar { height:6px; background:var(--deep); border-radius:999px; overflow:hidden; }
   .fill { height:100%; background:linear-gradient(90deg,var(--purple),var(--purple2)); }
+  .evidence-notes { margin-top:6px; font-size:10px; color:var(--muted); }
+  .evidence-notes div { margin:2px 0; }
   .filters { display:flex; gap:8px; margin-bottom:10px; }
   button { background:var(--elevated); color:var(--text); border:1px solid var(--border); padding:6px 12px; border-radius:8px; cursor:pointer; font-size:12px; }
   button:hover { border-color:var(--purple2); }
+  .verified { background:rgba(34,197,94,.05); }
+  .failed { background:rgba(239,68,68,.05); }
+  .evidence { font-size:10px; color:var(--success); margin-left:6px; }
 </style>
 </head>
 <body>
@@ -168,6 +212,14 @@ export function generateConsolidatedReports({
     <div class="card"><div class="sub">Arquivos Auditados</div><div class="kpi">${audit?.summary?.filesScanned ?? 0}</div></div>
     <div class="card"><div class="sub">Achados (Crít/Alt)</div><div class="kpi">${audit?.summary?.critical ?? 0} / ${audit?.summary?.high ?? 0}</div></div>
     <div class="card"><div class="sub">RAM Sistema</div><div class="kpi">${performance?.host?.systemRamUsedPct ?? 'N/D'}%</div></div>
+  </div>
+
+  <div class="panel">
+    <h2>Validação de Módulos Core (Evidência Real)</h2>
+    <table>
+      <thead><tr><th>Módulo</th><th>Status</th><th>Testes</th><th>Detalhes</th></tr></thead>
+      <tbody>${coreValidationRows}</tbody>
+    </table>
   </div>
 
   <div class="panel">

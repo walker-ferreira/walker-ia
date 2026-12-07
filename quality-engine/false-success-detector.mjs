@@ -135,6 +135,54 @@ export function verifyFinalResponseClaim({ executionEnded, finalResponse }) {
   };
 }
 
+/**
+ * Validação de diagnóstico de subsistema - verifica se a declaração de "funcional"
+ * é respaldada por evidência real de testes executados.
+ */
+export function verifyDiagnosticClaim({ subsystemName, declaredStatus, evidence = null }) {
+  const issues = [];
+  
+  if (declaredStatus === 'funcional') {
+    // Para status "funcional", exige evidência de testes reais
+    if (!evidence) {
+      issues.push(`Subsistema "${subsystemName}" declarado como funcional mas sem objeto de evidência.`);
+    } else {
+      // Verifica se há testes e se passaram
+      const tests = evidence.tests;
+      if (!tests || !Array.isArray(tests) || tests.length === 0) {
+        issues.push(`Subsistema "${subsystemName}" funcional mas sem testes de validação executados.`);
+      } else {
+        const passedTests = tests.filter(t => t.verified === true).length;
+        if (passedTests === 0) {
+          issues.push(`Subsistema "${subsystemName}" funcional mas 0/${tests.length} testes passaram.`);
+        } else if (passedTests < tests.length) {
+          issues.push(`Subsistema "${subsystemName}" funcional mas apenas ${passedTests}/${tests.length} testes passaram.`);
+        }
+      }
+      
+      // Verifica se o campo verified está explicitamente true
+      if (evidence.verified !== true) {
+        issues.push(`Subsistema "${subsystemName}" funcional mas evidence.verified !== true.`);
+      }
+    }
+  } else if (declaredStatus === 'degradado') {
+    // Degradado é aceitável com evidência parcial
+    if (evidence?.tests) {
+      const passedTests = evidence.tests.filter(t => t.verified === true).length;
+      if (passedTests === 0 && evidence.tests.length > 0) {
+        issues.push(`Subsistema "${subsystemName}" degradado mas nenhum teste passou.`);
+      }
+    }
+  }
+  // falha, indisponível, não testado, não configurado não geram falso sucesso
+  
+  return {
+    verified: issues.length === 0,
+    falseSuccess: issues.length > 0 && declaredStatus === 'funcional',
+    issues
+  };
+}
+
 export function evaluateFalseSuccessBatch(checks = []) {
   const allIssues = [];
   for (const c of checks) {

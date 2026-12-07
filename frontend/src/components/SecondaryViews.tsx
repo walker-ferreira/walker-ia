@@ -1217,13 +1217,31 @@ export function MemoryView({ project }: { project: string }) {
 }
 
 // ============================================
-// Diagnostics View
+// Diagnostics View - Integrated Diagnostic Dashboard
 // ============================================
 export function DiagnosticsView() {
-  const [data, setData] = useState<Record<string, any>>({});
+  const [data, setData] = useState<any>(null);
+  const [history, setHistory] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const [runningValidation, setRunningValidation] = useState(false);
+  const [validationProgress, setValidationProgress] = useState<string>('');
+  const [lastRun, setLastRun] = useState<string>('');
 
-  const load = async () => {
+  // Load history from localStorage on mount
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('walker:diagnostics:history');
+      if (saved) setHistory(JSON.parse(saved));
+    } catch {}
+  }, []);
+
+  const saveHistory = useCallback((newEntry: any) => {
+    const updated = [newEntry, ...history.slice(0, 19)]; // Keep last 20
+    setHistory(updated);
+    try { localStorage.setItem('walker:diagnostics:history', JSON.stringify(updated)); } catch {}
+  }, [history]);
+
+  const load = useCallback(async () => {
     setLoading(true);
     const targets = {
       status: '/api/status',
@@ -1231,6 +1249,7 @@ export function DiagnosticsView() {
       resources: '/api/resources',
       multimodal: '/api/multimodal/status',
       studio: '/api/studio/capabilities',
+      diagnostics: '/api/diagnostics',
     };
     const res = await Promise.allSettled(Object.entries(targets).map(async ([k, url]) => [k, await api<any>(url)] as const));
     const out: Record<string, any> = {};
@@ -1240,33 +1259,300 @@ export function DiagnosticsView() {
     });
     setData(out);
     setLoading(false);
-  };
+  }, []);
 
-  useEffect(() => { void load(); }, []);
+  const runFullValidation = useCallback(async () => {
+    setRunningValidation(true);
+    setValidationProgress('Iniciando validação completa...');
+    
+    try {
+      // Call the full validation endpoint (will be implemented in backend)
+      const res = await api<any>('/api/diagnostics/full-validation', { 
+        method: 'POST',
+        body: JSON.stringify({})
+      });
+      
+      setValidationProgress('Validação concluída!');
+      setLastRun(new Date().toLocaleString('pt-BR'));
+      
+      // Save to history
+      saveHistory({
+        timestamp: new Date().toISOString(),
+        score: res?.score?.totalScore || 0,
+        status: res?.score?.totalScore >= 80 ? 'success' : res?.score?.totalScore >= 60 ? 'warning' : 'error',
+        details: res
+      });
+      
+      // Reload data
+      await load();
+    } catch (err) {
+      setValidationProgress(`Erro: ${err.message}`);
+      saveHistory({
+        timestamp: new Date().toISOString(),
+        score: 0,
+        status: 'error',
+        error: err.message
+      });
+    } finally {
+      setRunningValidation(false);
+      setTimeout(() => setValidationProgress(''), 3000);
+    }
+  }, [load, saveHistory]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const statusData = data?.status?.data;
+  const resources = data?.resources?.data?.snapshot;
+  const hardware = data?.hardware?.data;
+  const diagnostics = data?.diagnostics?.data;
+
+  const fmt = (v: unknown, suffix = '') => typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 10) / 10 + suffix : '—';
+  const bytes = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? (v / 1024 / 1024).toFixed(1) + ' MB' : '—';
+
+  const getStatusBadge = (status: string) => {
+    const badges: Record<string, string> = {
+      'funcional': 'badge-success',
+      'degradado': 'badge-warning',
+      'indisponível': 'badge-error',
+      'não configurado': 'badge-neutral',
+      'falha': 'badge-error',
+      'não testado': 'badge-neutral',
+    };
+    return badges[status] || 'badge-neutral';
+  };
 
   return (
     <div className="h-full w-full flex flex-col bg-bg-deep">
+      {/* Header */}
       <div className="flex items-center justify-between p-4 border-b border-border-default bg-bg-elevated shrink-0">
         <div>
-          <h2 className="font-bold text-text-primary">Diagnóstico do Sistema</h2>
-          <p className="text-xs text-text-muted">Verificação em tempo real dos subsistemas e hardware</p>
+          <h2 className="font-bold text-text-primary flex items-center gap-2">
+            <LayoutDashboard size={20} className="text-purple-400" />
+            Dashboard de Diagnóstico Integrado
+          </h2>
+          <p className="text-xs text-text-muted mt-1">Validação em tempo real dos subsistemas · Histórico de avaliações · Execução sob demanda</p>
         </div>
-        <button onClick={() => void load()} disabled={loading} className="btn-secondary btn-sm">
-          <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Reavaliar
-        </button>
+        <div className="flex items-center gap-2">
+          {lastRun && <span className="text-xs text-text-muted">Última execução: {lastRun}</span>}
+          <button 
+            onClick={() => void runFullValidation()} 
+            disabled={runningValidation || loading}
+            className="btn-primary flex items-center gap-2"
+          >
+            {runningValidation ? (
+              <>
+                <Loader2 size={14} className="animate-spin" />
+                Executando...
+              </>
+            ) : (
+              <>
+                <Play size={14} />
+                Executar Validação Completa
+              </>
+            )}
+          </button>
+        </div>
       </div>
-      <div className="flex-1 overflow-auto p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-        {Object.entries(data).map(([k, v]) => (
-          <div key={k} className="card p-4">
-            <div className="flex items-center justify-between mb-2">
-              <span className="font-semibold uppercase text-xs text-purple-300">{k}</span>
-              <span className={`badge ${v.ok ? 'badge-success' : 'badge-error'}`}>{v.ok ? 'OK' : 'Falha'}</span>
-            </div>
-            <pre className="text-xs text-text-muted font-mono whitespace-pre-wrap max-h-60 overflow-auto">
-              {v.ok ? JSON.stringify(v.data, null, 2) : v.error}
-            </pre>
+
+      {/* Validation Progress */}
+      {runningValidation && validationProgress && (
+        <div className="px-4 py-2 bg-purple-600/10 border-b border-purple-500/30 text-purple-300 text-sm flex items-center gap-2">
+          <Loader2 size={14} className="animate-spin" />
+          <span>{validationProgress}</span>
+        </div>
+      )}
+
+      {/* Content */}
+      <div className="flex-1 overflow-auto p-4">
+        {!data && !loading ? (
+          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim">
+            <Loader2 size={48} className="animate-spin text-purple-400" />
+            <p>Carregando diagnóstico...</p>
           </div>
-        ))}
+        ) : (
+          <>
+            {/* Score Summary Card */}
+            {diagnostics?.ok && diagnostics.data && (
+              <div className="card p-4 mb-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)' }}>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                    <div className="w-16 h-16 rounded-xl flex items-center justify-center text-2xl font-bold text-white" style={{ 
+                      background: diagnostics.data.coreValidation?.verified ? 'linear-gradient(135deg, #22c55e, #16a34a)' : 
+                                 diagnostics.data.counts?.funcional > 10 ? 'linear-gradient(135deg, #f59e0b, #d97706)' : 'linear-gradient(135deg, #ef4444, #dc2626)' 
+                    }}>
+                      {diagnostics.data.coreValidation?.verified ? '✓' : diagnostics.data.counts?.funcional > 10 ? '⚠' : '✗'}
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-text-primary">Diagnóstico do Sistema</h3>
+                      <p className="text-xs text-text-muted">
+                        {diagnostics.data.counts?.funcional || 0} funcionais · {diagnostics.data.counts?.degradado || 0} degradados · 
+                        {diagnostics.data.counts?.falha || 0} falhas · {diagnostics.data.counts?.indisponível || 0} indisponíveis
+                      </p>
+                    </div>
+                  </div>
+                  {diagnostics.data.coreValidation && (
+                    <div className="text-right">
+                      <div className="text-3xl font-bold text-purple-400">
+                        {diagnostics.data.coreValidation.verified ? 'VALIDADO' : 'PENDENTE'}
+                      </div>
+                      <div className="text-xs text-text-muted">Core Modules</div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Subsystems Matrix */}
+            {diagnostics?.ok && diagnostics.data?.subsystems && (
+              <div className="card p-4 mb-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)' }}>
+                <h3 className="font-semibold mb-3 text-text-primary flex items-center gap-2">
+                  <Server size={18} className="text-purple-400" /> Matriz de Subsistemas ({diagnostics.data.subsystems.length})
+                </h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm" style={{ borderCollapse: 'collapse' }}>
+                    <thead>
+                      <tr className="text-text-muted border-b border-border-default">
+                        <th className="text-left p-2">Subsistema</th>
+                        <th className="text-left p-2">Status</th>
+                        <th className="text-left p-2">Detalhe / Evidência</th>
+                        <th className="text-left p-2">Testes</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {diagnostics.data.subsystems.map((s: any, i: number) => (
+                        <tr key={i} className="border-b border-border-default/50 hover:bg-bg-elevated">
+                          <td className="p-2 font-mono text-text-primary">{s.name}</td>
+                          <td className="p-2">
+                            <span className={`badge ${getStatusBadge(s.status)}`}>{s.status}</span>
+                          </td>
+                          <td className="p-2 text-text-muted max-w-md truncate">{s.detail}</td>
+                          <td className="p-2">
+                            {s.evidence?.tests ? (
+                              <span className="text-xs font-mono">
+                                {s.evidence.tests.filter((t: any) => t.verified).length}/{s.evidence.tests.length}
+                                {s.evidence.verified && <span className="text-success ml-1">✓</span>}
+                              </span>
+                            ) : (
+                              <span className="text-xs text-text-dim">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* Core Validation Details */}
+            {diagnostics?.ok && diagnostics.data?.coreValidation && (
+              <div className="card p-4 mb-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)' }}>
+                <h3 className="font-semibold mb-3 text-text-primary flex items-center gap-2">
+                  <Shield size={18} className="text-purple-400" /> Validação de Módulos Core (Evidência Real)
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
+                  {Object.entries(diagnostics.data.coreValidation).map(([key, val]: [string, any]) => (
+                    <div key={key} className="p-3 rounded-lg" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-default)' }}>
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="font-medium text-text-primary capitalize">{key.replace(/([A-Z])/g, ' $1').trim()}</span>
+                        <span className={`badge ${val.verified ? 'badge-success' : 'badge-error'}`}>
+                          {val.verified ? 'Verificado' : 'Falhou'}
+                        </span>
+                      </div>
+                      {val.tests && val.tests.length > 0 && (
+                        <div className="space-y-1 text-xs">
+                          {val.tests.map((t: any, idx: number) => (
+                            <div key={idx} className="flex items-center justify-between text-text-muted">
+                              <span>{t.test}</span>
+                              <span className={t.verified ? 'text-success' : 'text-error'}>
+                                {t.verified ? '✓' : '✗'}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* System Resources */}
+            {resources && (
+              <div className="card p-4 mb-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)' }}>
+                <h3 className="font-semibold mb-3 text-text-primary flex items-center gap-2">
+                  <Cpu size={18} className="text-purple-400" /> Recursos do Sistema
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                  <div className="p-3 rounded-lg" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-default)' }}>
+                    <small className="text-text-muted block mb-1">CPU</small>
+                    <strong className="text-xl font-bold text-text-primary">{fmt(resources.cpu?.loadPct, '%')}</strong>
+                    <p className="text-text-muted text-sm">{resources.cpu?.model || 'Não informado'}</p>
+                  </div>
+                  <div className="p-3 rounded-lg" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-default)' }}>
+                    <small className="text-text-muted block mb-1">RAM</small>
+                    <strong className="text-xl font-bold text-text-primary">{fmt(resources.ram?.usedPct, '%')}</strong>
+                    <p className="text-text-muted text-sm">{fmt(resources.ram?.totalGB)} GB total</p>
+                  </div>
+                  <div className="p-3 rounded-lg" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-default)' }}>
+                    <small className="text-text-muted block mb-1">VRAM</small>
+                    <strong className="text-xl font-bold text-text-primary">{fmt(resources.vram?.vramMB ?? resources.gpu?.vramMB, ' MB')}</strong>
+                    <p className="text-text-muted text-sm">{resources.gpu?.name || 'Não informado'}</p>
+                  </div>
+                  <div className="p-3 rounded-lg" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-default)' }}>
+                    <small className="text-text-muted block mb-1">Temp. GPU</small>
+                    <strong className="text-xl font-bold text-text-primary">{fmt(resources.gpu?.temperature, ' °C')}</strong>
+                    <p className="text-text-muted text-sm">Sensor do hardware</p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Hardware Info */}
+            {hardware && (
+              <div className="card p-4 mb-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)' }}>
+                <h3 className="font-semibold mb-3 text-text-primary flex items-center gap-2">
+                  <Monitor size={18} className="text-purple-400" /> Hardware Detectado
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+                  <div><strong>CPU:</strong> {hardware.cpu?.model || hardware.cpuModel || 'N/D'} ({hardware.cpu?.threads || hardware.cpuThreads || 'N/D'} threads)</div>
+                  <div><strong>RAM Total:</strong> {hardware.totalRamGB || 'N/D'} GB</div>
+                  <div><strong>GPU:</strong> {hardware.gpu?.name || 'N/D'} ({hardware.gpu?.vramTotalMB || hardware.gpu?.vram || 'N/D'} MB VRAM)</div>
+                </div>
+              </div>
+            )}
+
+            {/* History */}
+            <div className="card p-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)' }}>
+              <h3 className="font-semibold mb-3 text-text-primary flex items-center gap-2">
+                <History size={18} className="text-purple-400" /> Histórico de Avaliações
+              </h3>
+              {history.length === 0 ? (
+                <p className="text-text-muted text-sm">Nenhuma avaliação executada ainda. Clique em "Executar Validação Completa" para iniciar.</p>
+              ) : (
+                <div className="space-y-2 max-h-60 overflow-auto">
+                  {history.map((h, i) => (
+                    <div key={i} className="p-3 rounded-lg flex items-center justify-between" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-default)' }}>
+                      <div className="flex items-center gap-3">
+                        <span className={`badge ${h.status === 'success' ? 'badge-success' : h.status === 'warning' ? 'badge-warning' : 'badge-error'}`}>
+                          {h.status === 'success' ? 'Sucesso' : h.status === 'warning' ? 'Atenção' : 'Falha'}
+                        </span>
+                        <div>
+                          <div className="font-mono text-sm text-text-primary">{new Date(h.timestamp).toLocaleString('pt-BR')}</div>
+                          <div className="text-xs text-text-muted">{h.error || `${Object.keys(h.details || {}).length} subsistemas verificados`}</div>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-xl font-bold text-purple-400">{h.score || 0}/100</div>
+                        <div className="text-xs text-text-muted">Pontuação</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

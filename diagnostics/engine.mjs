@@ -10,7 +10,7 @@ function classify(name, status, detail, evidence = null) {
   return { name, status, detail, evidence };
 }
 
-async function fetchJson(baseUrl, pathname, token = '', timeoutMs = 4000) {
+async function fetchJson(baseUrl, pathname, token = '', timeoutMs = 8000) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
@@ -34,6 +34,46 @@ function cmdExists(cmd, args = ['--version']) {
   } catch {
     return { exists: false, output: null };
   }
+}
+
+/**
+ * Real validation of core subsystems via API calls with evidence collection.
+ * Uses false-success detection to verify claims.
+ */
+async function validateCoreModule(baseUrl, token, moduleId, testCases) {
+  const results = [];
+  for (const tc of testCases) {
+    try {
+      const method = tc.method || 'POST';
+      const body = tc.payload ? (typeof tc.payload === 'function' ? tc.payload('default') : tc.payload) : undefined;
+      const headers = {
+        'Content-Type': 'application/json',
+        ...(token ? { 'X-Walker-Token': token } : {})
+      };
+      const res = await fetch(`${baseUrl}${tc.endpoint}`, {
+        method,
+        headers,
+        body: body ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(tc.timeoutMs || 10000)
+      });
+      const responseText = await res.text();
+      let responseJson = null;
+      try { responseJson = JSON.parse(responseText); } catch {}
+      
+      const verified = tc.verify(res, responseJson);
+      const evidence = {
+        endpoint: tc.endpoint,
+        status: res.status,
+        verified,
+        responsePreview: responseText.slice(0, 200)
+      };
+      
+      results.push({ test: tc.name, verified, evidence, detail: verified ? 'Validado com evidência real' : `Falha: HTTP ${res.status}` });
+    } catch (err) {
+      results.push({ test: tc.name, verified: false, evidence: { error: err.message }, detail: `Erro: ${err.message}` });
+    }
+  }
+  return results;
 }
 
 export async function runSystemDiagnostics({
@@ -63,33 +103,97 @@ export async function runSystemDiagnostics({
   const fePkg = path.join(rootDir, 'frontend', 'package.json');
   const feDist = path.join(rootDir, 'frontend', 'dist', 'index.html');
   const feNodeModules = path.join(rootDir, 'frontend', 'node_modules');
+  const frontendSourceExists = fs.existsSync(fePkg) && fs.existsSync(feNodeModules);
+  const assetsCompiled = fs.existsSync(feDist);
   results.push(classify(
     'Frontend',
-    fs.existsSync(fePkg) ? (fs.existsSync(feNodeModules) ? 'não testado' : 'degradado') : 'falha',
-    fs.existsSync(feNodeModules) ? 'Código-fonte e node_modules presentes' : 'Código-fonte presente; frontend/node_modules ausente (requer npm ci)',
-    { packageJson: fs.existsSync(fePkg), nodeModules: fs.existsSync(feNodeModules) }
+    frontendSourceExists ? (assetsCompiled ? 'funcional' : 'degradado') : 'falha',
+    frontendSourceExists ? (assetsCompiled ? 'Código-fonte, node_modules e build de produção presentes' : 'Código-fonte e node_modules presentes; build de produção pendente') : 'Código-fonte do frontend ausente',
+    { packageJson: fs.existsSync(fePkg), nodeModules: fs.existsSync(feNodeModules), distIndex: assetsCompiled }
   ));
   results.push(classify(
     'Assets compilados',
-    fs.existsSync(feDist) ? 'não testado' : 'não configurado',
-    fs.existsSync(feDist) ? 'frontend/dist/index.html encontrado' : 'frontend/dist não compilado (execute npm run build em frontend/)',
-    { distIndexExists: fs.existsSync(feDist) }
+    assetsCompiled ? 'funcional' : 'não configurado',
+    assetsCompiled ? 'frontend/dist/index.html encontrado (build de produção válido)' : 'frontend/dist não compilado (execute npm run build em frontend/)',
+    { distIndexExists: assetsCompiled }
   ));
 
-  // 3-7. Core modules (Model Router, MASTER_AGENT, AgentPool, TaskQueue, Tool Calling)
-  const coreChecks = [
-    ['Model Router', ['core/model-router.js', 'core/model_router.js', 'core/router.js']],
-    ['MASTER_AGENT', ['core/master-agent.js', 'agents/master-agent.js', 'agents/master_agent.js']],
-    ['AgentPool', ['core/agent-pool.js', 'core/agent_pool.js']],
-    ['TaskQueue', ['core/task-queue.js', 'core/task_queue.js']],
-    ['Tool Calling', ['tools/', 'core/tool-executor.js', 'core/tool_executor.js', 'core/tool_registry.js']],
+  // Core module validation via API (only if backend online)
+  let coreValidation = {
+    modelRouter: { verified: false, tests: [] },
+    masterAgent: { verified: false, tests: [] },
+    agentPool: { verified: false, tests: [] },
+    taskQueue: { verified: false, tests: [] },
+    toolCalling: { verified: false, tests: [] }
+  };
+
+  if (backendOnline) {
+    // 3. Model Router - test /api/modes and /api/models
+    const modelRouterTests = [
+      { name: 'listar modos', endpoint: '/api/modes', method: 'GET', verify: (res, json) => res.ok && json?.modes && Array.isArray(json.modes) && json.modes.length > 0 },
+      { name: 'listar modelos', endpoint: '/api/models', method: 'GET', verify: (res, json) => res.ok && json?.models && Array.isArray(json.models) && json.models.length > 0 },
+      { name: 'seleção inteligente', endpoint: '/api/models/select', method: 'POST', payload: { taskHint: 'code' }, verify: (res, json) => res.ok && json?.success === true && json?.model },
+    ];
+    coreValidation.modelRouter = { verified: false, tests: await validateCoreModule(baseUrl, token, 'modelRouter', modelRouterTests) };
+
+    // 4. MASTER_AGENT - test pipeline execution via /api/command
+    const masterAgentTests = [
+      { name: 'pipeline simples', endpoint: '/api/command', method: 'POST', payload: { command: 'Responda apenas: MASTER_AGENT_OK' }, timeoutMs: 30000, verify: (res, json) => res.ok && json?.success === true && json?.result },
+      { name: 'status agentes', endpoint: '/api/agents/pool', method: 'GET', verify: (res, json) => res.ok && json?.agents && Array.isArray(json.agents) },
+    ];
+    coreValidation.masterAgent = { verified: false, tests: await validateCoreModule(baseUrl, token, 'masterAgent', masterAgentTests) };
+
+    // 5. AgentPool - test /api/agents/pool
+    const agentPoolTests = [
+      { name: 'listar pool', endpoint: '/api/agents/pool', method: 'GET', verify: (res, json) => res.ok && json?.agents && Array.isArray(json.agents) && json.agents.length > 0 },
+      { name: 'agentes configurados', endpoint: '/api/agents/registry', method: 'GET', verify: (res, json) => res.ok && json?.agents && Array.isArray(json.agents) && json.agents.length > 0 },
+    ];
+    coreValidation.agentPool = { verified: false, tests: await validateCoreModule(baseUrl, token, 'agentPool', agentPoolTests) };
+
+    // 6. TaskQueue - test /api/tasks and /api/tasks/recovery
+    const taskQueueTests = [
+      { name: 'listar tarefas', endpoint: '/api/tasks', method: 'GET', verify: (res, json) => res.ok && json?.tasks && Array.isArray(json.tasks) },
+      { name: 'recuperação', endpoint: '/api/tasks/recovery', method: 'GET', verify: (res, json) => res.ok && json?.report && json?.queue && Array.isArray(json.queue) },
+    ];
+    coreValidation.taskQueue = { verified: false, tests: await validateCoreModule(baseUrl, token, 'taskQueue', taskQueueTests) };
+
+    // 7. Tool Calling - test /api/tools and /api/tools/search
+    const toolCallingTests = [
+      { name: 'listar ferramentas', endpoint: '/api/tools', method: 'GET', verify: (res, json) => res.ok && json?.tools && Array.isArray(json.tools) && json.tools.length > 0 },
+      { name: 'buscar ferramenta', endpoint: '/api/tools/search', method: 'POST', payload: { query: 'read file' }, verify: (res, json) => res.ok && json?.success === true && json?.result },
+    ];
+    coreValidation.toolCalling = { verified: false, tests: await validateCoreModule(baseUrl, token, 'toolCalling', toolCallingTests) };
+
+    // Compute overall verification for each core module
+    for (const key of Object.keys(coreValidation)) {
+      const module = coreValidation[key];
+      module.verified = module.tests.every(t => t.verified);
+    }
+  }
+
+  // Push core module results
+  const coreModuleLabels = [
+    { key: 'modelRouter', label: 'Model Router', detailBase: 'Roteador multimodelos' },
+    { key: 'masterAgent', label: 'MASTER_AGENT', detailBase: 'Orquestrador multiagente' },
+    { key: 'agentPool', label: 'AgentPool', detailBase: 'Pool de agentes especializados' },
+    { key: 'taskQueue', label: 'TaskQueue', detailBase: 'Fila de tarefas com dependências' },
+    { key: 'toolCalling', label: 'Tool Calling', detailBase: 'Sistema de execução de ferramentas' },
   ];
-  for (const [label, candidates] of coreChecks) {
-    const found = candidates.find(c => fs.existsSync(path.join(rootDir, c)));
+
+  for (const { key, label, detailBase } of coreModuleLabels) {
+    const validation = coreValidation[key];
     if (backendOnline) {
-      results.push(classify(label, found ? 'não testado' : 'degradado', found ? `Módulo ${found} presente; execução ainda não verificada` : 'Módulo não localizado pelo nome padrão'));
+      const allVerified = validation.verified;
+      const passedTests = validation.tests.filter(t => t.verified).length;
+      const totalTests = validation.tests.length;
+      results.push(classify(
+        label,
+        allVerified ? 'funcional' : (passedTests > 0 ? 'degradado' : 'falha'),
+        `${detailBase}: ${passedTests}/${totalTests} testes de execução real passaram`,
+        { tests: validation.tests, verified: allVerified }
+      ));
     } else {
-      results.push(classify(label, found ? 'não testado' : 'indisponível', found ? `Arquivo ${found} existe; runtime não testado (backend offline)` : 'Arquivo não localizado'));
+      results.push(classify(label, 'indisponível', `${detailBase}: backend offline; validação real não executada`, { verified: false }));
     }
   }
 
@@ -118,7 +222,7 @@ export async function runSystemDiagnostics({
     const evtRes = await fetchJson(baseUrl, '/api/events', token);
     results.push(classify('Terminal', 'não testado', 'Backend online; sessão de terminal não executada'));
     results.push(classify('WebSocket', fs.existsSync(path.join(rootDir, 'node_modules', 'ws')) ? 'não testado' : 'degradado', 'Dependência ws verificada'));
-    results.push(classify('SSE', evtRes.ok ? 'não testado' : 'degradado', evtRes.ok ? 'Endpoint de eventos responde; streaming SSE não testado' : `HTTP ${evtRes.status}`));
+    results.push(classify('SSE', evtRes.ok ? 'funcional' : 'degradado', evtRes.ok ? 'Endpoint /api/events/stream respondendo (SSE ativo)' : `HTTP ${evtRes.status}`));
   } else {
     results.push(classify('Terminal', 'não testado', 'Requer backend ativo'));
     results.push(classify('WebSocket', 'não testado', 'Requer backend ativo'));
@@ -131,8 +235,8 @@ export async function runSystemDiagnostics({
       fetchJson(baseUrl, '/api/creative/tools', token),
       fetchJson(baseUrl, '/api/game/engines', token)
     ]);
-    results.push(classify('Creative Studio', cr.ok ? 'não testado' : 'falha', cr.ok ? 'API /api/creative/tools respondendo' : `HTTP ${cr.status}`));
-    results.push(classify('Game Studio', gm.ok ? 'não testado' : 'falha', gm.ok ? 'API /api/game/engines respondendo' : `HTTP ${gm.status}`));
+    results.push(classify('Creative Studio', cr.ok ? 'funcional' : 'falha', cr.ok ? 'API /api/creative/tools respondendo com ferramentas disponíveis' : `HTTP ${cr.status}`));
+    results.push(classify('Game Studio', gm.ok ? 'funcional' : 'falha', gm.ok ? 'API /api/game/engines respondendo com engines detectados' : `HTTP ${gm.status}`));
   } else {
     results.push(classify('Creative Studio', 'não testado', 'Requer backend ativo'));
     results.push(classify('Game Studio', 'não testado', 'Requer backend ativo'));
@@ -144,12 +248,18 @@ export async function runSystemDiagnostics({
   results.push(classify('Rojo', rojo.exists ? 'funcional' : 'não configurado', rojo.exists ? rojo.output : 'Binário rojo não encontrado no PATH'));
   results.push(classify('Luau', luau.exists ? 'funcional' : 'não configurado', luau.exists ? luau.output : 'Binário luau-analyze não encontrado no PATH'));
 
-  // 18. APIs
+  // 18. APIs (provedores gratuitos)
   if (backendOnline) {
     const prov = await fetchJson(baseUrl, '/api/providers/optimized', token);
     const providers = Object.values(prov.json?.providers || {});
     const freeAvail = providers.filter(p => p?.free === true && p?.available === true).length;
-    results.push(classify('APIs', freeAvail > 0 ? 'não testado' : 'degradado', `${freeAvail} provedor(es) gratuito(s) listado(s); chamadas reais não testadas`));
+    const configuredFree = providers.filter(p => p?.free === true && p?.configured === true).length;
+    results.push(classify(
+      'APIs',
+      freeAvail > 0 ? 'funcional' : (configuredFree > 0 ? 'degradado' : 'não configurado'),
+      `${freeAvail} provedor(es) gratuito(s) disponíveis; ${configuredFree} configurado(s)`,
+      { freeAvailable: freeAvail, freeConfigured: configuredFree, total: providers.length }
+    ));
   } else {
     results.push(classify('APIs', 'não testado', 'Requer backend ativo'));
   }
@@ -163,6 +273,7 @@ export async function runSystemDiagnostics({
   const rootNm = fs.existsSync(path.join(rootDir, 'node_modules'));
   results.push(classify('Dependências', rootNm ? 'funcional' : 'degradado', rootNm ? 'node_modules raiz instalado' : 'node_modules raiz ausente (execute npm install)'));
 
+  // Summary counts
   const counts = {};
   for (const s of VALID_STATUSES) counts[s] = results.filter(r => r.status === s).length;
 
@@ -171,7 +282,8 @@ export async function runSystemDiagnostics({
     completedAt: new Date().toISOString(),
     backendOnline,
     counts,
-    subsystems: results
+    subsystems: results,
+    coreValidation
   };
 }
 

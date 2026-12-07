@@ -36,7 +36,8 @@ const score = computeEvidenceScore({
   performanceSnapshot: {
     apiLatencyMs: performance.apiLatencyMs,
     systemRamUsedPct: performance.host?.systemRamUsedPct
-  }
+  },
+  diagnostics
 });
 
 const out = generateConsolidatedReports({

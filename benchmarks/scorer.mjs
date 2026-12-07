@@ -36,19 +36,49 @@ const CATEGORY_MAP = {
 };
 
 /**
+ * Mapeamento de subsistemas do diagnóstico para categorias de pontuação
+ */
+const DIAGNOSTIC_CATEGORY_MAP = {
+  'Model Router': 'inteligencia',
+  'MASTER_AGENT': 'autonomia',
+  'AgentPool': 'multiagentes',
+  'TaskQueue': 'autonomia',
+  'Tool Calling': 'ferramentas',
+  'Memória': 'memoria',
+  'Permissões': 'seguranca',
+  'Creative Studio': 'ferramentas',
+  'Game Studio': 'programacao',
+  'APIs': 'inteligencia',
+  'SSE': 'estabilidade',
+  'WebSocket': 'estabilidade',
+  'Terminal': 'ferramentas',
+  'Backend': 'estabilidade',
+  'Frontend': 'programacao',
+  'Assets compilados': 'programacao',
+  'Dependências': 'estabilidade',
+  'Hardware': 'desempenho',
+  'Rojo': 'programacao',
+  'Luau': 'programacao',
+  'GitHub': 'ferramentas'
+};
+
+/**
  * Calcula pontuacao objetiva de 0 a 100 baseada exclusivamente em evidencias reais.
+ * Incorpora resultados de benchmarks, auditoria, diagnóstico de subsistemas e performance.
  */
 export function computeEvidenceScore({
   benchmarkResults = [],
   auditSummary = null,
   falseSuccessSummary = null,
-  performanceSnapshot = null
+  performanceSnapshot = null,
+  diagnostics = null
 } = {}) {
   const buckets = {};
   for (const k of Object.keys(SCORE_WEIGHTS)) {
     buckets[k] = { earned: 0, max: SCORE_WEIGHTS[k], passed: 0, total: 0, evidenceNotes: [] };
   }
 
+  // 1. Benchmarks - pontuação proporcional por categoria
   for (const r of benchmarkResults) {
     const cat = CATEGORY_MAP[r.id];
     if (!cat) continue;
@@ -60,18 +90,50 @@ export function computeEvidenceScore({
     }
   }
 
-  // Pontuação proporcional para categorias avaliadas por benchmark
-  for (const cat of ['inteligencia', 'planejamento', 'autonomia', 'programacao', 'multiagentes', 'ferramentas', 'memoria']) {
+  // 2. Diagnóstico de subsistemas - integra validação real de cada módulo
+  if (diagnostics?.subsystems) {
+    for (const sub of diagnostics.subsystems) {
+      const cat = DIAGNOSTIC_CATEGORY_MAP[sub.name];
+      if (!cat) continue;
+      
+      // Considera o status do diagnóstico
+      const status = sub.status;
+      const hasEvidence = sub.evidence && typeof sub.evidence === 'object';
+      const verified = hasEvidence ? sub.evidence.verified === true : false;
+      const testDetails = hasEvidence ? sub.evidence.tests : null;
+      
+      buckets[cat].total += 1;
+      if (status === 'funcional' && verified) {
+        buckets[cat].passed += 1;
+        buckets[cat].evidenceNotes.push(`${sub.name}: validado com ${testDetails?.filter(t => t.verified).length || 0}/${testDetails?.length || 0} testes reais`);
+      } else if (status === 'funcional' && !verified) {
+        // Funcional por resposta HTTP mas sem evidência profunda
+        buckets[cat].passed += 0.5;
+        buckets[cat].evidenceNotes.push(`${sub.name}: endpoint responde mas validação completa pendente`);
+      } else if (status === 'degradado') {
+        buckets[cat].passed += 0.3;
+        buckets[cat].evidenceNotes.push(`${sub.name}: degradado (${sub.detail})`);
+      } else if (status === 'falha' || status === 'indisponível') {
+        buckets[cat].evidenceNotes.push(`${sub.name}: ${status} (${sub.detail})`);
+      } else if (status === 'não testado' || status === 'não configurado') {
+        buckets[cat].evidenceNotes.push(`${sub.name}: ${status}`);
+      }
+    }
+  }
+
+  // Pontuação proporcional para categorias avaliadas por benchmark + diagnóstico
+  const benchmarkCategories = ['inteligencia', 'planejamento', 'autonomia', 'programacao', 'multiagentes', 'ferramentas', 'memoria'];
+  for (const cat of benchmarkCategories) {
     const b = buckets[cat];
     if (b.total > 0) {
       b.earned = Math.round((b.passed / b.total) * b.max * 10) / 10;
     } else {
       b.earned = 0;
-      b.evidenceNotes.push('Não testado em execução real');
+      b.evidenceNotes.push('Não testado em execução real nem diagnóstico');
     }
   }
 
-  // Segurança (10 pts): combina auditoria estática + benchmark de revisão
+  // Segurança (10 pts): combina auditoria estática + benchmark de revisão + diagnóstico de permissões
   if (auditSummary) {
     const penalty = (auditSummary.critical || 0) * 4 + (auditSummary.high || 0) * 2 + (auditSummary.medium || 0) * 0.5;
     buckets.seguranca.earned = Math.max(0, Math.round((buckets.seguranca.max - penalty) * 10) / 10);
@@ -79,7 +141,7 @@ export function computeEvidenceScore({
     buckets.seguranca.earned = 0;
   }
 
-  // Estabilidade (10 pts): combina benchmarks de estabilidade + penalidade por falsos sucessos
+  // Estabilidade (10 pts): combina benchmarks de estabilidade + penalidade por falsos sucessos + diagnóstico de backend/SSE
   const stab = buckets.estabilidade;
   if (stab.total > 0) {
     let base = (stab.passed / stab.total) * stab.max;

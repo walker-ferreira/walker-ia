@@ -1,93 +1,123 @@
 {
-  "generatedAt": "2026-12-07T04:01:55.561Z",
+  "generatedAt": "2026-12-07T05:37:46.531Z",
   "version": "V10.2",
-  "deltaScore": 10,
+  "deltaScore": 0,
   "score": {
-    "totalScore": 98,
+    "totalScore": 16.3,
     "maxScore": 100,
     "categories": {
       "inteligencia": {
-        "earned": 15,
+        "earned": 0,
         "max": 15,
-        "passed": 5,
-        "total": 5,
-        "evidenceNotes": []
+        "passed": 0,
+        "total": 7,
+        "evidenceNotes": [
+          "Model Router: indisponível (Roteador multimodelos: backend offline; validação real não executada)",
+          "APIs: não testado"
+        ]
       },
       "planejamento": {
-        "earned": 10,
+        "earned": 0,
         "max": 10,
-        "passed": 2,
+        "passed": 0,
         "total": 2,
         "evidenceNotes": []
       },
       "autonomia": {
-        "earned": 10,
+        "earned": 0,
         "max": 10,
-        "passed": 1,
-        "total": 1,
-        "evidenceNotes": []
+        "passed": 0,
+        "total": 3,
+        "evidenceNotes": [
+          "MASTER_AGENT: indisponível (Orquestrador multiagente: backend offline; validação real não executada)",
+          "TaskQueue: indisponível (Fila de tarefas com dependências: backend offline; validação real não executada)"
+        ]
       },
       "programacao": {
-        "earned": 15,
+        "earned": 1.5,
         "max": 15,
-        "passed": 5,
-        "total": 5,
-        "evidenceNotes": []
+        "passed": 1,
+        "total": 10,
+        "evidenceNotes": [
+          "Frontend: endpoint responde mas validação completa pendente",
+          "Assets compilados: endpoint responde mas validação completa pendente",
+          "Game Studio: não testado",
+          "Rojo: não configurado",
+          "Luau: não configurado"
+        ]
       },
       "multiagentes": {
-        "earned": 10,
+        "earned": 0,
         "max": 10,
-        "passed": 1,
-        "total": 1,
-        "evidenceNotes": []
+        "passed": 0,
+        "total": 2,
+        "evidenceNotes": [
+          "AgentPool: indisponível (Pool de agentes especializados: backend offline; validação real não executada)"
+        ]
       },
       "ferramentas": {
-        "earned": 10,
+        "earned": 0,
         "max": 10,
-        "passed": 3,
-        "total": 3,
-        "evidenceNotes": []
+        "passed": 0,
+        "total": 7,
+        "evidenceNotes": [
+          "Tool Calling: indisponível (Sistema de execução de ferramentas: backend offline; validação real não executada)",
+          "GitHub: não testado",
+          "Terminal: não testado",
+          "Creative Studio: não testado"
+        ]
       },
       "seguranca": {
         "earned": 10,
         "max": 10,
-        "passed": 1,
-        "total": 1,
-        "evidenceNotes": []
+        "passed": 0,
+        "total": 2,
+        "evidenceNotes": [
+          "Permissões: não testado"
+        ]
       },
       "estabilidade": {
-        "earned": 10,
+        "earned": 0.8,
         "max": 10,
-        "passed": 2,
-        "total": 2,
-        "evidenceNotes": []
+        "passed": 0.5,
+        "total": 6,
+        "evidenceNotes": [
+          "Backend: falha (HTTP 401)",
+          "WebSocket: não testado",
+          "SSE: não testado",
+          "Dependências: endpoint responde mas validação completa pendente"
+        ]
       },
       "memoria": {
-        "earned": 5,
-        "max": 5,
-        "passed": 1,
-        "total": 1,
-        "evidenceNotes": []
-      },
-      "desempenho": {
-        "earned": 3,
+        "earned": 0,
         "max": 5,
         "passed": 0,
-        "total": 0,
-        "evidenceNotes": []
+        "total": 2,
+        "evidenceNotes": [
+          "Memória: não testado"
+        ]
+      },
+      "desempenho": {
+        "earned": 4,
+        "max": 5,
+        "passed": 0.5,
+        "total": 1,
+        "evidenceNotes": [
+          "Hardware: endpoint responde mas validação completa pendente"
+        ]
       }
     }
   },
   "audit": {
-    "startedAt": "2026-12-07T04:01:18.917Z",
-    "completedAt": "2026-12-07T04:01:31.456Z",
+    "startedAt": "2026-12-07T05:37:25.144Z",
+    "completedAt": "2026-12-07T05:37:43.768Z",
     "rootDir": "C:\\Users\\IZAEL SOUZA\\.gemini\\antigravity\\scratch\\nexus-ai",
     "summary": {
       "critical": 0,
       "high": 0,
       "medium": 0,
-      "low": 66,
-      "total": 66,
+      "low": 70,
+      "total": 70,
       "filesScanned": 186
     },
     "findings": [
@@ -422,6 +452,14 @@
       {
         "severity": "low",
         "category": "swallowed-error",
+        "file": "diagnostics/engine.mjs",
+        "line": 61,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
         "file": "frontend/src/api.ts",
         "line": 11,
         "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
@@ -550,6 +588,22 @@
       {
         "severity": "low",
         "category": "swallowed-error",
+        "file": "frontend/src/components/SecondaryViews.tsx",
+        "line": 1235,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
+        "file": "frontend/src/components/SecondaryViews.tsx",
+        "line": 1241,
+        "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
+        "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
+      },
+      {
+        "severity": "low",
+        "category": "swallowed-error",
         "file": "frontend/src/components/Sidebar.tsx",
         "line": 226,
         "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
@@ -591,7 +645,7 @@
         "severity": "low",
         "category": "swallowed-error",
         "file": "reports/generator.mjs",
-        "line": 33,
+        "line": 38,
         "cause": "Bloco catch vazio suprimindo falhas silenciosamente.",
         "suggestion": "Registrar o erro ou propagar estado de falha explícito para a UI/logs."
       },
@@ -614,6 +668,14 @@
       {
         "severity": "low",
         "category": "duplicate-code",
+        "file": "scripts/diagnostics/run-full-validation.mjs",
+        "line": 29,
+        "cause": "Bloco semelhante encontrado também em control_center/server.js:1525.",
+        "suggestion": "Extrair utilitário compartilhado para reduzir duplicação."
+      },
+      {
+        "severity": "low",
+        "category": "duplicate-code",
         "file": "test_views.mjs",
         "line": 5,
         "cause": "Bloco semelhante encontrado também em check_errors.mjs:5.",
@@ -622,83 +684,94 @@
     ]
   },
   "diagnostics": {
-    "startedAt": "2026-12-07T04:01:31.458Z",
-    "completedAt": "2026-12-07T04:01:35.461Z",
-    "backendOnline": true,
+    "startedAt": "2026-12-07T05:37:43.769Z",
+    "completedAt": "2026-12-07T05:37:43.993Z",
+    "backendOnline": false,
     "counts": {
-      "funcional": 5,
+      "funcional": 4,
       "degradado": 0,
-      "indisponível": 0,
+      "indisponível": 5,
       "não configurado": 2,
-      "falha": 0,
-      "não testado": 14
+      "falha": 1,
+      "não testado": 9
     },
     "subsystems": [
       {
         "name": "Backend",
-        "status": "funcional",
-        "detail": "Respondendo em http://127.0.0.1:3750",
+        "status": "falha",
+        "detail": "HTTP 401",
         "evidence": {
-          "version": "N/D"
+          "serverFileExists": true
         }
       },
       {
         "name": "Frontend",
-        "status": "não testado",
-        "detail": "Código-fonte e node_modules presentes",
+        "status": "funcional",
+        "detail": "Código-fonte, node_modules e build de produção presentes",
         "evidence": {
           "packageJson": true,
-          "nodeModules": true
+          "nodeModules": true,
+          "distIndex": true
         }
       },
       {
         "name": "Assets compilados",
-        "status": "não testado",
-        "detail": "frontend/dist/index.html encontrado",
+        "status": "funcional",
+        "detail": "frontend/dist/index.html encontrado (build de produção válido)",
         "evidence": {
           "distIndexExists": true
         }
       },
       {
         "name": "Model Router",
-        "status": "não testado",
-        "detail": "Módulo core/model_router.js presente; execução ainda não verificada",
-        "evidence": null
+        "status": "indisponível",
+        "detail": "Roteador multimodelos: backend offline; validação real não executada",
+        "evidence": {
+          "verified": false
+        }
       },
       {
         "name": "MASTER_AGENT",
-        "status": "não testado",
-        "detail": "Módulo agents/master_agent.js presente; execução ainda não verificada",
-        "evidence": null
+        "status": "indisponível",
+        "detail": "Orquestrador multiagente: backend offline; validação real não executada",
+        "evidence": {
+          "verified": false
+        }
       },
       {
         "name": "AgentPool",
-        "status": "não testado",
-        "detail": "Módulo core/agent_pool.js presente; execução ainda não verificada",
-        "evidence": null
+        "status": "indisponível",
+        "detail": "Pool de agentes especializados: backend offline; validação real não executada",
+        "evidence": {
+          "verified": false
+        }
       },
       {
         "name": "TaskQueue",
-        "status": "não testado",
-        "detail": "Módulo core/task_queue.js presente; execução ainda não verificada",
-        "evidence": null
+        "status": "indisponível",
+        "detail": "Fila de tarefas com dependências: backend offline; validação real não executada",
+        "evidence": {
+          "verified": false
+        }
       },
       {
         "name": "Tool Calling",
-        "status": "não testado",
-        "detail": "Módulo tools/ presente; execução ainda não verificada",
-        "evidence": null
+        "status": "indisponível",
+        "detail": "Sistema de execução de ferramentas: backend offline; validação real não executada",
+        "evidence": {
+          "verified": false
+        }
       },
       {
         "name": "Memória",
-        "status": "funcional",
-        "detail": "Endpoint /api/shared-memory operacional",
+        "status": "não testado",
+        "detail": "Requer backend ativo para testar /api/shared-memory",
         "evidence": null
       },
       {
         "name": "Permissões",
-        "status": "funcional",
-        "detail": "Sistema de autorização respondendo",
+        "status": "não testado",
+        "detail": "Requer backend ativo",
         "evidence": null
       },
       {
@@ -710,31 +783,31 @@
       {
         "name": "Terminal",
         "status": "não testado",
-        "detail": "Backend online; sessão de terminal não executada",
+        "detail": "Requer backend ativo",
         "evidence": null
       },
       {
         "name": "WebSocket",
         "status": "não testado",
-        "detail": "Dependência ws verificada",
+        "detail": "Requer backend ativo",
         "evidence": null
       },
       {
         "name": "SSE",
         "status": "não testado",
-        "detail": "Endpoint de eventos responde; streaming SSE não testado",
+        "detail": "Requer backend ativo",
         "evidence": null
       },
       {
         "name": "Creative Studio",
         "status": "não testado",
-        "detail": "API /api/creative/tools respondendo",
+        "detail": "Requer backend ativo",
         "evidence": null
       },
       {
         "name": "Game Studio",
         "status": "não testado",
-        "detail": "API /api/game/engines respondendo",
+        "detail": "Requer backend ativo",
         "evidence": null
       },
       {
@@ -752,7 +825,7 @@
       {
         "name": "APIs",
         "status": "não testado",
-        "detail": "1 provedor(es) gratuito(s) listado(s); chamadas reais não testadas",
+        "detail": "Requer backend ativo",
         "evidence": null
       },
       {
@@ -770,82 +843,34 @@
         "detail": "node_modules raiz instalado",
         "evidence": null
       }
-    ]
+    ],
+    "coreValidation": {
+      "modelRouter": {
+        "verified": false,
+        "tests": []
+      },
+      "masterAgent": {
+        "verified": false,
+        "tests": []
+      },
+      "agentPool": {
+        "verified": false,
+        "tests": []
+      },
+      "taskQueue": {
+        "verified": false,
+        "tests": []
+      },
+      "toolCalling": {
+        "verified": false,
+        "tests": []
+      }
+    }
   },
   "providers": {
-    "ok": true,
-    "executedLive": false,
-    "skippedPaid": [
-      "openai",
-      "gemini",
-      "anthropic",
-      "deepseek",
-      "glm",
-      "custom"
-    ],
-    "reason": "Catálogo consultado. Chamadas ao vivo não executadas: validar contrato do endpoint, gratuidade efetiva e retorno por provedor antes de enviar prompts.",
-    "providers": [
-      {
-        "id": "groq",
-        "label": "Groq",
-        "configured": false,
-        "listedAvailable": false,
-        "checks": [],
-        "consecutiveFailures": null,
-        "avgLatencyMs": null,
-        "status": "não configurado"
-      },
-      {
-        "id": "openrouter",
-        "label": "OpenRouter",
-        "configured": false,
-        "listedAvailable": false,
-        "checks": [],
-        "consecutiveFailures": null,
-        "avgLatencyMs": null,
-        "status": "não configurado"
-      },
-      {
-        "id": "freellm",
-        "label": "FreeLLM (APIsFreeLLM)",
-        "configured": true,
-        "listedAvailable": true,
-        "checks": [],
-        "consecutiveFailures": null,
-        "avgLatencyMs": null,
-        "status": "não testado"
-      },
-      {
-        "id": "ollama",
-        "label": "Ollama (local)",
-        "configured": true,
-        "listedAvailable": false,
-        "checks": [],
-        "consecutiveFailures": null,
-        "avgLatencyMs": null,
-        "status": "não testado"
-      },
-      {
-        "id": "cerebras",
-        "label": "Cerebras (free tier)",
-        "configured": false,
-        "listedAvailable": false,
-        "checks": [],
-        "consecutiveFailures": null,
-        "avgLatencyMs": null,
-        "status": "não configurado"
-      },
-      {
-        "id": "nvidia",
-        "label": "NVIDIA NIM (free tier)",
-        "configured": false,
-        "listedAvailable": false,
-        "checks": [],
-        "consecutiveFailures": null,
-        "avgLatencyMs": null,
-        "status": "não configurado"
-      }
-    ]
+    "ok": false,
+    "error": "HTTP 401 ao consultar /api/providers/optimized",
+    "providers": []
   },
   "benchmarks": {
     "ok": true,
@@ -855,262 +880,262 @@
       {
         "id": "simple_chat",
         "label": "Conversação simples",
-        "status": "sucesso",
-        "verified": true,
+        "status": "falha",
+        "verified": false,
         "falseSuccess": false,
-        "latencyMs": 2614,
-        "detail": "Resposta válida recebida"
+        "latencyMs": 14,
+        "detail": "HTTP 401: {\"error\":\"Não autorizado. Envie o token local no header X-Walker-Token.\"}"
       },
       {
         "id": "context_comprehension",
         "label": "Compreensão contextual",
-        "status": "sucesso",
-        "verified": true,
+        "status": "falha",
+        "verified": false,
         "falseSuccess": false,
-        "latencyMs": 2064,
-        "detail": "Resposta válida recebida"
+        "latencyMs": 7,
+        "detail": "HTTP 401: {\"error\":\"Não autorizado. Envie o token local no header X-Walker-Token.\"}"
       },
       {
         "id": "long_prompt",
         "label": "Prompts extensos",
-        "status": "sucesso",
-        "verified": true,
+        "status": "falha",
+        "verified": false,
         "falseSuccess": false,
-        "latencyMs": 3494,
-        "detail": "Resposta válida recebida"
+        "latencyMs": 10,
+        "detail": "HTTP 401: {\"error\":\"Não autorizado. Envie o token local no header X-Walker-Token.\"}"
       },
       {
         "id": "multi_objective",
         "label": "Múltiplos objetivos",
-        "status": "sucesso",
-        "verified": true,
+        "status": "falha",
+        "verified": false,
         "falseSuccess": false,
-        "latencyMs": 10,
-        "detail": "Plano gerado com tarefas"
+        "latencyMs": 9,
+        "detail": "HTTP 401: {\"error\":\"Não autorizado. Envie o token local no header X-Walker-Token.\"}"
       },
       {
         "id": "constraints",
         "label": "Restrições",
-        "status": "sucesso",
-        "verified": true,
+        "status": "falha",
+        "verified": false,
         "falseSuccess": false,
-        "latencyMs": 3055,
-        "detail": "Resposta válida recebida"
+        "latencyMs": 2,
+        "detail": "HTTP 401: {\"error\":\"Não autorizado. Envie o token local no header X-Walker-Token.\"}"
       },
       {
         "id": "negative_instructions",
         "label": "Instruções negativas",
-        "status": "sucesso",
-        "verified": true,
+        "status": "falha",
+        "verified": false,
         "falseSuccess": false,
-        "latencyMs": 3526,
-        "detail": "Resposta válida recebida"
+        "latencyMs": 2,
+        "detail": "HTTP 401: {\"error\":\"Não autorizado. Envie o token local no header X-Walker-Token.\"}"
       },
       {
         "id": "planning",
         "label": "Planejamento",
-        "status": "sucesso",
-        "verified": true,
+        "status": "falha",
+        "verified": false,
         "falseSuccess": false,
-        "latencyMs": 8,
-        "detail": "Plano gerado com tarefas"
+        "latencyMs": 1,
+        "detail": "HTTP 401: {\"error\":\"Não autorizado. Envie o token local no header X-Walker-Token.\"}"
       },
       {
         "id": "tool_selection",
         "label": "Seleção de ferramentas",
-        "status": "sucesso",
-        "verified": true,
+        "status": "falha",
+        "verified": false,
         "falseSuccess": false,
-        "latencyMs": 200,
-        "detail": "Ferramentas encontradas"
+        "latencyMs": 1,
+        "detail": "HTTP 401: {\"error\":\"Não autorizado. Envie o token local no header X-Walker-Token.\"}"
       },
       {
         "id": "file_creation",
         "label": "Criação de arquivos",
-        "status": "sucesso",
-        "verified": true,
+        "status": "falha",
+        "verified": false,
         "falseSuccess": false,
-        "latencyMs": 7,
-        "detail": "Arquivo criado e verificado em disco"
+        "latencyMs": 1,
+        "detail": "HTTP 401: {\"error\":\"Não autorizado. Envie o token local no header X-Walker-Token.\"}"
       },
       {
         "id": "code_editing",
         "label": "Edição de código",
-        "status": "sucesso",
-        "verified": true,
+        "status": "falha",
+        "verified": false,
         "falseSuccess": false,
-        "latencyMs": 9,
-        "detail": "Arquivo criado e verificado em disco"
+        "latencyMs": 1,
+        "detail": "HTTP 401: {\"error\":\"Não autorizado. Envie o token local no header X-Walker-Token.\"}"
       },
       {
         "id": "web_dev",
         "label": "Desenvolvimento web",
-        "status": "sucesso",
-        "verified": true,
+        "status": "falha",
+        "verified": false,
         "falseSuccess": false,
-        "latencyMs": 9,
-        "detail": "Arquivo criado e verificado em disco"
+        "latencyMs": 1,
+        "detail": "HTTP 401: {\"error\":\"Não autorizado. Envie o token local no header X-Walker-Token.\"}"
       },
       {
         "id": "api_creation",
         "label": "Criação de APIs",
-        "status": "sucesso",
-        "verified": true,
+        "status": "falha",
+        "verified": false,
         "falseSuccess": false,
-        "latencyMs": 9,
-        "detail": "Arquivo criado e verificado em disco"
+        "latencyMs": 1,
+        "detail": "HTTP 401: {\"error\":\"Não autorizado. Envie o token local no header X-Walker-Token.\"}"
       },
       {
         "id": "luau_programming",
         "label": "Programação Luau",
-        "status": "sucesso",
-        "verified": true,
+        "status": "falha",
+        "verified": false,
         "falseSuccess": false,
-        "latencyMs": 6,
-        "detail": "Código Luau gerado"
+        "latencyMs": 1,
+        "detail": "HTTP 401: {\"error\":\"Não autorizado. Envie o token local no header X-Walker-Token.\"}"
       },
       {
         "id": "modeling_3d",
         "label": "Modelagem 3D",
-        "status": "sucesso",
-        "verified": true,
+        "status": "falha",
+        "verified": false,
         "falseSuccess": false,
-        "latencyMs": 13,
-        "detail": "Modelo 3D gerado e verificado"
+        "latencyMs": 1,
+        "detail": "HTTP 401: {\"error\":\"Não autorizado. Envie o token local no header X-Walker-Token.\"}"
       },
       {
         "id": "test_execution",
         "label": "Execução de testes",
-        "status": "sucesso",
-        "verified": true,
+        "status": "falha",
+        "verified": false,
         "falseSuccess": false,
-        "latencyMs": 79,
-        "detail": "Validação executada"
+        "latencyMs": 1,
+        "detail": "HTTP 401: {\"error\":\"Não autorizado. Envie o token local no header X-Walker-Token.\"}"
       },
       {
         "id": "bug_fixing",
         "label": "Correção de bugs",
-        "status": "sucesso",
-        "verified": true,
+        "status": "falha",
+        "verified": false,
         "falseSuccess": false,
-        "latencyMs": 3344,
-        "detail": "Resposta válida recebida"
+        "latencyMs": 1,
+        "detail": "HTTP 401: {\"error\":\"Não autorizado. Envie o token local no header X-Walker-Token.\"}"
       },
       {
         "id": "independent_review",
         "label": "Revisão independente",
-        "status": "sucesso",
-        "verified": true,
+        "status": "falha",
+        "verified": false,
         "falseSuccess": false,
-        "latencyMs": 11,
-        "detail": "Endpoint respondendo"
+        "latencyMs": 1,
+        "detail": "HTTP 401: {\"error\":\"Não autorizado. Envie o token local no header X-Walker-Token.\"}"
       },
       {
         "id": "multi_agent",
         "label": "Sistema multiagente",
-        "status": "sucesso",
-        "verified": true,
+        "status": "falha",
+        "verified": false,
         "falseSuccess": false,
-        "latencyMs": 3,
-        "detail": "Endpoint respondendo"
+        "latencyMs": 1,
+        "detail": "HTTP 401: {\"error\":\"Não autorizado. Envie o token local no header X-Walker-Token.\"}"
       },
       {
         "id": "persistent_memory",
         "label": "Memória persistente",
-        "status": "sucesso",
-        "verified": true,
+        "status": "falha",
+        "verified": false,
         "falseSuccess": false,
-        "latencyMs": 3,
-        "detail": "Endpoint respondendo"
+        "latencyMs": 1,
+        "detail": "HTTP 401: {\"error\":\"Não autorizado. Envie o token local no header X-Walker-Token.\"}"
       },
       {
         "id": "failure_recovery",
         "label": "Recuperação após falhas",
-        "status": "sucesso",
-        "verified": true,
+        "status": "falha",
+        "verified": false,
         "falseSuccess": false,
-        "latencyMs": 4,
-        "detail": "Endpoint respondendo"
+        "latencyMs": 1,
+        "detail": "HTTP 401: {\"error\":\"Não autorizado. Envie o token local no header X-Walker-Token.\"}"
       },
       {
         "id": "cancellation",
         "label": "Cancelamento",
-        "status": "sucesso",
-        "verified": true,
+        "status": "falha",
+        "verified": false,
         "falseSuccess": false,
-        "latencyMs": 5,
-        "detail": "Cancelamento processado"
+        "latencyMs": 1,
+        "detail": "HTTP 401: {\"error\":\"Não autorizado. Envie o token local no header X-Walker-Token.\"}"
       }
     ],
     "summary": {
       "total": 21,
-      "passed": 21,
+      "passed": 0,
       "falseSuccessCount": 0
     },
     "score": {
-      "totalScore": 85,
+      "totalScore": 0,
       "maxScore": 100,
       "categories": {
         "inteligencia": {
-          "earned": 15,
+          "earned": 0,
           "max": 15,
-          "passed": 5,
+          "passed": 0,
           "total": 5,
           "evidenceNotes": []
         },
         "planejamento": {
-          "earned": 10,
+          "earned": 0,
           "max": 10,
-          "passed": 2,
+          "passed": 0,
           "total": 2,
           "evidenceNotes": []
         },
         "autonomia": {
-          "earned": 10,
+          "earned": 0,
           "max": 10,
-          "passed": 1,
+          "passed": 0,
           "total": 1,
           "evidenceNotes": []
         },
         "programacao": {
-          "earned": 15,
+          "earned": 0,
           "max": 15,
-          "passed": 5,
+          "passed": 0,
           "total": 5,
           "evidenceNotes": []
         },
         "multiagentes": {
-          "earned": 10,
+          "earned": 0,
           "max": 10,
-          "passed": 1,
+          "passed": 0,
           "total": 1,
           "evidenceNotes": []
         },
         "ferramentas": {
-          "earned": 10,
+          "earned": 0,
           "max": 10,
-          "passed": 3,
+          "passed": 0,
           "total": 3,
           "evidenceNotes": []
         },
         "seguranca": {
           "earned": 0,
           "max": 10,
-          "passed": 1,
+          "passed": 0,
           "total": 1,
           "evidenceNotes": []
         },
         "estabilidade": {
-          "earned": 10,
+          "earned": 0,
           "max": 10,
-          "passed": 2,
+          "passed": 0,
           "total": 2,
           "evidenceNotes": []
         },
         "memoria": {
-          "earned": 5,
+          "earned": 0,
           "max": 5,
-          "passed": 1,
+          "passed": 0,
           "total": 1,
           "evidenceNotes": []
         },
@@ -1127,7 +1152,7 @@
     }
   },
   "performance": {
-    "collectedAt": "2026-12-07T04:01:55.543Z",
+    "collectedAt": "2026-12-07T05:37:46.505Z",
     "targetProfile": {
       "model": "Acer Nitro V15",
       "cpu": "Intel Core i5-13420H",
@@ -1142,24 +1167,24 @@
       "cpuThreads": 12,
       "loadAvg1m": 0,
       "totalRamGB": 7.71,
-      "freeRamGB": 1.04,
-      "systemRamUsedPct": 86.5
+      "freeRamGB": 0.92,
+      "systemRamUsedPct": 88.1
     },
     "walkerProcess": {
       "scope": "diagnostic-cli",
-      "rssMB": 57.42,
-      "heapUsedMB": 13.09,
-      "heapTotalMB": 16.5
+      "rssMB": 62.57,
+      "heapUsedMB": 10.75,
+      "heapTotalMB": 15.63
     },
     "gpu": {
       "name": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
-      "vramUsedMB": 1019,
+      "vramUsedMB": 0,
       "vramTotalMB": 6144,
-      "gpuUtilPct": 37,
-      "temperatureC": 53.53
+      "gpuUtilPct": 0,
+      "temperatureC": 47.44
     },
     "nodeProcessCount": 2,
-    "apiLatencyMs": 1152,
+    "apiLatencyMs": 1,
     "historyGrowth": {
       "files": 0,
       "bytes": 0
@@ -1168,17 +1193,54 @@
       {
         "severity": "high",
         "area": "RAM (8 GB Target)",
-        "detail": "Uso de RAM do sistema em 86.5% — próximo do limite em notebooks de 8 GB.",
+        "detail": "Uso de RAM do sistema em 88.1% — próximo do limite em notebooks de 8 GB.",
         "recommendation": "Manter lazy loading de Monaco/Three.js/xterm e evitar múltiplos builds Vite simultâneos."
       }
     ]
   },
   "repair": {
-    "executedAt": "2026-12-07T04:01:55.552Z",
+    "executedAt": "2026-12-07T05:37:46.518Z",
     "applySafe": false,
     "authorizeSensitive": false,
     "productionCodeModified": false,
     "issuesFound": 0,
     "actions": []
-  }
+  },
+  "coreValidationSummary": [
+    {
+      "module": "modelRouter",
+      "verified": false,
+      "testsPassed": 0,
+      "testsTotal": 0,
+      "tests": []
+    },
+    {
+      "module": "masterAgent",
+      "verified": false,
+      "testsPassed": 0,
+      "testsTotal": 0,
+      "tests": []
+    },
+    {
+      "module": "agentPool",
+      "verified": false,
+      "testsPassed": 0,
+      "testsTotal": 0,
+      "tests": []
+    },
+    {
+      "module": "taskQueue",
+      "verified": false,
+      "testsPassed": 0,
+      "testsTotal": 0,
+      "tests": []
+    },
+    {
+      "module": "toolCalling",
+      "verified": false,
+      "testsPassed": 0,
+      "testsTotal": 0,
+      "tests": []
+    }
+  ]
 }

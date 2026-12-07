@@ -98,7 +98,7 @@ export default function Sidebar({
   };
 
   return (
-    <nav className={`flex flex-col h-full bg-bg-surface border-r border-border-default rounded-xl overflow-hidden transition-all duration-200 ${collapsed ? 'w-[56px]' : 'w-[280px]'}`} aria-label="Navegação principal" style={{ minWidth: collapsed ? '56px' : '280px' }}>
+    <nav className={`studio-navigation flex flex-col h-full overflow-hidden ${collapsed ? 'is-collapsed' : ''}`} aria-label="Navegação principal" style={{ minWidth: collapsed ? '52px' : '164px' }}>
       {/* Header */}
       <div className="flex items-center justify-between gap-2 h-12 px-3 border-b border-border-default bg-bg-elevated/50 flex-shrink-0">
         {!collapsed && (
@@ -152,7 +152,7 @@ export default function Sidebar({
         ))}
 
         {/* Explorer Tabs when in files view */}
-        {view === 'files' && !collapsed && (
+        {false && view === 'files' && !collapsed && (
           <section className="mt-4 pt-4 border-t border-border-default">
             <div className="flex items-center gap-2 px-1 mb-2">
               {['files', 'conv', 'agents', 'tasks'].map(tab => (

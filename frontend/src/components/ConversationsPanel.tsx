@@ -216,41 +216,43 @@ export default function ConversationsPanel({ onLoad, activeId, project = 'defaul
   const groupOrder: DateGroup[] = ['pinned', 'today', 'yesterday', 'last7days', 'older'];
 
   return (
-    <div className="flex flex-col h-full bg-bg">
+    <div className="flex flex-col h-full bg-bg-surface border-l border-border-default">
       {/* Header */}
-      <div className="flex items-center gap-2 px-3 h-10 border-b border-border bg-bg-elev/50 shrink-0">
+      <div className="flex items-center gap-2 px-3 h-[48px] border-b border-border-default bg-bg-elevated/50 shrink-0">
         <div className="flex items-center gap-1.5">
-          <MessageSquare size={16} className="text-purple-400" />
-          <span className="font-semibold text-sm text-text">Conversas</span>
-          {totalFiltered > 0 && <span className="text-[10px] px-1.5 py-0.5 bg-panel border border-border rounded text-text-dim">{totalFiltered}</span>}
+          <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: 'rgba(139, 92, 246, 0.12)' }}>
+            <MessageSquare size={16} className="text-purple-400" />
+          </div>
+          <span className="font-semibold text-sm text-text-primary">Conversas</span>
+          {totalFiltered > 0 && <span className="badge badge-neutral text-[10px]">{totalFiltered}</span>}
         </div>
         <div className="flex-1" />
         <div className="flex items-center gap-1">
           {hasSelection && (
-            <button onClick={clearSelection} className="w-8 h-8 rounded-lg flex items-center justify-center text-text-muted hover:text-purple-400 hover:bg-panel transition-colors" title="Limpar seleção" aria-label="Limpar seleção">
+            <button onClick={clearSelection} className="toolbar-btn" title="Limpar seleção" aria-label="Limpar seleção">
               <X size={14} />
             </button>
           )}
-          <button onClick={() => setShowArchived(!showArchived)} className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${showArchived ? 'bg-purple-600/20 text-purple-400' : 'text-text-muted hover:text-purple-400 hover:bg-panel'}`} title={showArchived ? 'Mostrar ativas' : 'Arquivadas'}>
+          <button onClick={() => setShowArchived(!showArchived)} className={`toolbar-btn ${showArchived ? 'active' : ''}`} title={showArchived ? 'Mostrar ativas' : 'Arquivadas'}>
             <Archive size={16} />
           </button>
-          <button onClick={newSession} title="Nova conversa (Ctrl+N)" className="w-8 h-8 rounded-lg flex items-center justify-center text-text-muted hover:text-purple-400 hover:bg-panel transition-colors" aria-label="Nova conversa">
+          <button onClick={newSession} title="Nova conversa (Ctrl+N)" className="toolbar-btn" aria-label="Nova conversa">
             <Plus size={16} />
           </button>
         </div>
       </div>
 
       {/* Search & Filter */}
-      <div className="px-2 py-2 border-b border-border shrink-0">
+      <div className="px-3 py-2 border-b border-border-default shrink-0">
         <div className="relative">
           <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-text-dim" />
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Pesquisar conversas..."
-            className="w-full bg-panel border border-border rounded-lg px-8 py-1.5 text-sm text-text placeholder:text-text-dim outline-none focus:border-purple-500/50" />
+            className="input w-full min-w-0" style={{ paddingLeft: '36px' }} />
         </div>
         <div className="flex items-center gap-2 mt-2 text-[11px] text-text-dim">
           {hasSelection && <span>{selectedIds.size} selecionada(s)</span>}
           {!hasSelection && <span>{totalFiltered} conversa(s)</span>}
-          {showArchived && <span className="px-2 py-0.5 bg-amber-500/20 text-amber-400 rounded text-[10px]">Modo arquivado</span>}
+          {showArchived && <span className="badge badge-warning text-[10px]">Modo arquivado</span>}
         </div>
 
         {/* Bulk actions */}
@@ -265,7 +267,7 @@ export default function ConversationsPanel({ onLoad, activeId, project = 'defaul
       </div>
 
       {/* List */}
-      <div className="flex-1 overflow-y-auto py-1 pr-1">
+      <div className="flex-1 overflow-y-auto py-1 pr-1 scrollbar-thin">
         {loading ? (
           <div className="flex items-center justify-center h-full">
             <Loader2 size={24} className="text-purple-400 animate-spin" />
@@ -274,7 +276,7 @@ export default function ConversationsPanel({ onLoad, activeId, project = 'defaul
           <div className="flex flex-col items-center justify-center h-full px-4 text-center">
             <MessageSquare size={32} className="text-text-dim/30 mb-3" />
             <p className="text-text-dim text-sm">{showArchived ? 'Nenhuma conversa arquivada' : q ? 'Nenhuma conversa encontrada' : 'Nenhuma conversa ainda'}</p>
-            {!showArchived && !q && <button onClick={newSession} className="btn-secondary mt-3 text-xs">Criar primeira conversa</button>}
+            {!showArchived && !q && <button onClick={newSession} className="btn-secondary btn-sm mt-3">Criar primeira conversa</button>}
           </div>
         ) : (
           <>
@@ -287,7 +289,7 @@ export default function ConversationsPanel({ onLoad, activeId, project = 'defaul
                     {groupKey === 'pinned' && <Pin size={11} className="text-amber-400" />}
                     <span>{groupLabels[groupKey]}</span>
                     <span className="flex-1" />
-                    <span className="text-[10px] px-1.5 py-0.5 bg-panel border border-border rounded text-text-dim">{groupSessionsList.length}</span>
+                    <span className="badge badge-neutral text-[10px]">{groupSessionsList.length}</span>
                   </div>
                   {groupSessionsList.map(s => (
                     <ConversationItem
@@ -326,7 +328,7 @@ export default function ConversationsPanel({ onLoad, activeId, project = 'defaul
 
             {/* Bulk actions footer */}
             {!hasSelection && totalFiltered > 0 && (
-              <div className="px-2 pt-4 border-t border-border/50">
+              <div className="px-2 pt-4 border-t border-border-subtle">
                 <div className="flex items-center gap-2 text-[11px] text-text-dim">
                   <span>Ações em massa:</span>
                   <button onClick={() => setBulkConfirm('empty')} className="btn-secondary btn-sm">Excluir vazias</button>
@@ -363,34 +365,38 @@ function ConversationItem({
   const isMenuOpen = menuOpen;
 
   return (
-    <div className={`group relative px-1 ${selected ? 'bg-purple-600/10' : active ? 'bg-purple-600/5' : 'hover:bg-panel/50'} rounded-lg transition-colors`}>
+    <div className={`group relative px-1 ${selected ? 'bg-purple-600/5' : active ? 'bg-purple-600/5' : 'hover:bg-bg-hover'} rounded-lg transition-colors`}>
       <React.Fragment>
         {(!renaming ? (
           <div>
             <button
               onClick={onLoad}
               onClickCapture={e => { if (onClick) { e.preventDefault(); onClick(); } }}
-              className={`w-full flex items-center gap-2 px-2 py-2 rounded-lg text-left transition-colors ${selected ? 'bg-purple-600/10 ring-1 ring-purple-500/30' : ''}`}
+              className={`conversation-item w-full ${active ? 'active' : ''}`}
+              style={{ borderRadius: 'var(--radius-md)' }}
             >
-              <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-purple-600/15 flex items-center justify-center">
-                <MessageSquare size={14} className="text-purple-400" />
+              <div className="avatar" style={{ 
+                background: 'rgba(139, 92, 246, 0.12)', 
+                color: 'var(--purple-400)' 
+              }}>
+                <MessageSquare size={14} />
               </div>
-              <div className="flex-1 min-w-0 flex flex-col gap-1">
+              <div className="content">
                 <div className="flex items-center gap-1.5">
-                  <span className="truncate font-medium text-sm text-text" title={session.title}>{session.title || 'Sem título'}</span>
+                  <span className="title truncate" title={session.title}>{session.title || 'Sem título'}</span>
                   {session.customTitle && <span title="Título personalizado"><Flag size={10} className="text-purple-400 flex-shrink-0" /></span>}
                   {session.pinned && <span title="Fixada"><Pin size={11} className="text-amber-400 flex-shrink-0" /></span>}
                   {session.archived && <span title="Arquivada"><Archive size={11} className="text-text-dim flex-shrink-0" /></span>}
                 </div>
-                <div className="flex items-center gap-2 text-[10px] text-text-dim">
+                <div className="meta">
                   <span className="font-mono">{session.messages} msgs</span>
                   <span>{formatDate(session.updatedAt)}</span>
                   <span className="truncate max-w-[120px] opacity-50" title={formatFullDate(session.createdAt)}>criada: {formatDate(session.createdAt)}</span>
                 </div>
               </div>
-              <div className="opacity-0 group-hover:opacity-100 flex items-center gap-0.5">
-                <button onClick={onMenuClick} className="p-1.5 rounded hover:bg-panel text-text-muted hover:text-purple-400" title="Mais opções" aria-label="Mais opções">
-                  <Menu size={14} />
+              <div className="flex items-center gap-0.5">
+                <button onClick={onMenuClick} className="toolbar-btn" title="Mais opções" aria-label="Mais opções">
+                  <MoreVertical size={14} />
                 </button>
               </div>
             </button>
@@ -398,7 +404,7 @@ function ConversationItem({
             {/* Dropdown Menu */}
             {isMenuOpen && (
               <div className="absolute right-1 top-full z-10 mt-1 dropdown animate-slide-down" style={{ minWidth: '180px' }}>
-                <div className="bg-card border border-border rounded-lg shadow-lg overflow-hidden">
+                <div className="card overflow-hidden" style={{ borderRadius: 'var(--radius-md)' }}>
                   <button onClick={() => { onRename(session); }} className="dropdown-item w-full flex items-center gap-2">
                     <Pencil size={14} /> Renomear
                   </button>
@@ -417,7 +423,7 @@ function ConversationItem({
                     {exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
                     Exportar JSON
                   </button>
-                  <div className="border-t border-border" />
+                  <div className="dropdown-divider" />
                   <button onClick={() => { onDelete(); }} className="dropdown-item w-full flex items-center gap-2 text-rose-400">
                     <Trash2 size={14} /> Excluir
                   </button>
@@ -434,21 +440,21 @@ function ConversationItem({
               onKeyDown={onKeyDown}
               onBlur={e => { setTimeout(() => onRenameCancel(), 100); }}
               autoFocus
-              className="flex-1 input-sm text-sm"
+              className="input input-sm flex-1"
               placeholder="Novo título"
             />
-            <button onClick={onRenameSave} className="p-1.5 rounded hover:bg-panel text-purple-400" title="Salvar (Enter)"><Check size={14} /></button>
-            <button onClick={onRenameCancel} className="p-1.5 rounded hover:bg-panel text-text-muted" title="Cancelar (Esc)"><X size={14} /></button>
+            <button onClick={onRenameSave} className="toolbar-btn" title="Salvar (Enter)"><Check size={14} /></button>
+            <button onClick={onRenameCancel} className="toolbar-btn" title="Cancelar (Esc)"><X size={14} /></button>
           </div>
         ))}
         {confirmDel && (
-          <div className="absolute inset-0 bg-slate-900/90 backdrop-blur flex items-center justify-center rounded-lg animate-fade-in z-20">
-            <div className="bg-card border border-border rounded-lg p-4 w-[300px] animate-slide-up">
-              <p className="text-text mb-3">Excluir "<span className="font-medium">{session.title}</span>"?</p>
+          <div className="absolute inset-0 bg-bg-deep/95 backdrop-blur flex items-center justify-center rounded-lg animate-fade-in z-20" style={{ borderRadius: 'var(--radius-md)' }}>
+            <div className="card animate-slide-up w-[300px]" style={{ borderRadius: 'var(--radius-md)' }}>
+              <p className="text-text-primary mb-3">Excluir "<span className="font-medium">{session.title}</span>"?</p>
               <p className="text-text-dim text-sm mb-4">Esta ação não pode ser desfeita. A conversa e suas mensagens serão removidas permanentemente.</p>
               <div className="flex gap-2 justify-end">
-                <button onClick={onCancelDel} className="btn-secondary text-xs">Cancelar</button>
-                <button onClick={onConfirmDel} className="btn-danger text-xs">Excluir definitivamente</button>
+                <button onClick={onCancelDel} className="btn-secondary btn-sm">Cancelar</button>
+                <button onClick={onConfirmDel} className="btn-danger btn-sm">Excluir definitivamente</button>
               </div>
             </div>
           </div>

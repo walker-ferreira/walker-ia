@@ -7,7 +7,8 @@ import {
   RotateCcw, Flag, Archive, ExternalLink, Plus, Mic2,
   Wrench, Terminal as TerminalIcon, FolderOpen, GitBranch, Globe, Database,
   Play, Pause, Square, AlertTriangle, CheckCircle, Info, Eye, EyeOff,
-  Zap as ZapIcon, Layers, Box, Clock, FlaskConical as TestTube, ArrowRight
+  Zap as ZapIcon, Layers, Box, Clock, FlaskConical as TestTube, ArrowRight,
+  Minimize2 as MinimizeIcon
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -334,19 +335,14 @@ export default function ChatView({
   );
 }
 
-function newSession() {
-  return api<{ id: string }>('/api/conversations/session/new', { method: 'POST', body: JSON.stringify({ title: 'Nova conversa' }) })
-    .then(res => res?.id);
-}
-
 function WelcomeScreen({ onPick, onNewSession, onOpenProject }: { onPick: (s: string) => void; onNewSession: () => void; onOpenProject?: () => void }) {
   return (
     <div className="premium-home min-h-full flex flex-col items-center justify-center gap-6 p-6" style={{ maxWidth: '900px', width: '100%' }}>
-      <div className="w-20 h-20 rounded-2xl flex-center text-4xl font-black text-white" style={{ 
-        background: 'linear-gradient(155deg, #b56cff, #6c21d8 70%, #45139e)', 
-        border: '1px solid #a778ee',
-        boxShadow: '0 0 24px rgba(141, 63, 240, 0.28)'
-      }}>W</div>
+      <div className="logo-tech" style={{ width: '72px', height: '72px', borderRadius: 'var(--radius-xl)' }} aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: '44px', height: '44px' }}>
+          <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+        </svg>
+      </div>
       
       <div className="text-center">
         <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-text-pure" style={{ letterSpacing: '-0.045em' }}>Como posso ajudar?</h1>
@@ -475,7 +471,7 @@ function ToolCard({ tool }: { tool: ToolCall }) {
   const baseClass = statusColors[tool.status];
 
   return (
-    <div className={`tool-card ${baseClass} border rounded-lg p-3 my-2 transition-all`} style={{ borderRadius: '8px' }}>
+    <div className={`tool-card ${baseClass} border rounded-lg p-3 my-2 transition-all`} style={{ borderRadius: 'var(--radius-md)' }}>
       <div className="flex items-start gap-3">
         <div className="flex-shrink-0 w-8 h-8 rounded-lg flex items-center justify-center bg-bg-elevated border border-border-default/50">
           {Icon}
@@ -517,8 +513,15 @@ function Bubble({ msg, onRetry }: { msg: ChatMessage; onRetry: (preset?: string)
 
   return (
     <div className={`flex animate-in ${isUser ? 'justify-end' : 'justify-start'}`}>
-      <div className={`message-bubble ${isUser ? 'user' : 'assistant'} max-w-[90%] lg:max-w-[75%] xl:max-w-[65%] `} style={{ borderRadius: '12px' }}>
-        <div className="studio-message-label"><span className="studio-message-avatar">{isUser ? 'U' : 'W'}</span><strong>{isUser ? 'Você' : 'WALKER IA'}</strong></div>
+      <div className={`message-bubble ${isUser ? 'user' : 'assistant'} max-w-[90%] lg:max-w-[75%] xl:max-w-[65%] `} style={{ borderRadius: 'var(--radius-xl)' }}>
+        <div className="studio-message-label">
+          <span className="studio-message-avatar" style={{ 
+            background: isUser ? 'linear-gradient(145deg, #4a405b, #3a304b)' : 'linear-gradient(145deg, #a65af3, #6424b8)'
+          }}>
+            {isUser ? 'U' : 'W'}
+          </span>
+          <strong>{isUser ? 'Você' : 'WALKER IA'}</strong>
+        </div>
         {!isUser && msg.streaming && !msg.text ? (
           <div className="flex items-center gap-2 text-text-muted text-sm">
             <div className="think-dots"><span></span><span></span><span></span></div>
@@ -536,7 +539,7 @@ function Bubble({ msg, onRetry }: { msg: ChatMessage; onRetry: (preset?: string)
                     return (
                       <div className="code-block my-2" {...props}>
                         <div className="code-block-header">
-                          <span>{lang || 'text'}</span>
+                          <span className="code-block-lang">{lang || 'text'}</span>
                           <div className="code-block-actions">
                             <button onClick={() => { navigator.clipboard.writeText(codeStr); setCopied(true); setTimeout(() => setCopied(false), 2000); }} title="Copiar">
                               <Copy size={13} /> {copied ? 'Copiado!' : 'Copiar'}
@@ -647,7 +650,7 @@ function Composer({
       <div className="composer-expanded" onKeyDown={(e) => { if (e.key === 'Escape') (setInput(expandedInput), setShowExpandedEditor(false)); if (e.ctrlKey && e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}>
         <div className="flex items-center justify-between px-6 py-4 border-b border-border-default bg-bg-elevated/80 backdrop-blur-sm">
           <div className="flex items-center gap-4">
-            <button onClick={() => (setInput(expandedInput), setShowExpandedEditor(false))} className="btn-ghost btn-sm" title="Fechar (Esc)"><Minimize2 size={16} /> Fechar Editor</button>
+            <button onClick={() => (setInput(expandedInput), setShowExpandedEditor(false))} className="btn-ghost btn-sm" title="Fechar (Esc)"><MinimizeIcon size={16} /> Fechar Editor</button>
             <div className="flex items-center gap-2 text-text-muted text-sm">
               <span className="font-mono">{charCount} caracteres</span>
               <span className="divider-v h-5"></span>
@@ -656,7 +659,7 @@ function Composer({
           </div>
           <div className="flex items-center gap-2">
             <div className="relative">
-              <button onClick={() => setShowModelSelect(!showModelSelect)} className="flex items-center gap-1.5 px-3 py-2 bg-panel border border-border-default rounded-lg text-sm text-text-muted hover:border-purple-500/50 hover:text-white transition-colors">
+              <button onClick={() => setShowModelSelect(!showModelSelect)} className="flex items-center gap-1.5 px-3 py-2 bg-panel border border-border-default rounded-lg text-sm text-text-muted hover:border-purple-500/50 hover:text-white transition-colors" style={{ borderRadius: 'var(--radius-md)' }}>
                 <Brain size={14} className="text-purple-400" />
                 <span className="font-medium max-w-[140px] truncate">{model === 'auto' ? 'Automático' : model}</span>
                 <ChevronDown size={12} className="text-text-dim" />
@@ -664,7 +667,7 @@ function Composer({
               {showModelSelect && <ModelDropdown model={model} onSelect={(m) => { onModelChange?.(m); setShowModelSelect(false); }} />}
             </div>
             <div className="relative">
-              <button onClick={() => setShowModeSelect(!showModeSelect)} className="flex items-center gap-1.5 px-3 py-2 bg-panel border border-border-default rounded-lg text-sm text-text-muted hover:border-purple-500/50 hover:text-white transition-colors">
+              <button onClick={() => setShowModeSelect(!showModeSelect)} className="flex items-center gap-1.5 px-3 py-2 bg-panel border border-border-default rounded-lg text-sm text-text-muted hover:border-purple-500/50 hover:text-white transition-colors" style={{ borderRadius: 'var(--radius-md)' }}>
                 <Zap size={14} className="text-amber-400" />
                 <span className="hidden sm:inline font-medium max-w-[100px] truncate">{mode === 'AUTOFREE' ? 'AUTO FREE' : mode}</span>
                 <ChevronDown size={12} className="text-text-dim" />
@@ -676,14 +679,14 @@ function Composer({
 
         <div className="flex-1 flex flex-col p-6 overflow-hidden">
           {attachments.length > 0 && (
-            <div className="mb-4 p-3 bg-bg-elevated/50 border border-border-default rounded-lg max-h-40 overflow-auto" style={{ borderRadius: '8px' }}>
+            <div className="mb-4 p-3 bg-bg-elevated/50 border border-border-default rounded-lg max-h-40 overflow-auto" style={{ borderRadius: 'var(--radius-md)' }}>
               <div className="flex items-center justify-between mb-2">
                 <span className="font-medium text-text-primary">Anexos ({attachments.length})</span>
                 <button onClick={() => handleFiles([])} className="text-text-dim hover:text-rose-400 text-sm">Limpar todos</button>
               </div>
               <div className="flex flex-wrap gap-2">
                 {attachmentPreviews.map(({ file, idx, isImage, preview }) => (
-                  <div key={idx} className="flex items-center gap-2 px-3 py-2 bg-panel border border-border-default rounded-lg" style={{ borderRadius: '8px' }}>
+                  <div key={idx} className="flex items-center gap-2 px-3 py-2 bg-panel border border-border-default rounded-lg" style={{ borderRadius: 'var(--radius-md)' }}>
                     {isImage ? <img src={preview} alt={file.name} className="w-10 h-10 rounded object-cover" /> : <FileText size={16} className="text-text-dim" />}
                     <div className="flex-1 min-w-0">
                       <div className="font-medium text-sm truncate">{file.name}</div>
@@ -740,7 +743,7 @@ function Composer({
         <div className="px-4 py-2 border-b border-border-default/50 flex items-center gap-2 overflow-x-auto">
           <span className="text-[11px] text-text-muted font-medium shrink-0">Anexos:</span>
           {attachmentPreviews.map(({ file, idx, isImage, preview }) => (
-            <div key={idx} className="flex items-center gap-1.5 px-2 py-1 bg-panel border border-border-default rounded-lg shrink-0" style={{ borderRadius: '8px' }}>
+            <div key={idx} className="flex items-center gap-1.5 px-2 py-1 bg-panel border border-border-default rounded-lg shrink-0" style={{ borderRadius: 'var(--radius-md)' }}>
               {isImage ? <img src={preview} alt={file.name} className="w-6 h-6 rounded object-cover" /> : <FileText size={12} className="text-text-dim" />}
               <span className="text-[11px] truncate max-w-[150px]">{file.name}</span>
               <span className="text-[10px] text-text-dim">{formatFileSize(file.size)}</span>
@@ -768,7 +771,7 @@ function Composer({
               rows={1}
             />
             {dragActive && (
-              <div className="absolute inset-0 bg-purple-500/10 border-2 border-dashed border-purple-500/50 rounded-xl flex items-center justify-center pointer-events-none animate-pulse" style={{ borderRadius: '12px' }}>
+              <div className="absolute inset-0 bg-purple-500/10 border-2 border-dashed border-purple-500/50 rounded-xl flex items-center justify-center pointer-events-none animate-pulse" style={{ borderRadius: 'var(--radius-xl)' }}>
                 <span className="text-purple-400 font-medium">Solte os arquivos aqui</span>
               </div>
             )}
@@ -784,7 +787,7 @@ function Composer({
         <div className="flex items-center justify-between mt-3 pt-3 border-t border-border-default/50">
           <div className="flex items-center gap-3 flex-wrap">
             <div className="relative">
-              <button onClick={() => setShowModeSelect(!showModeSelect)} className="flex items-center gap-1.5 px-3 py-2 bg-panel border border-border-default rounded-lg text-sm text-text-muted hover:border-purple-500/50 hover:text-white transition-colors" style={{ borderRadius: '8px' }}>
+              <button onClick={() => setShowModeSelect(!showModeSelect)} className="flex items-center gap-1.5 px-3 py-2 bg-panel border border-border-default rounded-lg text-sm text-text-muted hover:border-purple-500/50 hover:text-white transition-colors" style={{ borderRadius: 'var(--radius-md)' }}>
                 <Zap size={14} className="text-amber-400" />
                 <span className="hidden sm:inline font-medium max-w-[100px] truncate">{mode === 'AUTOFREE' ? 'AUTO FREE' : mode}</span>
                 <ChevronDown size={12} className="text-text-dim" />
@@ -792,7 +795,7 @@ function Composer({
               {showModeSelect && <ModeDropdown mode={mode} onSelect={(m) => { onModeChange?.(m); setShowModeSelect(false); }} />}
             </div>
             <div className="relative hidden md:block">
-              <button onClick={() => setShowModelSelect(!showModelSelect)} className="flex items-center gap-1.5 px-3 py-2 bg-panel border border-border-default rounded-lg text-sm text-text-muted hover:border-purple-500/50 hover:text-white transition-colors" style={{ borderRadius: '8px' }}>
+              <button onClick={() => setShowModelSelect(!showModelSelect)} className="flex items-center gap-1.5 px-3 py-2 bg-panel border border-border-default rounded-lg text-sm text-text-muted hover:border-purple-500/50 hover:text-white transition-colors" style={{ borderRadius: 'var(--radius-md)' }}>
                 <Brain size={14} className="text-purple-400" />
                 <span className="font-medium max-w-[140px] truncate">{model === 'auto' ? 'Automático' : model}</span>
                 <ChevronDown size={12} className="text-text-dim" />
@@ -837,7 +840,7 @@ function Composer({
 
 function ModeDropdown({ mode, onSelect }: { mode: string; onSelect: (m: string) => void }) {
   return (
-    <div className="absolute bottom-full left-0 mb-1.5 w-[180px] dropdown animate-slide-up" style={{ borderRadius: '10px' }}>
+    <div className="absolute bottom-full left-0 mb-1.5 w-[180px] dropdown animate-slide-up" style={{ borderRadius: 'var(--radius-md)' }}>
       {['AUTOFREE', 'AUTO', 'FAST', 'SMART', 'PRO', 'ULTRA', 'AUTONOMOUS', 'GAME_DEV', 'MULTI_AGENT'].map(m => (
         <button key={m} onClick={() => onSelect(m)} className={`dropdown-item ${mode === m ? 'bg-purple-600/10 text-purple-300' : ''}`}>
           {m === 'AUTOFREE' ? 'AUTO FREE' : m}
@@ -849,7 +852,7 @@ function ModeDropdown({ mode, onSelect }: { mode: string; onSelect: (m: string) 
 
 function ModelDropdown({ model, onSelect }: { model: string; onSelect: (m: string) => void }) {
   return (
-    <div className="absolute bottom-full right-0 mb-1.5 w-[220px] dropdown animate-slide-up" style={{ borderRadius: '10px' }}>
+    <div className="absolute bottom-full right-0 mb-1.5 w-[220px] dropdown animate-slide-up" style={{ borderRadius: 'var(--radius-md)' }}>
       <button onClick={() => onSelect('auto')} className={`dropdown-item ${model === 'auto' ? 'bg-purple-600/10 text-purple-300' : ''}`}>Automático</button>
     </div>
   );

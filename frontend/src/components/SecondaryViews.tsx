@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, Suspense, lazy, useCallback } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import { 
   Plus, Image, Box, Video, Music, FileText, Download, Trash2, RefreshCw, ChevronLeft, Settings, Zap, Sparkles, 
   Layers, Palette, Circle, Triangle, Gem, Monitor, Cpu, Globe, Check, GitBranch, Activity, MemoryStick, 
@@ -9,8 +9,8 @@ import {
   Brain, Loader2, Slash, FileCode, Scale, X, History, Grid, List, Music as MusicIcon, RotateCcw as RotateIcon,
   Maximize2 as MaximizeIcon, Minimize2 as MinimizeIcon, FileText as FileTextIcon, Search, Filter,
   MoreHorizontal, ChevronDown, Upload, Link, Hash, Type, Layers3, Wand2, Paintbrush, Palette as PaletteIcon,
-  Save, Minus, Plus as PlusIcon, Copy, Trash, Edit, Move, Crop, ZoomIn, ZoomOut, Fullscreen,
-  LayoutDashboard
+  Save, Minus, Plus as PlusIcon, Copy, Trash, Edit, Crop, ZoomIn, ZoomOut, Fullscreen,
+  LayoutDashboard, Package, Sword, Move, Compass, Microscope
 } from 'lucide-react';
 import { api } from '../api';
 
@@ -135,7 +135,7 @@ export function DashboardView({ status, project }: { status: any; project: strin
       </div>
 
       {errors.length > 0 && (
-        <div role="alert" className="mb-4 p-3 border border-amber-500/30 rounded-lg text-amber-300 text-xs bg-amber-500/5">
+        <div role="alert" className="mb-4 p-3 border border-amber-500/30 rounded-lg text-amber-300 text-xs bg-amber-500/5" style={{ borderRadius: 'var(--radius-md)' }}>
           Dados indisponíveis: {errors.join(', ')}. Valores ausentes não são estimados.
         </div>
       )}
@@ -143,7 +143,7 @@ export function DashboardView({ status, project }: { status: any; project: strin
       {/* Main Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
         {metricCards.map(m => (
-          <div key={m.label} className="card p-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)' }}>
+          <div key={m.label} className="card p-4 card-hover" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }}>
             <small className="text-text-muted block mb-1">{m.label}</small>
             <strong className="text-2xl font-bold text-text-primary mb-1">{m.value}</strong>
             <p className="text-text-muted text-sm mb-3">{m.detail || 'Não informado'}</p>
@@ -155,7 +155,7 @@ export function DashboardView({ status, project }: { status: any; project: strin
       {/* Secondary Stats */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
         {statCards.map(m => (
-          <div key={m.label} className="card p-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)' }}>
+          <div key={m.label} className="card p-4 card-hover" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }}>
             <small className="text-text-muted block mb-1">{m.label}</small>
             <strong className="text-2xl font-bold text-text-primary">{m.value}</strong>
           </div>
@@ -163,12 +163,12 @@ export function DashboardView({ status, project }: { status: any; project: strin
       </div>
 
       {/* AI Providers */}
-      <div className="card p-4 mb-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)' }}>
+      <div className="card p-4 mb-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }}>
         <h3 className="font-semibold mb-3 text-text-primary flex items-center gap-2"><Server size={18} className="text-purple-400" /> Provedores de Inteligência</h3>
         {providers.length ? (
           <div className="space-y-2">
             {providers.map(([id, p]) => (
-              <div key={id} className="flex items-center justify-between p-3 rounded-lg" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-default)' }}>
+              <div key={id} className="flex items-center justify-between p-3 rounded-lg card-hover" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-md)' }}>
                 <div className="flex items-center gap-3">
                   <span className={`badge ${p.free === true ? 'badge-success' : p.free === false ? 'badge-info' : 'badge-neutral'}`}>
                     {p.free === true ? 'Gratuito' : p.free === false ? 'Pago' : 'Custo não informado'}
@@ -189,12 +189,12 @@ export function DashboardView({ status, project }: { status: any; project: strin
       </div>
 
       {/* Tasks */}
-      <div className="card p-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)' }}>
+      <div className="card p-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }}>
         <h3 className="font-semibold mb-3 text-text-primary flex items-center gap-2"><ListChecks size={18} className="text-purple-400" /> Tarefas Registradas</h3>
         {tasks.length ? (
-          <div className="space-y-2 max-h-60 overflow-auto">
+          <div className="space-y-2 max-h-60 overflow-auto scrollbar-thin">
             {tasks.slice(-20).map((t: any, i: number) => (
-              <div key={i} className="flex items-center justify-between p-3 rounded-lg" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-default)' }}>
+              <div key={i} className="flex items-center justify-between p-3 rounded-lg card-hover" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-md)' }}>
                 <div className="flex items-center gap-3 min-w-0">
                   <span className={`badge ${isActive(t.status) ? 'badge-running' : t.status === 'completed' || t.status === 'success' || t.status === 'done' ? 'badge-success' : t.status === 'error' || t.status === 'failed' ? 'badge-error' : 'badge-neutral'}`}>
                     {getStatusLabel(t.status)}
@@ -454,23 +454,21 @@ export function StudioView() {
         <div className="flex items-center gap-2">
           {tools && (
             <div className="flex gap-1.5 text-xs">
-              <span className={`px-2 py-0.5 rounded-full ${tools.pillow ? 'bg-emerald/15 text-emerald' : 'bg-rose/15 text-rose'}`}>{tools.pillow ? 'Pillow ✓' : 'Pillow ✗'}</span>
-              <span className={`px-2 py-0.5 rounded-full ${tools.ffmpeg ? 'bg-emerald/15 text-emerald' : 'bg-rose/15 text-rose'}`}>{tools.ffmpeg ? 'FFmpeg ✓' : 'FFmpeg ✗'}</span>
-              <span className={`px-2 py-0.5 rounded-full ${tools.blender ? 'bg-emerald/15 text-emerald' : 'bg-text-dim/15 text-text-dim'}`}>{tools.blender ? 'Blender ✓' : 'Blender ✗'}</span>
+              <span className={`badge ${tools.pillow ? 'badge-success' : 'badge-error'}`}>{tools.pillow ? 'Pillow ✓' : 'Pillow ✗'}</span>
+              <span className={`badge ${tools.ffmpeg ? 'badge-success' : 'badge-error'}`}>{tools.ffmpeg ? 'FFmpeg ✓' : 'FFmpeg ✗'}</span>
+              <span className={`badge ${tools.blender ? 'badge-success' : 'badge-neutral'}`}>{tools.blender ? 'Blender ✓' : 'Blender ✗'}</span>
             </div>
           )}
         </div>
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-0.5 px-3 py-2 bg-bg-elevated/50 border-b border-border-default shrink-0 overflow-x-auto">
+      <div className="tabs-bar" style={{ background: 'var(--bg-elevated)', borderBottom: '1px solid var(--border-default)' }}>
         {tabsConfig.map(t => (
           <button
             key={t.id}
             onClick={() => setTab(t.id)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
-              tab === t.id ? 'bg-purple-600/20 text-purple-300 border border-purple-500/30' : 'text-text-muted hover:text-text hover:bg-bg-panel'
-            }`}
+            className={`tab ${tab === t.id ? 'active' : ''}`}
             title={t.desc}
           >
             {t.icon} {t.label}
@@ -490,10 +488,10 @@ export function StudioView() {
       {/* Asset Preview Modal */}
       {previewAsset && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={() => setPreviewAsset(null)}>
-          <div className="bg-bg-panel border border-border-default rounded-xl max-w-4xl w-full max-h-[90vh] overflow-hidden" onClick={e => e.stopPropagation()}>
+          <div className="card max-w-4xl w-full max-h-[90vh] overflow-hidden animate-scaleIn" style={{ borderRadius: 'var(--radius-xl)' }} onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-4 border-b border-border-default">
               <h3 className="font-bold text-text-primary">{previewAsset.name}</h3>
-              <button onClick={() => setPreviewAsset(null)} className="p-2 bg-bg-surface border border-border-default rounded-lg hover:bg-bg-elevated"><XCircle size={20} /></button>
+              <button onClick={() => setPreviewAsset(null)} className="toolbar-btn"><XCircle size={20} /></button>
             </div>
             <div className="p-4 overflow-auto">
               {previewAsset.ext && ['.png', '.jpg', '.jpeg', '.webp', '.gif'].includes(previewAsset.ext) ? (
@@ -603,7 +601,7 @@ function ImageGeneratorPro({ prompt, setPrompt, generating, onGenerate, results,
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 h-full">
-      <div className="lg:col-span-1 bg-bg-panel border border-border-default rounded-xl p-4 flex flex-col" style={{ minWidth: 0 }}>
+      <div className="lg:col-span-1 card p-4 flex flex-col" style={{ minWidth: 0, background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }}>
         <h3 className="font-bold text-text-primary mb-4 flex items-center gap-2"><Sparkles size={18} className="text-purple-400" /> Gerar Imagem</h3>
         
         <div className="mb-4">
@@ -643,7 +641,7 @@ function ImageGeneratorPro({ prompt, setPrompt, generating, onGenerate, results,
             {generating ? <span className="flex items-center justify-center gap-2"><Loader2 size={16} className="animate-spin" /> Gerando...</span> : <span className="flex items-center justify-center gap-2"><Zap size={16} /> Gerar Imagem</span>}
           </button>
         </div>
-        <div className="mt-4 p-3 bg-bg-elevated rounded-lg text-xs text-text-muted">
+        <div className="mt-4 p-3 bg-bg-elevated rounded-lg text-xs text-text-muted" style={{ borderRadius: 'var(--radius-md)' }}>
           <p className="font-medium mb-1">Dicas:</p>
           <ul className="list-disc list-inside space-y-1">
             <li>Seja específico: estilo, iluminação, composição</li>
@@ -658,7 +656,7 @@ function ImageGeneratorPro({ prompt, setPrompt, generating, onGenerate, results,
           {results.length > 0 && <button disabled className="btn-sm btn-secondary" title="Exportação em lote indisponível">Exportar Todos</button>}
         </div>
         {results.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim bg-bg-panel border border-border-default rounded-xl">
+          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim card" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-xl)' }}>
             <Image size={48} className="opacity-30" />
             <p>Nenhuma imagem gerada ainda</p>
             <p className="text-xs">Configure tamanho, estilo e prompt, depois clique em Gerar</p>
@@ -666,8 +664,8 @@ function ImageGeneratorPro({ prompt, setPrompt, generating, onGenerate, results,
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
             {results.map((r: any) => (
-              <div key={r.id} className="group relative bg-bg-panel border border-border-default rounded-lg overflow-hidden">
-                <div className="aspect-square bg-bg-elevated relative overflow-hidden">
+              <div key={r.id} className="group relative card overflow-hidden card-hover" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }}>
+                <div className="aspect-square bg-bg-elevated relative overflow-hidden" style={{ borderRadius: 'var(--radius-lg) var(--radius-lg) 0 0' }}>
                   {r.thumb ? (
                     <img src={r.thumb} alt={r.prompt} className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy" />
                   ) : (
@@ -678,8 +676,8 @@ function ImageGeneratorPro({ prompt, setPrompt, generating, onGenerate, results,
                     <a href={r.url} download className="px-3 py-1.5 bg-bg-panel text-white rounded text-xs font-medium border border-border-default"><Download size={12} className="mr-1" /> Baixar</a>
                   </div>
                   <div className="absolute bottom-2 left-2 right-2 flex gap-1 justify-end opacity-0 group-hover:opacity-100 transition-opacity">
-                    {r.metadata?.style && <span className="px-1.5 py-0.5 bg-black/70 text-white rounded text-[9px]">{r.metadata.style}</span>}
-                    {r.metadata?.size && <span className="px-1.5 py-0.5 bg-black/70 text-white rounded text-[9px]">{r.metadata.size}</span>}
+                    {r.metadata?.style && <span className="badge badge-purple text-[9px]">{r.metadata.style}</span>}
+                    {r.metadata?.size && <span className="badge badge-neutral text-[9px]">{r.metadata.size}</span>}
                   </div>
                 </div>
                 <div className="p-2">
@@ -708,7 +706,7 @@ function TextureGeneratorPro({ generating, onGenerate, results, textureType, set
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 h-full">
-      <div className="lg:col-span-1 bg-bg-panel border border-border-default rounded-xl p-4">
+      <div className="lg:col-span-1 card p-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }}>
         <h3 className="font-bold text-text-primary mb-3 flex items-center gap-2"><PaletteIcon size={18} className="text-purple-400" /> Texturas PBR</h3>
         <p className="text-sm text-text-muted mb-4">Gere texturas procedurais tileáveis 512x512 com 6 mapas PBR.</p>
         <div className="grid grid-cols-2 gap-2">
@@ -728,10 +726,10 @@ function TextureGeneratorPro({ generating, onGenerate, results, textureType, set
             </button>
           ))}
         </div>
-        <div className="mt-4 p-3 bg-bg-elevated rounded-lg text-xs text-text-muted">
+        <div className="mt-4 p-3 bg-bg-elevated rounded-lg text-xs text-text-muted" style={{ borderRadius: 'var(--radius-md)' }}>
           <p className="font-medium mb-1">Mapas gerados:</p>
           <div className="flex flex-wrap gap-1">
-            {maps.map(m => <span key={m} className="px-1.5 py-0.5 bg-bg-surface border border-border-default rounded text-xs">{m}</span>)}
+            {maps.map(m => <span key={m} className="badge badge-neutral text-[10px]">{m}</span>)}
           </div>
         </div>
       </div>
@@ -741,7 +739,7 @@ function TextureGeneratorPro({ generating, onGenerate, results, textureType, set
           {results.length > 0 && <button className="btn-sm btn-secondary">Exportar ZIP</button>}
         </div>
         {results.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim bg-bg-panel border border-border-default rounded-xl">
+          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim card" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-xl)' }}>
             <PaletteIcon size={48} className="opacity-30" />
             <p>Nenhuma textura gerada</p>
             <p className="text-xs">Selecione um tipo acima para gerar mapas PBR completos</p>
@@ -749,8 +747,8 @@ function TextureGeneratorPro({ generating, onGenerate, results, textureType, set
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
             {results.map((r: any) => (
-              <div key={r.id} className="group relative bg-bg-panel border border-border-default rounded-lg overflow-hidden">
-                <div className="aspect-square bg-bg-elevated relative overflow-hidden">
+              <div key={r.id} className="group relative card overflow-hidden card-hover" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }}>
+                <div className="aspect-square bg-bg-elevated relative overflow-hidden" style={{ borderRadius: 'var(--radius-lg) var(--radius-lg) 0 0' }}>
                   {r.thumb ? <img src={r.thumb} alt={r.prompt} className="w-full h-full object-cover" loading="lazy" /> : <div className="w-full h-full flex items-center justify-center text-text-dim"><LayersIcon size={32} /></div>}
                   <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
                     <a href={r.url} target="_blank" className="px-3 py-1.5 bg-purple-600 text-white rounded text-xs font-medium"><Eye size={12} className="mr-1" /> Ver</a>
@@ -760,7 +758,7 @@ function TextureGeneratorPro({ generating, onGenerate, results, textureType, set
                 <div className="p-2">
                   <p className="text-xs text-text-primary truncate">{r.prompt}</p>
                   <div className="flex flex-wrap gap-1 mt-1">
-                    {maps.map(m => <span key={m} className="px-1 py-0.5 bg-bg-elevated text-[9px] text-text-muted rounded">{m}</span>)}
+                    {maps.map(m => <span key={m} className="badge badge-neutral text-[9px]">{m}</span>)}
                   </div>
                 </div>
               </div>
@@ -784,7 +782,7 @@ function ModelGeneratorPro({ generating, onGenerate, results, modelShape, setMod
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 h-full">
-      <div className="lg:col-span-1 bg-bg-panel border border-border-default rounded-xl p-4">
+      <div className="lg:col-span-1 card p-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }}>
         <h3 className="font-bold text-text-primary mb-3 flex items-center gap-2"><Box size={18} className="text-purple-400" /> Modelos 3D Procedurais</h3>
         <p className="text-sm text-text-muted mb-4">Gere modelos .obj/.gltf básicos com preview Three.js integrado.</p>
         <div className="space-y-2">
@@ -803,12 +801,12 @@ function ModelGeneratorPro({ generating, onGenerate, results, modelShape, setMod
             </button>
           ))}
         </div>
-        <div className="mt-4 p-3 bg-bg-elevated rounded-lg text-xs text-text-muted">
+        <div className="mt-4 p-3 bg-bg-elevated rounded-lg text-xs text-text-muted" style={{ borderRadius: 'var(--radius-md)' }}>
           <p className="font-medium mb-1">Formatos:</p>
           <div className="flex flex-wrap gap-1">
-            <span className="px-1.5 py-0.5 bg-bg-surface border border-border-default rounded text-xs">.obj</span>
-            <span className="px-1.5 py-0.5 bg-bg-surface border border-border-default rounded text-xs">.gltf</span>
-            <span className="px-1.5 py-0.5 bg-bg-surface border border-border-default rounded text-xs">.glb</span>
+            <span className="badge badge-neutral text-[10px]">.obj</span>
+            <span className="badge badge-neutral text-[10px]">.gltf</span>
+            <span className="badge badge-neutral text-[10px]">.glb</span>
           </div>
         </div>
       </div>
@@ -818,7 +816,7 @@ function ModelGeneratorPro({ generating, onGenerate, results, modelShape, setMod
           {results.length > 0 && <button className="btn-sm btn-secondary">Exportar Todos</button>}
         </div>
         {results.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim bg-bg-panel border border-border-default rounded-xl">
+          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim card" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-xl)' }}>
             <Box size={48} className="opacity-30" />
             <p>Nenhum modelo gerado</p>
             <p className="text-xs">Selecione uma forma acima para gerar modelo 3D com preview</p>
@@ -826,8 +824,8 @@ function ModelGeneratorPro({ generating, onGenerate, results, modelShape, setMod
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
             {results.map((r: any) => (
-              <div key={r.id} className="group relative bg-bg-panel border border-border-default rounded-lg overflow-hidden">
-                <div className="aspect-square bg-bg-elevated relative overflow-hidden flex items-center justify-center">
+              <div key={r.id} className="group relative card overflow-hidden card-hover" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }}>
+                <div className="aspect-square bg-bg-elevated relative overflow-hidden flex items-center justify-center" style={{ borderRadius: 'var(--radius-lg) var(--radius-lg) 0 0' }}>
                   {r.thumb ? <img src={r.thumb} alt={r.prompt} className="w-full h-full object-cover" loading="lazy" /> : <Box size={48} className="text-purple-400/50" />}
                   <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 p-4">
                     <a href={r.url} target="_blank" className="px-3 py-1.5 bg-purple-600 text-white rounded text-xs font-medium"><Eye size={12} className="mr-1" /> Ver 3D</a>
@@ -836,7 +834,7 @@ function ModelGeneratorPro({ generating, onGenerate, results, modelShape, setMod
                 </div>
                 <div className="p-2">
                   <p className="text-xs text-text-primary truncate">{r.prompt}</p>
-                  <span className="text-[10px] text-text-muted px-1.5 py-0.5 rounded bg-bg-elevated">{r.metadata?.shape || 'unknown'}</span>
+                  <span className="badge badge-purple text-[10px]">{r.metadata?.shape || 'unknown'}</span>
                 </div>
               </div>
             ))}
@@ -858,7 +856,7 @@ function VideoProcessorPro({ videoInput, setVideoInput, generating, onProcess, r
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 h-full">
-      <div className="lg:col-span-1 bg-bg-panel border border-border-default rounded-xl p-4">
+      <div className="lg:col-span-1 card p-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }}>
         <h3 className="font-bold text-text-primary mb-3 flex items-center gap-2"><Video size={18} className="text-purple-400" /> Processamento de Vídeo</h3>
         <p className="text-sm text-text-muted mb-4">Requer FFmpeg (via imageio_ffmpeg v9.0.2).</p>
         <div className="mb-4">
@@ -888,7 +886,7 @@ function VideoProcessorPro({ videoInput, setVideoInput, generating, onProcess, r
           {results.length > 0 && <button className="btn-sm btn-secondary">Limpar Lista</button>}
         </div>
         {results.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim bg-bg-panel border border-border-default rounded-xl">
+          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim card" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-xl)' }}>
             <Video size={48} className="opacity-30" />
             <p>Nenhum vídeo processado</p>
             <p className="text-xs">Informe o arquivo e selecione uma operação</p>
@@ -896,7 +894,7 @@ function VideoProcessorPro({ videoInput, setVideoInput, generating, onProcess, r
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {results.map((r: any) => (
-              <div key={r.id} className="group bg-bg-panel border border-border-default rounded-lg p-4">
+              <div key={r.id} className="group card p-4 card-hover" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }}>
                 <div className="flex items-center gap-3">
                   <div className="w-16 h-16 rounded-lg bg-purple-600/20 flex items-center justify-center text-purple-400"><Video size={28} /></div>
                   <div className="flex-1 min-w-0">
@@ -941,7 +939,7 @@ function AssetLibraryPro({ assets, allAssets, selected, onSelect, onDelete, onPr
   const renderAssetView = () => {
     if (assets.length === 0) {
       return (
-        <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim bg-bg-panel border border-border-default rounded-xl">
+        <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim card" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-xl)' }}>
           <FileTextIcon size={48} className="opacity-30" />
           <p>{allAssets.length === 0 ? 'Biblioteca vazia' : 'Nenhum asset encontrado'}</p>
           <p className="text-xs">Gere assets nas outras abas para preencher a biblioteca</p>
@@ -951,10 +949,10 @@ function AssetLibraryPro({ assets, allAssets, selected, onSelect, onDelete, onPr
 
     if (assetView === 'grid') {
       return (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 flex-1 overflow-auto p-1">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 flex-1 overflow-auto p-1 scrollbar-thin">
           {assets.map((asset: any) => (
-            <div key={asset.id} className="group relative bg-bg-panel border border-border-default rounded-lg overflow-hidden" onClick={() => onPreview(asset)}>
-              <div className="aspect-square bg-bg-elevated relative overflow-hidden">
+            <div key={asset.id} className="group relative card overflow-hidden card-hover" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }} onClick={() => onPreview(asset)}>
+              <div className="aspect-square bg-bg-elevated relative overflow-hidden" style={{ borderRadius: 'var(--radius-lg) var(--radius-lg) 0 0' }}>
                 {asset.thumb && ['.png', '.jpg', '.jpeg', '.webp', '.gif'].includes(asset.ext) ? (
                   <img src={asset.thumb} alt={asset.name} className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy" />
                 ) : asset.ext && ['.obj', '.gltf', '.glb'].includes(asset.ext) ? (
@@ -983,7 +981,7 @@ function AssetLibraryPro({ assets, allAssets, selected, onSelect, onDelete, onPr
     }
 
     return (
-      <div className="flex-1 overflow-auto">
+      <div className="flex-1 overflow-auto scrollbar-thin">
         <table className="w-full text-sm" style={{ borderCollapse: 'collapse' }}>
           <thead>
             <tr className="text-text-muted border-b border-border-default">
@@ -1008,9 +1006,9 @@ function AssetLibraryPro({ assets, allAssets, selected, onSelect, onDelete, onPr
                 <td className="p-3 text-text-dim">{asset.modified ? new Date(asset.modified).toLocaleString() : '—'}</td>
                 <td className="p-3">
                   <div className="flex items-center gap-1">
-                    <a href={`/api/fs/read?path=${encodeURIComponent(asset.path || '')}`} target="_blank" className="p-1.5 bg-bg-surface border border-border-default rounded hover:bg-purple-600/20 hover:border-purple-500/30" title="Abrir"><Eye size={12} /></a>
-                    <a href={`/api/fs/read?path=${encodeURIComponent(asset.path || '')}`} download className="p-1.5 bg-bg-surface border border-border-default rounded hover:bg-purple-600/20 hover:border-purple-500/30" title="Baixar"><Download size={12} /></a>
-                    <button onClick={() => onDelete(asset.id)} className="p-1.5 bg-bg-surface border border-border-default rounded hover:bg-rose-500/20 hover:border-rose-500/30" title="Excluir"><Trash size={12} className="text-error" /></button>
+                    <a href={`/api/fs/read?path=${encodeURIComponent(asset.path || '')}`} target="_blank" className="toolbar-btn" title="Abrir"><Eye size={12} /></a>
+                    <a href={`/api/fs/read?path=${encodeURIComponent(asset.path || '')}`} download className="toolbar-btn" title="Baixar"><Download size={12} /></a>
+                    <button onClick={() => onDelete(asset.id)} className="toolbar-btn text-error hover:bg-rose-500/10" title="Excluir"><Trash size={12} /></button>
                   </div>
                 </td>
               </tr>
@@ -1024,7 +1022,7 @@ function AssetLibraryPro({ assets, allAssets, selected, onSelect, onDelete, onPr
   return (
     <div className="flex flex-col h-full">
       {/* Stats Bar */}
-      <div className="grid grid-cols-2 md:grid-cols-6 gap-2 mb-4 p-3 bg-bg-elevated border border-border-default rounded-lg">
+      <div className="grid grid-cols-2 md:grid-cols-6 gap-2 mb-4 p-3 card" style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }}>
         <div className="text-center p-2"><div className="text-xl font-bold text-purple-400">{stats.total}</div><div className="text-xs text-text-muted">Total</div></div>
         <div className="text-center p-2"><div className="text-xl font-bold text-blue-400">{stats.images}</div><div className="text-xs text-text-muted">Imagens</div></div>
         <div className="text-center p-2"><div className="text-xl font-bold text-green-400">{stats.textures}</div><div className="text-xs text-text-muted">Texturas</div></div>
@@ -1043,8 +1041,8 @@ function AssetLibraryPro({ assets, allAssets, selected, onSelect, onDelete, onPr
           {categories.map(c => <option key={c} value={c}>{c === 'all' ? 'Todas' : c.charAt(0).toUpperCase() + c.slice(1)}</option>)}
         </select>
         <div className="flex gap-1 ml-auto">
-          <button onClick={() => setAssetView('grid')} className={`p-2 rounded-lg ${assetView === 'grid' ? 'bg-purple-600/20 text-purple-300' : 'bg-bg-surface border border-border-default hover:border-purple-500/50'}`} title="Grade"><Grid size={16} /></button>
-          <button onClick={() => setAssetView('list')} className={`p-2 rounded-lg ${assetView === 'list' ? 'bg-purple-600/20 text-purple-300' : 'bg-bg-surface border border-border-default hover:border-purple-500/50'}`} title="Lista"><List size={16} /></button>
+          <button onClick={() => setAssetView('grid')} className={`toolbar-btn ${assetView === 'grid' ? 'active' : ''}`} title="Grade"><Grid size={16} /></button>
+          <button onClick={() => setAssetView('list')} className={`toolbar-btn ${assetView === 'list' ? 'active' : ''}`} title="Lista"><List size={16} /></button>
         </div>
       </div>
 
@@ -1063,15 +1061,225 @@ function formatBytes(bytes: number) {
 }
 
 // ============================================
+// Game Studio View
+// ============================================
+export function GameStudioView() {
+  const [tab, setTab] = useState<string>('roblox');
+  const [prompt, setPrompt] = useState('');
+  const [generating, setGenerating] = useState(false);
+  const [results, setResults] = useState<Array<{id: string, type: string, url: string, prompt: string, thumb?: string, metadata?: any}>>([]);
+
+  const tabsConfig = [
+    { id: 'roblox', icon: <Monitor size={16} />, label: 'Roblox', desc: 'Luau scripts, sistemas, Game Studio' },
+    { id: 'unity', icon: <Layers3 size={16} />, label: 'Unity', desc: 'C# scripts, prefabs, scenes, URP/HDRP' },
+    { id: 'godot', icon: <Compass size={16} />, label: 'Godot', desc: 'GDScript, nodes, scenes, export templates' },
+    { id: 'assets', icon: <Package size={16} />, label: 'Assets', desc: 'Modelos, texturas, áudio, shaders' },
+    { id: 'test', icon: <Microscope size={16} />, label: 'Testes', desc: 'Automação, playtest, CI/CD' },
+  ];
+
+  const generateGameAsset = async (type: string) => {
+    setGenerating(true);
+    try {
+      const res = await api<any>('/api/game/generate', { method: 'POST', body: JSON.stringify({ type, prompt }) });
+      if (res.ok && res.out) {
+        const newResult = { id: crypto.randomUUID(), type, url: res.out, prompt: `${type}: ${prompt}`, thumb: res.out, metadata: { type } };
+        setResults(prev => [newResult, ...prev.slice(0, 49)]);
+      } else alert('Erro: ' + (res.reason || 'Falha na geração'));
+    } catch (err: any) { alert('Erro: ' + (err?.message || String(err))); }
+    finally { setGenerating(false); }
+  };
+
+  return (
+    <div className="flex flex-col h-full bg-bg-deep">
+      <div className="flex items-center justify-between px-4 py-3 bg-bg-elevated border-b border-border-default shrink-0">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-600 to-amber-700 flex items-center justify-center text-white font-bold">▷</div>
+          <div>
+            <h2 className="font-bold text-text-primary">Game Studio</h2>
+            <p className="text-xs text-text-muted">Desenvolvimento de jogos multi-engine</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="tabs-bar" style={{ background: 'var(--bg-elevated)', borderBottom: '1px solid var(--border-default)' }}>
+        {tabsConfig.map(t => (
+          <button
+            key={t.id}
+            onClick={() => setTab(t.id)}
+            className={`tab ${tab === t.id ? 'active' : ''}`}
+            title={t.desc}
+          >
+            {t.icon} {t.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex-1 overflow-auto p-4">
+        {tab === 'roblox' && <RobloxDevPro prompt={prompt} setPrompt={setPrompt} generating={generating} onGenerate={generateGameAsset} results={results.filter(r => r.type === 'roblox')} />}
+        {tab === 'unity' && <UnityDevPro prompt={prompt} setPrompt={setPrompt} generating={generating} onGenerate={generateGameAsset} results={results.filter(r => r.type === 'unity')} />}
+        {tab === 'godot' && <GodotDevPro prompt={prompt} setPrompt={setPrompt} generating={generating} onGenerate={generateGameAsset} results={results.filter(r => r.type === 'godot')} />}
+        {tab === 'assets' && <GameAssetsPro results={results.filter(r => r.type === 'asset')} />}
+        {tab === 'test' && <GameTestPro />}
+      </div>
+    </div>
+  );
+}
+
+function RobloxDevPro({ prompt, setPrompt, generating, onGenerate, results }: any) {
+  const templates = [
+    { id: 'inventory', label: 'Sistema de Inventário', desc: 'Slots, stacking, equip/unequip', icon: <Box size={16} /> },
+    { id: 'leaderboard', label: 'Leaderboard', desc: 'Pontuação, ranks, DataStore', icon: <BarChart3 size={16} /> },
+    { id: 'combat', label: 'Sistema de Combate', desc: 'Hitbox, dano, knockback, cooldown', icon: <Sword size={16} /> },
+    { id: 'movement', label: 'Movimento Avançado', desc: 'Dash, wall-run, climb, vault', icon: <Move size={16} /> },
+    { id: 'gui', label: 'GUI Framework', desc: 'HUD, menus, animações, temas', icon: <Monitor size={16} /> },
+    { id: 'networking', label: 'Networking', desc: 'RemoteEvents, replicação, otimização', icon: <Network size={16} /> },
+  ];
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 h-full">
+      <div className="lg:col-span-1 card p-4 flex flex-col" style={{ minWidth: 0, background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }}>
+        <h3 className="font-bold text-text-primary mb-4 flex items-center gap-2"><Monitor size={18} className="text-amber-400" /> Roblox Studio</h3>
+        <div className="space-y-2 mb-4">
+          {templates.map(t => (
+            <button
+              key={t.id}
+              onClick={() => { setPrompt(t.desc); onGenerate(t.id); }}
+              disabled={generating}
+              className="w-full flex items-center gap-3 p-3 rounded-lg text-left transition-colors bg-bg-surface border border-border-default hover:border-purple-500/50"
+            >
+              <div className="w-10 h-10 rounded-lg bg-amber-600/20 flex items-center justify-center text-amber-400">{t.icon}</div>
+              <div>
+                <div className="font-medium text-text-primary">{t.label}</div>
+                <div className="text-xs text-text-muted">{t.desc}</div>
+              </div>
+            </button>
+          ))}
+        </div>
+        <textarea
+          value={prompt}
+          onChange={e => setPrompt(e.target.value)}
+          placeholder="Descreva o sistema Roblox desejado...\nEx: 'Sistema de crafting com receitas, ingredientes, estação de craft e XP'"
+          className="flex-1 bg-bg-surface border border-border-default rounded-lg p-3 text-text-primary text-sm resize-none outline-none focus:border-purple-500 font-mono"
+          rows={6}
+        />
+        <button onClick={() => onGenerate('custom')} disabled={generating || !prompt.trim()} className="btn-primary mt-3 w-full">
+          {generating ? <span className="flex items-center justify-center gap-2"><Loader2 size={16} className="animate-spin" /> Gerando...</span> : <span className="flex items-center justify-center gap-2"><Zap size={16} /> Gerar Script</span>}
+        </button>
+      </div>
+      <div className="lg:col-span-3">
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="font-bold text-text-primary">Scripts Gerados</h3>
+        </div>
+        {results.length === 0 ? (
+          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim card" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-xl)' }}>
+            <Monitor size={48} className="opacity-30" />
+            <p>Nenhum script gerado</p>
+            <p className="text-xs">Selecione um template ou descreva seu sistema</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {results.map((r: any) => (
+              <div key={r.id} className="card p-4 card-hover" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }}>
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="w-10 h-10 rounded-lg bg-amber-600/20 flex items-center justify-center text-amber-400"><FileCode size={20} /></div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-text-primary truncate">{r.prompt}</p>
+                    <p className="text-xs text-text-muted font-mono">{r.metadata?.type || 'custom'}</p>
+                  </div>
+                  <div className="flex gap-2">
+                    <a href={r.url} target="_blank" className="btn-sm btn-secondary"><Eye size={12} className="mr-1" /> Abrir</a>
+                    <a href={r.url} download className="btn-sm btn-secondary"><Download size={12} className="mr-1" /> .lua</a>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function UnityDevPro({ prompt, setPrompt, generating, onGenerate, results }: any) {
+  return (
+    <div className="card p-6 flex flex-col items-center justify-center h-full" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }}>
+      <div className="w-20 h-20 rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 flex items-center justify-center mb-4"><Layers3 size={32} className="text-white" /></div>
+      <h3 className="font-bold text-text-primary text-xl mb-2">Unity Development</h3>
+      <p className="text-text-muted text-center mb-4">Geração de C# scripts, prefabs, scenes e configurações URP/HDRP</p>
+      <button className="btn-primary" onClick={() => onGenerate('unity')}>Gerar Componente Unity</button>
+    </div>
+  );
+}
+
+function GodotDevPro({ prompt, setPrompt, generating, onGenerate, results }: any) {
+  return (
+    <div className="card p-6 flex flex-col items-center justify-center h-full" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }}>
+      <div className="w-20 h-20 rounded-xl bg-gradient-to-br from-green-600 to-green-700 flex items-center justify-center mb-4"><Compass size={32} className="text-white" /></div>
+      <h3 className="font-bold text-text-primary text-xl mb-2">Godot Engine</h3>
+      <p className="text-text-muted text-center mb-4">Geração de GDScript, nodes, scenes e export templates</p>
+      <button className="btn-primary" onClick={() => onGenerate('godot')}>Gerar Script Godot</button>
+    </div>
+  );
+}
+
+function GameAssetsPro({ results }: any) {
+  return (
+    <div className="card p-6 flex flex-col items-center justify-center h-full" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }}>
+      <div className="w-20 h-20 rounded-xl bg-gradient-to-br from-purple-600 to-purple-700 flex items-center justify-center mb-4"><Package size={32} className="text-white" /></div>
+      <h3 className="font-bold text-text-primary text-xl mb-2">Game Assets Library</h3>
+      <p className="text-text-muted text-center mb-4">Modelos 3D, texturas PBR, áudio, shaders e partículas</p>
+      <button className="btn-primary" onClick={() => {}}>Navegar Assets</button>
+    </div>
+  );
+}
+
+function GameTestPro() {
+  return (
+    <div className="card p-6 flex flex-col items-center justify-center h-full" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }}>
+      <div className="w-20 h-20 rounded-xl bg-gradient-to-br from-rose-600 to-rose-700 flex items-center justify-center mb-4"><Microscope size={32} className="text-white" /></div>
+      <h3 className="font-bold text-text-primary text-xl mb-2">Game Testing & QA</h3>
+      <p className="text-text-muted text-center mb-4">Automação de playtest, performance profiling, CI/CD pipelines</p>
+      <button className="btn-primary" onClick={() => {}}>Configurar Testes</button>
+    </div>
+  );
+}
+
+// ============================================
 // Audit View
 // ============================================
 export function AuditView() {
   return (
     <div className="h-full w-full flex flex-col bg-bg-deep">
       <div className="p-4 border-b border-border-default bg-bg-elevated shrink-0">
-        <h2 className="font-bold text-text-primary">Auditoria de Segurança</h2>
+        <h2 className="font-bold text-text-primary flex items-center gap-2"><Shield size={20} className="text-purple-400" /> Auditoria de Segurança</h2>
       </div>
-      <div className="flex-1 flex-center text-text-muted">Auditoria em desenvolvimento</div>
+      <div className="flex-1 overflow-auto p-6">
+        <div className="card p-8 max-w-2xl mx-auto" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-xl)' }}>
+          <div className="w-20 h-20 rounded-xl bg-gradient-to-br from-rose-600 to-rose-700 flex items-center justify-center mx-auto mb-4"><Shield size={32} className="text-white" /></div>
+          <h3 className="font-bold text-text-primary text-xl mb-2 text-center">Em Desenvolvimento</h3>
+          <p className="text-text-muted text-center mb-6">Auditoria de segurança, varredura de vulnerabilidades, compliance e relatórios de conformidade</p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="p-4 bg-bg-surface border border-border-default rounded-lg">
+              <h4 className="font-medium text-text-primary mb-2">Recursos Planejados</h4>
+              <ul className="text-sm text-text-muted space-y-1 list-disc list-inside">
+                <li>SAST/DAST scanning</li>
+                <li>Dependency vulnerability check</li>
+                <li>Secret detection</li>
+                <li>Compliance reports</li>
+              </ul>
+            </div>
+            <div className="p-4 bg-bg-surface border border-border-default rounded-lg">
+              <h4 className="font-medium text-text-primary mb-2">Integrações</h4>
+              <ul className="text-sm text-text-muted space-y-1 list-disc list-inside">
+                <li>GitHub Security Advisories</li>
+                <li>NVD / CVE database</li>
+                <li>OWASP Top 10</li>
+                <li>Custom rules engine</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -1083,46 +1291,38 @@ export function SettingsView() {
   return (
     <div className="h-full w-full flex flex-col bg-bg-deep">
       <div className="p-4 border-b border-border-default bg-bg-elevated shrink-0">
-        <h2 className="font-bold text-text-primary">Configurações</h2>
+        <h2 className="font-bold text-text-primary flex items-center gap-2"><Settings size={20} className="text-purple-400" /> Configurações</h2>
       </div>
-      <div className="flex-1 flex-center text-text-muted">Configurações em desenvolvimento</div>
+      <div className="flex-1 overflow-auto p-6">
+        <div className="card p-8 max-w-2xl mx-auto" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-xl)' }}>
+          <div className="w-20 h-20 rounded-xl bg-gradient-to-br from-purple-600 to-purple-700 flex items-center justify-center mx-auto mb-4"><Settings size={32} className="text-white" /></div>
+          <h3 className="font-bold text-text-primary text-xl mb-2 text-center">Em Desenvolvimento</h3>
+          <p className="text-text-muted text-center mb-6">Painel de configurações unificado: provedores, modelos, temas, atalhos, privacidade, backup</p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="p-4 bg-bg-surface border border-border-default rounded-lg">
+              <h4 className="font-medium text-text-primary mb-2">Categorias</h4>
+              <ul className="text-sm text-text-muted space-y-1 list-disc list-inside">
+                <li>Provedores & Modelos IA</li>
+                <li>Aparência & Temas</li>
+                <li>Atalhos de Teclado</li>
+                <li>Privacidade & Dados</li>
+                <li>Backup & Sync</li>
+                <li>Advanced / Developer</li>
+              </ul>
+            </div>
+            <div className="p-4 bg-bg-surface border border-border-default rounded-lg">
+              <h4 className="font-medium text-text-primary mb-2">Ações Rápidas</h4>
+              <div className="space-y-2">
+                <button className="btn-secondary w-full justify-start text-sm">Exportar Configurações</button>
+                <button className="btn-secondary w-full justify-start text-sm">Importar Configurações</button>
+                <button className="btn-secondary w-full justify-start text-sm">Resetar para Padrão</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
-}
-
-// ============================================
-// Game Engine View
-// ============================================
-export function GameEngineView() {
-  return (
-    <div className="h-full w-full flex flex-col bg-bg-deep">
-      <div className="p-4 border-b border-border-default bg-bg-elevated shrink-0">
-        <h2 className="font-bold text-text-primary">Game Engine Studio</h2>
-      </div>
-      <div className="flex-1 flex-center text-text-muted">Game Engine em desenvolvimento</div>
-    </div>
-  );
-}
-
-// ============================================
-// Autonomous View
-// ============================================
-export function AutonomousView() {
-  return (
-    <div className="h-full w-full flex flex-col bg-bg-deep">
-      <div className="p-4 border-b border-border-default bg-bg-elevated shrink-0">
-        <h2 className="font-bold text-text-primary">Autônomo Multi-Agente</h2>
-      </div>
-      <div className="flex-1 flex-center text-text-muted">Autônomo em desenvolvimento</div>
-    </div>
-  );
-}
-
-// ============================================
-// Creative Studio View (alias)
-// ============================================
-export function CreativeStudioView() {
-  return <StudioView />;
 }
 
 // ============================================
@@ -1132,11 +1332,11 @@ export function ExecutionPlanView({ tasks, agents }: { tasks: any[]; agents: any
   return (
     <div className="h-full w-full flex flex-col bg-bg-deep">
       <div className="p-4 border-b border-border-default bg-bg-elevated shrink-0">
-        <h2 className="font-bold text-text-primary">Plano de Execução</h2>
+        <h2 className="font-bold text-text-primary flex items-center gap-2"><ZapIcon size={20} className="text-purple-400" /> Plano de Execução</h2>
       </div>
       <div className="flex-1 overflow-auto p-4">
         {tasks.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim">
+          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim card" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-xl)' }}>
             <ZapIcon size={48} className="opacity-30" />
             <p>Nenhuma tarefa registrada</p>
             <p className="text-xs">Execute uma tarefa para ver o plano aqui</p>
@@ -1144,7 +1344,7 @@ export function ExecutionPlanView({ tasks, agents }: { tasks: any[]; agents: any
         ) : (
           <div className="space-y-3">
             {tasks.map((task, i) => (
-              <div key={i} className="bg-bg-panel border border-border-default rounded-lg p-4">
+              <div key={i} className="card p-4 card-hover" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }}>
                 <div className="flex items-center gap-3 mb-2">
                   <span className={`badge ${isActive(task.status) ? 'badge-running' : task.status === 'completed' || task.status === 'success' || task.status === 'done' ? 'badge-success' : task.status === 'error' || task.status === 'failed' ? 'badge-error' : 'badge-neutral'}`}>
                     {getStatusLabel(task.status)}
@@ -1174,9 +1374,9 @@ export function ModelsView() {
   return (
     <div className="h-full w-full flex flex-col bg-bg-deep">
       <div className="p-4 border-b border-border-default bg-bg-elevated shrink-0">
-        <h2 className="font-bold text-text-primary">Modelos de IA</h2>
+        <h2 className="font-bold text-text-primary flex items-center gap-2"><Brain size={20} className="text-purple-400" /> Modelos de IA</h2>
       </div>
-      <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim">
+      <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim card" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-xl)', margin: '1rem' }}>
         <Brain size={48} className="opacity-30" />
         <p>Gerenciamento de modelos em desenvolvimento</p>
         <p className="text-xs">Configure provedores e modelos nas configurações</p>
@@ -1200,15 +1400,15 @@ export function MemoryView({ project }: { project: string }) {
   return (
     <div className="h-full w-full flex flex-col bg-bg-deep">
       <div className="p-4 border-b border-border-default bg-bg-elevated shrink-0">
-        <h2 className="font-bold text-text-primary">Memória Contextual e Compartilhada</h2>
+        <h2 className="font-bold text-text-primary flex items-center gap-2"><Database size={20} className="text-purple-400" /> Memória Contextual e Compartilhada</h2>
         <p className="text-xs text-text-muted">Contexto persistente do projeto {project}</p>
       </div>
       <div className="flex-1 overflow-auto p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="card p-4">
+        <div className="card p-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }}>
           <h3 className="font-semibold text-text-primary mb-2">Memória do Projeto</h3>
           <pre className="text-xs text-text-muted font-mono whitespace-pre-wrap">{memory ? JSON.stringify(memory, null, 2) : 'Sem dados de memória para este projeto.'}</pre>
         </div>
-        <div className="card p-4">
+        <div className="card p-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }}>
           <h3 className="font-semibold text-text-primary mb-2">Memória Compartilhada</h3>
           <pre className="text-xs text-text-muted font-mono whitespace-pre-wrap">{shared ? JSON.stringify(shared, null, 2) : 'Sem entradas na memória compartilhada.'}</pre>
         </div>
@@ -1228,7 +1428,6 @@ export function DiagnosticsView() {
   const [validationProgress, setValidationProgress] = useState<string>('');
   const [lastRun, setLastRun] = useState<string>('');
 
-  // Load history from localStorage on mount
   useEffect(() => {
     try {
       const saved = localStorage.getItem('walker:diagnostics:history');
@@ -1237,7 +1436,7 @@ export function DiagnosticsView() {
   }, []);
 
   const saveHistory = useCallback((newEntry: any) => {
-    const updated = [newEntry, ...history.slice(0, 19)]; // Keep last 20
+    const updated = [newEntry, ...history.slice(0, 19)];
     setHistory(updated);
     try { localStorage.setItem('walker:diagnostics:history', JSON.stringify(updated)); } catch {}
   }, [history]);
@@ -1267,7 +1466,6 @@ export function DiagnosticsView() {
     setValidationProgress('Iniciando validação completa...');
     
     try {
-      // Call the full validation endpoint (will be implemented in backend)
       const res = await api<any>('/api/diagnostics/full-validation', { 
         method: 'POST',
         body: JSON.stringify({})
@@ -1276,7 +1474,6 @@ export function DiagnosticsView() {
       setValidationProgress('Validação concluída!');
       setLastRun(new Date().toLocaleString('pt-BR'));
       
-      // Save to history
       saveHistory({
         timestamp: new Date().toISOString(),
         score: res?.score?.totalScore || 0,
@@ -1284,7 +1481,6 @@ export function DiagnosticsView() {
         details: res
       });
       
-      // Reload data
       await load();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -1365,7 +1561,7 @@ export function DiagnosticsView() {
       )}
 
       {/* Content */}
-      <div className="flex-1 overflow-auto p-4">
+      <div className="flex-1 overflow-auto p-4 scrollbar-thin">
         {!data && !loading ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim">
             <Loader2 size={48} className="animate-spin text-purple-400" />
@@ -1375,12 +1571,12 @@ export function DiagnosticsView() {
           <>
             {/* Score Summary Card */}
             {diagnostics?.ok && diagnostics.data && (
-              <div className="card p-4 mb-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)' }}>
+              <div className="card p-4 mb-4 card-hover" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }}>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-4">
                     <div className="w-16 h-16 rounded-xl flex items-center justify-center text-2xl font-bold text-white" style={{ 
                       background: diagnostics.data.coreValidation?.verified ? 'linear-gradient(135deg, #22c55e, #16a34a)' : 
-                                 diagnostics.data.counts?.funcional > 10 ? 'linear-gradient(135deg, #f59e0b, #d97706)' : 'linear-gradient(135deg, #ef4444, #dc2626)' 
+                               diagnostics.data.counts?.funcional > 10 ? 'linear-gradient(135deg, #f59e0b, #d97706)' : 'linear-gradient(135deg, #ef4444, #dc2626)' 
                     }}>
                       {diagnostics.data.coreValidation?.verified ? '✓' : diagnostics.data.counts?.funcional > 10 ? '⚠' : '✗'}
                     </div>
@@ -1406,7 +1602,7 @@ export function DiagnosticsView() {
 
             {/* Subsystems Matrix */}
             {diagnostics?.ok && diagnostics.data?.subsystems && (
-              <div className="card p-4 mb-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)' }}>
+              <div className="card p-4 mb-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }}>
                 <h3 className="font-semibold mb-3 text-text-primary flex items-center gap-2">
                   <Server size={18} className="text-purple-400" /> Matriz de Subsistemas ({diagnostics.data.subsystems.length})
                 </h3>
@@ -1448,13 +1644,13 @@ export function DiagnosticsView() {
 
             {/* Core Validation Details */}
             {diagnostics?.ok && diagnostics.data?.coreValidation && (
-              <div className="card p-4 mb-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)' }}>
+              <div className="card p-4 mb-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }}>
                 <h3 className="font-semibold mb-3 text-text-primary flex items-center gap-2">
                   <Shield size={18} className="text-purple-400" /> Validação de Módulos Core (Evidência Real)
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
                   {Object.entries(diagnostics.data.coreValidation).map(([key, val]: [string, any]) => (
-                    <div key={key} className="p-3 rounded-lg" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-default)' }}>
+                    <div key={key} className="p-3 rounded-lg" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-md)' }}>
                       <div className="flex items-center justify-between mb-2">
                         <span className="font-medium text-text-primary capitalize">{key.replace(/([A-Z])/g, ' $1').trim()}</span>
                         <span className={`badge ${val.verified ? 'badge-success' : 'badge-error'}`}>
@@ -1481,27 +1677,27 @@ export function DiagnosticsView() {
 
             {/* System Resources */}
             {resources && (
-              <div className="card p-4 mb-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)' }}>
+              <div className="card p-4 mb-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }}>
                 <h3 className="font-semibold mb-3 text-text-primary flex items-center gap-2">
                   <Cpu size={18} className="text-purple-400" /> Recursos do Sistema
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                  <div className="p-3 rounded-lg" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-default)' }}>
+                  <div className="p-3 rounded-lg" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-md)' }}>
                     <small className="text-text-muted block mb-1">CPU</small>
                     <strong className="text-xl font-bold text-text-primary">{fmt(resources.cpu?.loadPct, '%')}</strong>
                     <p className="text-text-muted text-sm">{resources.cpu?.model || 'Não informado'}</p>
                   </div>
-                  <div className="p-3 rounded-lg" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-default)' }}>
+                  <div className="p-3 rounded-lg" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-md)' }}>
                     <small className="text-text-muted block mb-1">RAM</small>
                     <strong className="text-xl font-bold text-text-primary">{fmt(resources.ram?.usedPct, '%')}</strong>
                     <p className="text-text-muted text-sm">{fmt(resources.ram?.totalGB)} GB total</p>
                   </div>
-                  <div className="p-3 rounded-lg" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-default)' }}>
+                  <div className="p-3 rounded-lg" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-md)' }}>
                     <small className="text-text-muted block mb-1">VRAM</small>
                     <strong className="text-xl font-bold text-text-primary">{fmt(resources.vram?.vramMB ?? resources.gpu?.vramMB, ' MB')}</strong>
                     <p className="text-text-muted text-sm">{resources.gpu?.name || 'Não informado'}</p>
                   </div>
-                  <div className="p-3 rounded-lg" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-default)' }}>
+                  <div className="p-3 rounded-lg" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-md)' }}>
                     <small className="text-text-muted block mb-1">Temp. GPU</small>
                     <strong className="text-xl font-bold text-text-primary">{fmt(resources.gpu?.temperature, ' °C')}</strong>
                     <p className="text-text-muted text-sm">Sensor do hardware</p>
@@ -1512,7 +1708,7 @@ export function DiagnosticsView() {
 
             {/* Hardware Info */}
             {hardware && (
-              <div className="card p-4 mb-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)' }}>
+              <div className="card p-4 mb-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }}>
                 <h3 className="font-semibold mb-3 text-text-primary flex items-center gap-2">
                   <Monitor size={18} className="text-purple-400" /> Hardware Detectado
                 </h3>
@@ -1525,16 +1721,16 @@ export function DiagnosticsView() {
             )}
 
             {/* History */}
-            <div className="card p-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)' }}>
+            <div className="card p-4" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-lg)' }}>
               <h3 className="font-semibold mb-3 text-text-primary flex items-center gap-2">
                 <History size={18} className="text-purple-400" /> Histórico de Avaliações
               </h3>
               {history.length === 0 ? (
                 <p className="text-text-muted text-sm">Nenhuma avaliação executada ainda. Clique em "Executar Validação Completa" para iniciar.</p>
               ) : (
-                <div className="space-y-2 max-h-60 overflow-auto">
+                <div className="space-y-2 max-h-60 overflow-auto scrollbar-thin">
                   {history.map((h, i) => (
-                    <div key={i} className="p-3 rounded-lg flex items-center justify-between" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-default)' }}>
+                    <div key={i} className="p-3 rounded-lg flex items-center justify-between" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-md)' }}>
                       <div className="flex items-center gap-3">
                         <span className={`badge ${h.status === 'success' ? 'badge-success' : h.status === 'warning' ? 'badge-warning' : 'badge-error'}`}>
                           {h.status === 'success' ? 'Sucesso' : h.status === 'warning' ? 'Atenção' : 'Falha'}
@@ -1555,6 +1751,60 @@ export function DiagnosticsView() {
             </div>
           </>
         )}
+      </div>
+    </div>
+  );
+}
+
+// ============================================
+// Game Engine View
+// ============================================
+export function GameEngineView() {
+  return (
+    <div className="h-full w-full flex flex-col bg-bg-deep">
+      <div className="p-4 border-b border-border-default bg-bg-elevated shrink-0">
+        <h2 className="font-bold text-text-primary flex items-center gap-2"><Package size={20} className="text-purple-400" /> Game Engine</h2>
+      </div>
+      <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim card" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-xl)', margin: '1rem' }}>
+        <Package size={48} className="opacity-30" />
+        <p>Game Engine View - Em desenvolvimento</p>
+        <p className="text-xs">Integração com engines de jogos</p>
+      </div>
+    </div>
+  );
+}
+
+// ============================================
+// Autonomous View
+// ============================================
+export function AutonomousView() {
+  return (
+    <div className="h-full w-full flex flex-col bg-bg-deep">
+      <div className="p-4 border-b border-border-default bg-bg-elevated shrink-0">
+        <h2 className="font-bold text-text-primary flex items-center gap-2"><ZapIcon size={20} className="text-purple-400" /> Modo Autônomo</h2>
+      </div>
+      <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim card" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-xl)', margin: '1rem' }}>
+        <ZapIcon size={48} className="opacity-30" />
+        <p>Modo Autônomo - Em desenvolvimento</p>
+        <p className="text-xs">Execução autônoma de tarefas complexas</p>
+      </div>
+    </div>
+  );
+}
+
+// ============================================
+// Creative Studio View
+// ============================================
+export function CreativeStudioView() {
+  return (
+    <div className="h-full w-full flex flex-col bg-bg-deep">
+      <div className="p-4 border-b border-border-default bg-bg-elevated shrink-0">
+        <h2 className="font-bold text-text-primary flex items-center gap-2"><Sparkles size={20} className="text-purple-400" /> Creative Studio</h2>
+      </div>
+      <div className="flex-1 flex flex-col items-center justify-center gap-4 text-text-dim card" style={{ background: 'var(--bg-panel)', borderColor: 'var(--border-default)', borderRadius: 'var(--radius-xl)', margin: '1rem' }}>
+        <Sparkles size={48} className="opacity-30" />
+        <p>Creative Studio - Em desenvolvimento</p>
+        <p className="text-xs">Design 3D, assets, shaders e criativo</p>
       </div>
     </div>
   );

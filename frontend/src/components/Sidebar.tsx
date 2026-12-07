@@ -2,7 +2,8 @@ import {
   Home, MessageSquare, FolderTree, FileCode, Code, Users, Zap, Terminal, Globe,
   Monitor, Cpu, GitBranch, Brain, Network, ScrollText, Settings,
   ChevronLeft, ChevronRight, BarChart3, Sparkles, Activity, Database,
-  FolderOpen, Pin, Archive, ListChecks
+  FolderOpen, Pin, Archive, ListChecks, Layers, Shield, TestTube,
+  Wrench, Server, GitMerge, MemoryStick, Palette, Joystick
 } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import type { ReactNode } from 'react';
@@ -16,33 +17,36 @@ export type ViewId =
 
 const NAV_GROUPS = [
   {
+    id: 'workspace',
     title: 'WORKSPACE',
     items: [
-      { id: 'home', label: 'Visão geral', icon: <Home size={16} /> },
-      { id: 'chat', label: 'Conversas', icon: <MessageSquare size={16} /> },
-      { id: 'projects', label: 'Projetos', icon: <FolderTree size={16} /> },
-      { id: 'files', label: 'Arquivos', icon: <FileCode size={16} /> },
-      { id: 'editor', label: 'Editor', icon: <Code size={16} /> },
+      { id: 'home', label: 'Visão Geral', icon: <Home size={16} />, shortcut: '1' },
+      { id: 'chat', label: 'Conversas', icon: <MessageSquare size={16} />, shortcut: '2' },
+      { id: 'projects', label: 'Projetos', icon: <FolderTree size={16} />, shortcut: '3' },
+      { id: 'files', label: 'Arquivos', icon: <FileCode size={16} />, shortcut: '4' },
+      { id: 'editor', label: 'Editor', icon: <Code size={16} />, shortcut: '5' },
     ]
   },
   {
+    id: 'intelligence',
     title: 'INTELIGÊNCIA',
     items: [
-      { id: 'agents', label: 'Agentes', icon: <Users size={16} /> },
-      { id: 'tasks', label: 'Plano Execução', icon: <Zap size={16} /> },
+      { id: 'agents', label: 'Agentes', icon: <Users size={16} />, shortcut: 'A' },
+      { id: 'tasks', label: 'Plano de Execução', icon: <ListChecks size={16} />, shortcut: 'T' },
       { id: 'autonomous', label: 'Autônomo', icon: <Brain size={16} /> },
       { id: 'execution', label: 'Execução', icon: <Zap size={16} /> },
-      { id: 'dashboard', label: 'Dashboard', icon: <BarChart3 size={16} /> },
+      { id: 'dashboard', label: 'Dashboard', icon: <BarChart3 size={16} />, shortcut: 'D' },
       { id: 'models', label: 'Modelos e APIs', icon: <Network size={16} /> },
       { id: 'memory', label: 'Memória', icon: <Database size={16} /> },
     ]
   },
   {
+    id: 'development',
     title: 'DESENVOLVIMENTO',
     items: [
       { id: 'terminal', label: 'Terminal', icon: <Terminal size={16} /> },
-      { id: 'game', label: 'Game Studio', icon: <Monitor size={16} /> },
-      { id: 'creative', label: 'Creative Studio', icon: <Sparkles size={16} /> },
+      { id: 'game', label: 'Game Studio', icon: <Joystick size={16} /> },
+      { id: 'creative', label: 'Creative Studio', icon: <Palette size={16} /> },
       { id: 'browser', label: 'Navegador', icon: <Globe size={16} /> },
       { id: 'computer', label: 'Computer Use', icon: <Cpu size={16} /> },
       { id: 'github', label: 'GitHub', icon: <GitBranch size={16} /> },
@@ -51,6 +55,7 @@ const NAV_GROUPS = [
     ]
   },
   {
+    id: 'system',
     title: 'SISTEMA',
     items: [
       { id: 'diagnostics', label: 'Diagnóstico', icon: <Activity size={16} /> },
@@ -97,16 +102,33 @@ export default function Sidebar({
     onView(id);
   };
 
+  const getActiveGroup = () => {
+    for (const group of NAV_GROUPS) {
+      if (group.items.some(item => item.id === view)) return group.id;
+    }
+    return 'workspace';
+  };
+
   return (
-    <nav className={`studio-navigation flex flex-col h-full overflow-hidden ${collapsed ? 'is-collapsed' : ''}`} aria-label="Navegação principal" style={{ minWidth: collapsed ? '52px' : '164px' }}>
+    <nav
+      className={`flex flex-col h-full overflow-hidden ${collapsed ? 'is-collapsed' : ''}`}
+      aria-label="Navegação principal"
+      style={{ minWidth: collapsed ? '56px' : '280px', width: collapsed ? '56px' : '280px' }}
+    >
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 h-12 px-3 border-b border-border-default bg-bg-elevated/50 flex-shrink-0">
+      <div className="flex items-center justify-between gap-2 h-[var(--topbar-height)] px-3 border-b border-border-default bg-bg-elevated/50 flex-shrink-0">
         {!collapsed && (
-          <span className="font-semibold text-xs text-text-muted tracking-wider uppercase flex items-center gap-2">
-            <span className="text-purple-400">WALKER</span>
-            <span className="text-border-strong">IA</span>
-            <span className="text-purple-300 font-mono text-[10px]">{officialVersion}</span>
-          </span>
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="logo-tech flex-shrink-0" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+              </svg>
+            </div>
+            <div className="min-w-0">
+              <div className="wordmark-walker text-sm leading-tight">WALKER IA</div>
+              <span className="text-[10px] text-text-dim font-mono">{officialVersion}</span>
+            </div>
+          </div>
         )}
         <button
           onClick={onToggle}
@@ -121,55 +143,68 @@ export default function Sidebar({
       {/* Navigation */}
       <div className="flex-1 min-h-0 overflow-auto px-2 py-2 scrollbar-thin" ref={scrollRef}>
         {NAV_GROUPS.map((group, groupIndex) => (
-          <section key={group.title} className="mb-3" onMouseEnter={() => setHoveredGroup(group.title)} onMouseLeave={() => setHoveredGroup(null)}>
+          <section
+            key={group.id}
+            className={`mb-3 ${hoveredGroup === group.id ? 'group-hovered' : ''}`}
+            onMouseEnter={() => !collapsed && setHoveredGroup(group.id)}
+            onMouseLeave={() => setHoveredGroup(null)}
+          >
             {!collapsed && (
-              <h2 className="px-2 py-1 text-[10px] font-semibold text-text-dim tracking-wider uppercase flex items-center gap-2">
-                <span>{group.title}</span>
-                <span className="flex-1 divider" />
-              </h2>
+              <div className="flex items-center gap-2 px-2 py-1.5">
+                <h2 className="text-[10px] font-semibold text-text-dim tracking-wider uppercase flex-1">
+                  {group.title}
+                </h2>
+                <span className="divider" />
+              </div>
             )}
             <div className="space-y-1">
-              {group.items.map(item => (
-                <button
-                  key={item.id}
-                  title={collapsed ? item.label : ''}
-                  aria-label={item.label}
-                  aria-current={view === item.id ? 'page' : undefined}
-                  className={`w-full flex items-center gap-3 px-2 py-2 rounded-lg text-sm transition-all duration-150 ${collapsed ? 'justify-center' : ''} ${
-                    view === item.id
-                      ? 'active bg-gradient-to-r from-purple-600/20 to-purple-700/10 text-white border border-purple-500/30 shadow-[0_0_12px_rgba(139,92,246,0.15)]'
-                      : 'text-text-secondary hover:text-white hover:bg-bg-hover'
-                  }`}
-                  onClick={() => handleNavClick(item.id as ViewId)}
-                  style={{ borderRadius: '8px' }}
-                >
-                  <span className="flex-shrink-0" style={{ width: '20px', height: '20px' }}>{item.icon}</span>
-                  {!collapsed && <span className="truncate flex-1">{item.label}</span>}
-                </button>
-              ))}
+              {group.items.map(item => {
+                const isActive = view === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    title={collapsed ? (item.shortcut ? `${item.label} (${item.shortcut})` : item.label) : ''}
+                    aria-label={item.shortcut ? `${item.label} (${item.shortcut})` : item.label}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`sidebar-nav-item w-full ${collapsed ? 'justify-center' : ''} ${isActive ? 'active' : ''}`}
+                    onClick={() => handleNavClick(item.id as ViewId)}
+                    style={{ borderRadius: 'var(--radius-sm)' }}
+                  >
+                    <span className="icon" style={{ width: '20px', height: '20px' }}>{item.icon}</span>
+                    {!collapsed && (
+                      <span className="truncate flex-1">{item.label}</span>
+                    )}
+                    {!collapsed && item.shortcut && (
+                      <kbd className="px-1.5 py-0.5 bg-bg-input border border-border-default rounded text-[9px] text-text-dim font-mono flex-shrink-0">
+                        {item.shortcut}
+                      </kbd>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </section>
         ))}
 
         {/* Explorer Tabs when in files view */}
-        {false && view === 'files' && !collapsed && (
-          <section className="mt-4 pt-4 border-t border-border-default">
-            <div className="flex items-center gap-2 px-1 mb-2">
-              {['files', 'conv', 'agents', 'tasks'].map(tab => (
+        {!collapsed && view === 'files' && (
+          <section className="mt-4 pt-4 border-t border-border-subtle">
+            <div className="flex items-center gap-1 px-1 mb-2">
+              {(['files', 'conv', 'agents', 'tasks'] as const).map(tab => (
                 <button
                   key={tab}
                   className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-medium transition-all ${
                     leftTab === tab
-                      ? 'text-purple-300 bg-purple-600/15 border border-purple-500/20'
+                      ? 'text-purple-300 bg-purple-600/10 border border-purple-500/15'
                       : 'text-text-muted hover:text-white hover:bg-bg-hover'
                   }`}
-                  onClick={() => setLeftTab(tab as any)}
+                  onClick={() => setLeftTab(tab)}
+                  title={tab === 'files' ? 'Arquivos' : tab === 'conv' ? 'Conversas' : tab === 'agents' ? 'Agentes' : 'Tarefas'}
                 >
                   {tab === 'files' && <FolderOpen size={13} className="mx-auto" />}
                   {tab === 'conv' && <MessageSquare size={13} className="mx-auto" />}
                   {tab === 'agents' && <Users size={13} className="mx-auto" />}
-                  {tab === 'tasks' && <Zap size={13} className="mx-auto" />}
-                  {!collapsed && <span className="hidden sm:inline ml-1">{tab === 'files' ? 'Arquivos' : tab === 'conv' ? 'Conversas' : tab === 'agents' ? 'Agentes' : 'Tarefas'}</span>}
+                  {tab === 'tasks' && <ListChecks size={13} className="mx-auto" />}
                 </button>
               ))}
             </div>
@@ -196,10 +231,13 @@ export default function Sidebar({
       </div>
 
       {/* Footer */}
-      <div className="flex items-center gap-2 px-3 py-2 border-t border-border-default bg-bg-elevated/50 flex-shrink-0">
-        <span className={`status-dot ${connected === true ? 'online' : connected === false ? 'offline' : 'idle'}`} style={{ width: '7px', height: '7px' }} />
+      <div className="flex items-center gap-2 px-3 py-2 border-t border-border-subtle bg-bg-elevated/50 flex-shrink-0">
+        <span
+          className={`status-dot ${connected === true ? 'online' : connected === false ? 'offline' : 'idle'}`}
+          style={{ width: '7px', height: '7px' }}
+        />
         {!collapsed && (
-          <span className="text-[10px] text-text-muted flex-1 truncate">
+          <span className="text-[10px] text-text-dim flex-1 truncate">
             {connected === true ? 'Conectado' : connected === false ? 'Sem conexão' : 'Conectando'} · {officialVersion}
           </span>
         )}
@@ -296,8 +334,9 @@ function ConversationsPanelInline({ project, activeId, nonce, onLoad }: { projec
     let alive = true;
     const load = async () => {
       try {
+        const token = (document.querySelector('meta[name="walker-token"]')?.getAttribute('content') || '').trim();
         const res = await fetch(`/api/conversations/sessions?project=${encodeURIComponent(project)}`, {
-          headers: { 'X-Walker-Token': (document.querySelector('meta[name="walker-token"]')?.getAttribute('content') || '').trim() }
+          headers: { 'X-Walker-Token': token }
         });
         if (res.ok) {
           const data = await res.json();
@@ -320,21 +359,19 @@ function ConversationsPanelInline({ project, activeId, nonce, onLoad }: { projec
         sessions.map(s => (
           <button
             key={s.id}
-            className={`w-full flex items-center gap-2 px-2 py-2 rounded-lg text-sm text-left transition-colors ${
-              activeId === s.id
-                ? 'bg-gradient-to-r from-purple-600/20 to-purple-700/10 text-white border border-purple-500/30'
-                : 'text-text-secondary hover:text-white hover:bg-bg-hover'
-            }`}
+            className={`conversation-item w-full ${activeId === s.id ? 'active' : ''}`}
             onClick={() => onLoad(s.id)}
-            style={{ borderRadius: '8px' }}
+            style={{ borderRadius: 'var(--radius-sm)' }}
           >
-            <MessageSquare size={14} className={activeId === s.id ? 'text-purple-300' : 'text-text-muted'} />
-            <div className="flex-1 min-w-0 flex flex-col">
-              <span className="truncate font-medium">{s.title || 'Sem título'}</span>
-              <span className="text-[10px] text-text-dim truncate">{s.messages} mensagens · {new Date(s.updatedAt).toLocaleString()}</span>
+            <div className="avatar bg-purple-600/20 text-purple-400">
+              <MessageSquare size={14} />
             </div>
-            {s.pinned && <Pin size={10} className="text-amber-400" />}
-            {s.archived && <Archive size={10} className="text-text-dim" />}
+            <div className="content">
+              <span className="title">{s.title || 'Sem título'}</span>
+              <span className="meta">{s.messages} mensagens · {new Date(s.updatedAt).toLocaleString()}</span>
+            </div>
+            {s.pinned && <Pin size={12} className="text-amber-400 flex-shrink-0" />}
+            {s.archived && <Archive size={12} className="text-text-dim flex-shrink-0" />}
           </button>
         ))
       )}
@@ -343,27 +380,31 @@ function ConversationsPanelInline({ project, activeId, nonce, onLoad }: { projec
 }
 
 function AgentsPanelInline({ agents, tasks, specs }: { agents: any[]; tasks: any[]; specs: any[] }) {
+  const isActive = (s: string) => ['working', 'running', 'busy'].includes(s);
+
   return (
     <div className="h-[calc(100%-60px)] overflow-auto scrollbar-thin space-y-1">
       {specs.map(spec => {
         const agent = agents.find(a => a.name === spec.name || a.id === spec.id);
         const status = agent?.status || 'idle';
-        const runningTasks = tasks.filter(t => t.agent === spec.id && t.status === 'running').length;
+        const runningTasks = tasks.filter(t => t.agent === spec.id && isActive(t.status)).length;
+        const kind = (spec.id || '').toLowerCase();
         return (
-          <div key={spec.id} className="p-2 rounded-lg bg-bg-elevated/50 border border-border-default/50">
-            <div className="flex items-center gap-2 mb-1">
-              <span className={`agent-icon ${spec.color}`}>{spec.icon}</span>
-              <div className="flex-1 min-w-0">
+          <div key={spec.id} className="agent-card">
+            <div className="agent-card-header">
+              <span className={`status-dot ${isActive(status) ? 'busy' : status === 'error' || status === 'failed' ? 'error' : 'idle'}`} style={{ width: '7px', height: '7px' }} />
+              <span className={`agent-icon ${kind}`}>{spec.icon}</span>
+              <div className="info">
                 <div className="flex items-center gap-1">
-                  <span className="font-medium text-xs truncate">{spec.name}</span>
-                  <span className={`status-dot ${status === 'running' || status === 'working' || status === 'busy' ? 'busy' : status === 'error' ? 'error' : 'idle'}`} style={{ width: '6px', height: '6px' }} />
+                  <span className="name">{spec.name}</span>
+                  <span className={`status-dot ${isActive(status) ? 'busy' : status === 'error' ? 'error' : 'idle'}`} style={{ width: '6px', height: '6px' }} />
                 </div>
-                <div className="text-[10px] text-text-dim truncate">{spec.role}</div>
+                <div className="role">{spec.role}</div>
               </div>
             </div>
             {runningTasks > 0 && (
-              <div className="text-[10px] text-info flex items-center gap-1">
-                <Zap size={10} /> {runningTasks} tarefa(s) ativa(s)
+              <div className="details flex items-center gap-1 text-info">
+                <Zap size={10} /> {runningTasks} ativa(s)
               </div>
             )}
           </div>
@@ -374,24 +415,26 @@ function AgentsPanelInline({ agents, tasks, specs }: { agents: any[]; tasks: any
 }
 
 function ExecutionPlanInline({ tasks, agents }: { tasks: any[]; agents: any[] }) {
+  const isActive = (s: string) => ['working', 'running', 'busy'].includes(s);
+
   return (
     <div className="h-[calc(100%-60px)] overflow-auto scrollbar-thin space-y-1">
       {tasks.length === 0 ? (
         <div className="px-2 py-4 text-center text-text-dim text-sm">Nenhuma tarefa registrada</div>
       ) : (
         tasks.map((task, i) => (
-          <div key={i} className="p-2 rounded-lg bg-bg-elevated/50 border border-border-default/50">
-            <div className="flex items-center gap-2 mb-1">
-              <span className={`badge ${task.status === 'running' ? 'badge-running' : task.status === 'completed' ? 'badge-success' : task.status === 'error' ? 'badge-error' : 'badge-neutral'}`}>
+          <div key={i} className="agent-card">
+            <div className="agent-card-header">
+              <span className={`badge ${isActive(task.status) ? 'badge-running' : task.status === 'completed' || task.status === 'success' || task.status === 'done' ? 'badge-success' : task.status === 'error' || task.status === 'failed' ? 'badge-error' : 'badge-neutral'}`}>
                 {task.status}
               </span>
-              <span className="text-xs font-medium text-text-primary truncate flex-1">{task.label || task.currentStep || 'Tarefa'}</span>
+              <span className="name truncate flex-1">{task.label || task.currentStep || 'Tarefa'}</span>
             </div>
-            <div className="flex items-center gap-2 text-[10px] text-text-dim">
+            <div className="details flex items-center gap-2 text-[10px] text-text-dim">
               {task.agent && <span className="flex items-center gap-1"><Users size={10} /> {task.agent}</span>}
               {typeof task.progress === 'number' && (
-                <div className="flex-1 h-1.5 bg-bg-base rounded-full overflow-hidden">
-                  <div className="h-full bg-purple-500 rounded-full transition-all" style={{ width: `${task.progress}%` }} />
+                <div className="flex-1 h-1.5 bg-bg-input rounded-full overflow-hidden">
+                  <div className="h-full bg-purple-500 rounded-full transition-all" style={{ width: `${Math.max(0, Math.min(100, task.progress))}%` }} />
                 </div>
               )}
             </div>

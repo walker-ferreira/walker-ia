@@ -10,6 +10,7 @@ import ExplorerView from './components/ExplorerView';
 import ConversationsPanel from './components/ConversationsPanel';
 import AgentsPanel from './components/AgentsPanel';
 import BottomPanel from './components/BottomPanel';
+import CreateProjectForm from './components/CreateProjectForm';
 import { api } from './api';
 import type { StatusData } from './types';
 
@@ -26,6 +27,8 @@ const DashboardView = lazy(() => import('./components/SecondaryViews').then(m =>
 const AutonomousView = lazy(() => import('./components/SecondaryViews').then(m => ({ default: m.AutonomousView })));
 const CreativeStudioView = lazy(() => import('./components/SecondaryViews').then(m => ({ default: m.CreativeStudioView })));
 const ExecutionPlanView = lazy(() => import('./components/SecondaryViews').then(m => ({ default: m.ExecutionPlanView })));
+const MemoryView = lazy(() => import('./components/SecondaryViews').then(m => ({ default: m.MemoryView })));
+const DiagnosticsView = lazy(() => import('./components/SecondaryViews').then(m => ({ default: m.DiagnosticsView })));
 
 type EditorHandle = {
   setValue: (v: string) => void;
@@ -37,7 +40,7 @@ type ExtendedViewId =
   | 'home' | 'chat' | 'projects' | 'files' | 'editor' 
   | 'agents' | 'tasks' | 'terminal' | 'browser' | 'studio' 
   | 'game' | 'computer' | 'github' | 'models' | 'dashboard' 
-  | 'autonomous' | 'audit' | 'settings' | 'creative' | 'execution';
+  | 'autonomous' | 'audit' | 'settings' | 'creative' | 'execution' | 'memory' | 'diagnostics';
 
 type LayoutMode = 'chat' | 'dev' | 'multiagent' | 'dashboard' | 'creative' | 'execution';
 
@@ -48,11 +51,6 @@ const LAYOUTS: { id: LayoutMode; label: string; icon: React.ReactNode; desc: str
   { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={16} />, desc: 'Métricas e visão geral', shortcut: '4' },
   { id: 'creative', label: 'Criativo', icon: <Sparkles size={16} />, desc: '3D, Design, Game Dev', shortcut: '5' },
   { id: 'execution', label: 'Execução', icon: <ZapIcon size={16} />, desc: 'Plano e monitoramento', shortcut: '6' },
-];
-
-const PROJECTS = [
-  { id: 'walker-ferreira/SKY-HATCH-LEGENDS', name: 'SKY-HATCH-LEGENDS', icon: <Monitor size={13} /> },
-  { id: 'default', name: 'Projeto Padrão', icon: <FolderTree size={13} /> },
 ];
 
 const AGENT_SPECS = [
@@ -216,7 +214,19 @@ export default function App() {
         break;
     }
     setLayoutMenuOpen(false);
-  }, [activeSession]);
+  }, [activeSession, newSession]);
+
+  const resetLayout = useCallback(() => {
+    try { localStorage.removeItem('walker:layout'); } catch {}
+    setExplorerW(260);
+    setAgentsW(320);
+    setBottomH(240);
+    setCollapsed(false);
+    setShowExplorer(true);
+    setShowAgents(true);
+    setShowBottom(false);
+    setLayout('chat');
+  }, []);
 
   const saveFile = useCallback(async () => {
     if (!activeTab || view !== 'editor' || !writeAllowed || savingRef.current || tabContent.current[activeTab] === undefined) return;
@@ -242,7 +252,15 @@ export default function App() {
 
   useEffect(() => {
     let alive = true;
-    const tick = () => api<StatusData & {autonomyLevel?:string}>('/api/status').then(d => { if (alive) { setStatus(d); setConnected(true); if (d.autonomyLevel) setAutonomy(d.autonomyLevel); } }).catch(() => { if (alive) setConnected(false); });
+    let inFlight = false;
+    const tick = () => {
+      if (inFlight) return;
+      inFlight = true;
+      api<StatusData & { autonomyLevel?: string }>('/api/status')
+        .then(d => { if (alive) { setStatus(d); setConnected(true); if (d.autonomyLevel) setAutonomy(d.autonomyLevel); } })
+        .catch(() => { if (alive) setConnected(false); })
+        .finally(() => { inFlight = false; });
+    };
     tick();
     const id = setInterval(tick, 3000);
     return () => { alive = false; clearInterval(id); };
@@ -443,6 +461,8 @@ export default function App() {
       case 'settings': return <Suspense fallback={<Loading />}><SettingsView /></Suspense>;
       case 'creative': return <Suspense fallback={<Loading />}><CreativeStudioView /></Suspense>;
       case 'execution': return <Suspense fallback={<Loading />}><ExecutionPlanView tasks={status.tasks} agents={status.agents} /></Suspense>;
+      case 'memory': return <Suspense fallback={<Loading />}><MemoryView project={project} /></Suspense>;
+      case 'diagnostics': return <Suspense fallback={<Loading />}><DiagnosticsView /></Suspense>;
       default: return (
         <ChatView 
           key={`${project}:${activeSession}:${sessionNonce}`}
@@ -464,6 +484,10 @@ export default function App() {
   return (
     <div className="h-full w-full flex flex-col bg-bg-deep text-text-primary font-sans" style={{ fontSize: '13px' }}>
       <Topbar
+        version={status.version || 'V10.2'}
+        branch={status.branch || 'N/D'}
+        onView={setView}
+        onResetLayout={resetLayout}
         connected={connected} paused={status.paused}
         onResume={() => { void api('/api/tasks/resume', { method: 'POST' }).catch(e => setSessionError(e.message)); }}
         onAutonomy={level => { void api<{level:string}>('/api/autonomy', { method: 'POST', body: JSON.stringify({ level }) }).then(d => setAutonomy(d.level)).catch(e => setSessionError(e.message)); }}
@@ -493,6 +517,8 @@ export default function App() {
       
       <div className="flex-1 min-h-0 flex overflow-hidden" style={{ padding: '6px' }}>
         <Sidebar 
+          version={status.version || 'V10.2'}
+          onSelectSession={id => setActiveSession(id)}
           connected={connected}
           view={view as any}
           onView={(v) => { if (v === 'chat' && !activeSession) { void newSession(); } else setView(v); }}
@@ -534,7 +560,7 @@ export default function App() {
           {showBottom && <div className="splitter-h" onMouseDown={e => startDrag(e, 'h', dy => setBottomH(h => clamp(h - dy, 120, 520)))} />}
           
           <div style={{ height: showBottom ? bottomH : 0, display: showBottom ? 'flex' : 'none' }} className="flex flex-col bg-bg-elevated border-t border-border-default flex-shrink-0 min-h-[120px] max-h-[520px] rounded-b-xl overflow-hidden">
-            {showBottom && <BottomPanel />}
+            {showBottom && <BottomPanel project={project} onClose={() => setShowBottom(false)} />}
           </div>
         </main>
         
@@ -548,9 +574,9 @@ export default function App() {
       <footer className="h-[28px] min-h-[28px] flex items-center gap-3 px-3 bg-bg-elevated border-t border-border-default flex-shrink-0 overflow-hidden text-xs" style={{ background: 'linear-gradient(180deg, var(--bg-elevated), var(--bg-surface))' }}>
         <span className="flex-gap-2">
           <span className={`status-dot ${connected === true ? 'online' : connected === false ? 'offline' : 'idle'}`} />
-          <span className="wordmark-walker-sm">WALKER IA 10.1</span>
+          <span className="wordmark-walker-sm">WALKER IA {status.version || 'V10.2'}</span>
         </span>
-        <span className="text-text-muted flex-gap-2"><span className="status-secondary">Projeto:</span><strong className="text-text-secondary">{PROJECTS.find(p => p.id === project)?.name || project}</strong></span>
+        <span className="text-text-muted flex-gap-2"><span className="status-secondary">Projeto:</span><strong className="text-text-secondary">{projectsList.find(p => p.id === project)?.name || project}</strong></span>
         <span className="text-text-muted flex-gap-2"><span className="status-secondary">Modo:</span><strong className="text-text-secondary">{mode === 'AUTOFREE' ? 'AUTO FREE' : mode}</strong></span>
         <span className="text-text-muted flex-gap-2"><span className="status-secondary">Modelo:</span><strong className="text-text-secondary">{model === 'auto' ? 'Automático' : model}</strong></span>
         <span className="flex-1 min-w-0" />
@@ -697,7 +723,7 @@ function HomeView({ onNewSession, onOpenProject, layout, applyLayout, setView, m
       </div>
 
       <div className="mt-4 text-text-dim text-sm flex-gap-2">
-        <span>v10.1</span><span className="text-border-strong">·</span><span className="badge badge-purple">AUTO FREE</span><span className="text-border-strong">·</span><span>Autonomous Intelligence Studio</span>
+        <span>v10.2</span><span className="text-border-strong">·</span><span className="badge badge-purple">AUTO FREE</span><span className="text-border-strong">·</span><span>Autonomous Intelligence Studio</span>
       </div>
     </div>
   );
@@ -793,67 +819,5 @@ function ProjectPermissions({ project, onWriteChange }: { project: string; onWri
         </div>
       )}
     </div>
-  );
-}
-
-function CreateProjectForm({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
-  const [owner, setOwner] = useState('');
-  const [repo, setRepo] = useState('');
-  const [fileRead, setFileRead] = useState(true);
-  const [fileWrite, setFileWrite] = useState(true);
-  const [gitBranch, setGitBranch] = useState(true);
-  const [gitCommit, setGitCommit] = useState(true);
-  const [gitPush, setGitPush] = useState(false);
-  const [gitPr, setGitPr] = useState(true);
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    if (!owner.trim() || !repo.trim()) { setError('Owner e repositório são obrigatórios.'); return; }
-    if (!/^[A-Za-z0-9_-]+$/.test(owner) || !/^[A-Za-z0-9_.-]+$/.test(repo)) { setError('Owner/repo inválidos. Use apenas letras, números, -, _ ou .'); return; }
-    setBusy(true);
-    try {
-      const projectId = `${owner.trim()}/${repo.trim()}`;
-      const permissions = { 'file:read': fileRead, 'file:write': fileWrite, 'git:branch': gitBranch, 'git:commit': gitCommit, 'git:push': gitPush, 'git:pr': gitPr };
-      const res = await api<{ ok: boolean; projectId: string }>('/api/projects', {
-        method: 'POST',
-        body: JSON.stringify({ owner: owner.trim(), repo: repo.trim(), permissions })
-      });
-      if (res.ok) { onCreated(); onClose(); }
-    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
-    finally { setBusy(false); }
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="block text-xs text-text-muted mb-1">Owner</label>
-          <input type="text" value={owner} onChange={e => setOwner(e.target.value)} className="input-field w-full" placeholder="walker-ferreira" disabled={busy} />
-        </div>
-        <div>
-          <label className="block text-xs text-text-muted mb-1">Repositório</label>
-          <input type="text" value={repo} onChange={e => setRepo(e.target.value)} className="input-field w-full" placeholder="SKY-HATCH-LEGENDS" disabled={busy} />
-        </div>
-      </div>
-      <div className="pt-2 border-t border-border-default">
-        <div className="text-sm font-medium text-text-secondary mb-2">Permissões</div>
-        <div className="grid grid-cols-2 gap-2 text-sm">
-          <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={fileRead} onChange={e => setFileRead(e.target.checked)} className="accent-purple-500" disabled={busy} /> Leitura</label>
-          <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={fileWrite} onChange={e => setFileWrite(e.target.checked)} className="accent-purple-500" disabled={busy} /> Escrita local</label>
-          <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={gitBranch} onChange={e => setGitBranch(e.target.checked)} className="accent-purple-500" disabled={busy} /> Git branch</label>
-          <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={gitCommit} onChange={e => setGitCommit(e.target.checked)} className="accent-purple-500" disabled={busy} /> Git commit</label>
-          <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={gitPush} onChange={e => setGitPush(e.target.checked)} className="accent-purple-500" disabled={busy} /> Git push</label>
-          <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={gitPr} onChange={e => setGitPr(e.target.checked)} className="accent-purple-500" disabled={busy} /> Git PR</label>
-        </div>
-      </div>
-      {error && <div className="p-2 bg-destructive/10 border border-destructive/30 rounded text-error text-sm">{error}</div>}
-      <div className="flex justify-end gap-2 pt-2">
-        <button type="button" onClick={onClose} disabled={busy} className="btn-secondary">Cancelar</button>
-        <button type="submit" disabled={busy} className="btn-primary">{busy ? 'Criando...' : 'Criar Projeto'}</button>
-      </div>
-    </form>
   );
 }

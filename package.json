@@ -1,6 +1,6 @@
 {
   "name": "walker-ia",
-  "version": "10.1.0",
+  "version": "10.2.0",
   "description": "WALKER IA - Agente Autônomo de Desenvolvimento Multiagente",
   "type": "module",
   "main": "index.js",

@@ -2,9 +2,13 @@ export interface Agent {
   id: string;
   name: string;
   role: string;
+  specialty?: string;
   status: string;
   progress?: number;
   currentStep?: string;
+  durationMs?: number;
+  lastResult?: string;
+  lastError?: string;
 }
 
 export interface Task {
@@ -14,9 +18,17 @@ export interface Task {
   currentStep?: string;
   label?: string;
   progress?: number;
+  dependencies?: string[];
+  error?: string;
+  result?: string;
 }
 
 export interface StatusData {
+  version?: string;
+  platform?: string;
+  project?: string;
+  workspace?: string;
+  branch?: string;
   running: boolean;
   paused: boolean;
   activeMode: string;
@@ -30,7 +42,7 @@ export interface StatusData {
 export interface ResourceSnapshot {
   ram?: { totalGB: number; freeGB: number; usedPct: number };
   cpu?: { model: string; cores: number; loadAvg: number; loadPct?: number };
-  gpu?: { vendor: string; name: string; vramMB: number; temperature?: number };
+  gpu?: { detected?: boolean; vendor?: string; name: string; vramMB: number; temperature?: number };
   vram?: { vramMB: number; usableMB: number; canRunLocalLLM: boolean };
   pressure?: string;
 }

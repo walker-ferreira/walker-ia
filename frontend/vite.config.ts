@@ -16,6 +16,7 @@ export default defineConfig({
           'vendor-xterm': ['xterm', 'xterm-addon-fit'],
           'vendor-lucide': ['lucide-react'],
           'vendor-markdown': ['react-markdown', 'remark-gfm', 'react-syntax-highlighter'],
+          'vendor-three': ['three'],
         },
       },
     },

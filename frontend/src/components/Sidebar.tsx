@@ -1,27 +1,25 @@
-import { 
-  Home, MessageSquare, FolderTree, FileCode, Code, Users, Zap, Terminal, Globe, 
-  Monitor, Cpu, GitBranch, Brain, Network, ScrollText, Settings, 
-  ChevronLeft, ChevronRight, Layout, BarChart3,
-  Image, Box, GitMerge, Shield, Bug, FlaskConical as TestTube, Server, Layers, Sparkles,
-  MessageSquare as ChatIcon, FolderOpen, Terminal as TerminalIcon,
-  Brain as BrainIcon, Zap as ZapIcon2, Settings as SettingsIcon2,
-  Pin, Archive
+import {
+  Home, MessageSquare, FolderTree, FileCode, Code, Users, Zap, Terminal, Globe,
+  Monitor, Cpu, GitBranch, Brain, Network, ScrollText, Settings,
+  ChevronLeft, ChevronRight, BarChart3, Sparkles, Activity, Database,
+  FolderOpen, Pin, Archive, ListChecks
 } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import type { ReactNode } from 'react';
 
-export type ViewId = 
-  | 'home' | 'chat' | 'projects' | 'files' | 'editor' 
-  | 'agents' | 'tasks' | 'terminal' | 'browser' | 'studio' 
-  | 'game' | 'computer' | 'github' | 'models' | 'dashboard' 
-  | 'audit' | 'settings' | 'autonomous' | 'creative' | 'execution';
+export type ViewId =
+  | 'home' | 'chat' | 'projects' | 'files' | 'editor'
+  | 'agents' | 'tasks' | 'terminal' | 'browser' | 'studio'
+  | 'game' | 'computer' | 'github' | 'models' | 'dashboard'
+  | 'audit' | 'settings' | 'autonomous' | 'creative' | 'execution'
+  | 'memory' | 'diagnostics';
 
 const NAV_GROUPS = [
   {
     title: 'WORKSPACE',
     items: [
       { id: 'home', label: 'Visão geral', icon: <Home size={16} /> },
-      { id: 'chat', label: 'Conversas', icon: <ChatIcon size={16} /> },
+      { id: 'chat', label: 'Conversas', icon: <MessageSquare size={16} /> },
       { id: 'projects', label: 'Projetos', icon: <FolderTree size={16} /> },
       { id: 'files', label: 'Arquivos', icon: <FileCode size={16} /> },
       { id: 'editor', label: 'Editor', icon: <Code size={16} /> },
@@ -31,17 +29,18 @@ const NAV_GROUPS = [
     title: 'INTELIGÊNCIA',
     items: [
       { id: 'agents', label: 'Agentes', icon: <Users size={16} /> },
-      { id: 'tasks', label: 'Plano Execução', icon: <ZapIcon2 size={16} /> },
-      { id: 'autonomous', label: 'Autônomo', icon: <BrainIcon size={16} /> },
+      { id: 'tasks', label: 'Plano Execução', icon: <Zap size={16} /> },
+      { id: 'autonomous', label: 'Autônomo', icon: <Brain size={16} /> },
       { id: 'execution', label: 'Execução', icon: <Zap size={16} /> },
       { id: 'dashboard', label: 'Dashboard', icon: <BarChart3 size={16} /> },
       { id: 'models', label: 'Modelos e APIs', icon: <Network size={16} /> },
+      { id: 'memory', label: 'Memória', icon: <Database size={16} /> },
     ]
   },
   {
     title: 'DESENVOLVIMENTO',
     items: [
-      { id: 'terminal', label: 'Terminal', icon: <TerminalIcon size={16} /> },
+      { id: 'terminal', label: 'Terminal', icon: <Terminal size={16} /> },
       { id: 'game', label: 'Game Studio', icon: <Monitor size={16} /> },
       { id: 'creative', label: 'Creative Studio', icon: <Sparkles size={16} /> },
       { id: 'browser', label: 'Navegador', icon: <Globe size={16} /> },
@@ -50,10 +49,17 @@ const NAV_GROUPS = [
       { id: 'audit', label: 'Auditoria', icon: <ScrollText size={16} /> },
       { id: 'settings', label: 'Configurações', icon: <Settings size={16} /> },
     ]
+  },
+  {
+    title: 'SISTEMA',
+    items: [
+      { id: 'diagnostics', label: 'Diagnóstico', icon: <Activity size={16} /> },
+    ]
   }
 ];
 
 interface Props {
+  version?: string;
   view: ViewId;
   onView: (v: ViewId) => void;
   collapsed: boolean;
@@ -66,6 +72,7 @@ interface Props {
   project: string;
   openFile: (path: string, name: string) => void;
   activeSession: string | null;
+  onSelectSession?: (id: string) => void;
   sessionNonce: number;
   specs: any[];
   agents: any[];
@@ -73,13 +80,14 @@ interface Props {
 }
 
 export default function Sidebar({
-  view, onView, collapsed, onToggle, connected,
+  version, view, onView, collapsed, onToggle, connected,
   leftTab, setLeftTab, explorerW, setExplorerW,
-  project, openFile, activeSession, sessionNonce,
+  project, openFile, activeSession, onSelectSession, sessionNonce,
   specs, agents, tasks
 }: Props) {
   const [hoveredGroup, setHoveredGroup] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const officialVersion = version || 'V10.2';
 
   const handleNavClick = (id: ViewId) => {
     if (id === 'chat' && !activeSession) {
@@ -94,14 +102,14 @@ export default function Sidebar({
       {/* Header */}
       <div className="flex items-center justify-between gap-2 h-12 px-3 border-b border-border-default bg-bg-elevated/50 flex-shrink-0">
         {!collapsed && (
-          <span className="font-semibold text-xs text-text-muted tracking-wider uppercase flex-gap-2">
+          <span className="font-semibold text-xs text-text-muted tracking-wider uppercase flex items-center gap-2">
             <span className="text-purple-400">WALKER</span>
             <span className="text-border-strong">IA</span>
-            <span className="text-text-dim">10.1</span>
+            <span className="text-purple-300 font-mono text-[10px]">{officialVersion}</span>
           </span>
         )}
-        <button 
-          onClick={onToggle} 
+        <button
+          onClick={onToggle}
           title={collapsed ? 'Expandir navegação (B)' : 'Recolher navegação (B)'}
           aria-label={collapsed ? 'Expandir navegação' : 'Recolher navegação'}
           className="toolbar-btn flex-shrink-0"
@@ -115,7 +123,7 @@ export default function Sidebar({
         {NAV_GROUPS.map((group, groupIndex) => (
           <section key={group.title} className="mb-3" onMouseEnter={() => setHoveredGroup(group.title)} onMouseLeave={() => setHoveredGroup(null)}>
             {!collapsed && (
-              <h2 className="px-2 py-1 text-[10px] font-semibold text-text-dim tracking-wider uppercase flex-gap-2">
+              <h2 className="px-2 py-1 text-[10px] font-semibold text-text-dim tracking-wider uppercase flex items-center gap-2">
                 <span>{group.title}</span>
                 <span className="flex-1 divider" />
               </h2>
@@ -128,8 +136,8 @@ export default function Sidebar({
                   aria-label={item.label}
                   aria-current={view === item.id ? 'page' : undefined}
                   className={`w-full flex items-center gap-3 px-2 py-2 rounded-lg text-sm transition-all duration-150 ${collapsed ? 'justify-center' : ''} ${
-                    view === item.id 
-                      ? 'active bg-gradient-to-r from-purple-600/20 to-purple-700/10 text-white border border-purple-500/30 shadow-[0_0_12px_rgba(139,92,246,0.15)]' 
+                    view === item.id
+                      ? 'active bg-gradient-to-r from-purple-600/20 to-purple-700/10 text-white border border-purple-500/30 shadow-[0_0_12px_rgba(139,92,246,0.15)]'
                       : 'text-text-secondary hover:text-white hover:bg-bg-hover'
                   }`}
                   onClick={() => handleNavClick(item.id as ViewId)}
@@ -160,21 +168,21 @@ export default function Sidebar({
                   {tab === 'files' && <FolderOpen size={13} className="mx-auto" />}
                   {tab === 'conv' && <MessageSquare size={13} className="mx-auto" />}
                   {tab === 'agents' && <Users size={13} className="mx-auto" />}
-                  {tab === 'tasks' && <ZapIcon2 size={13} className="mx-auto" />}
+                  {tab === 'tasks' && <Zap size={13} className="mx-auto" />}
                   {!collapsed && <span className="hidden sm:inline ml-1">{tab === 'files' ? 'Arquivos' : tab === 'conv' ? 'Conversas' : tab === 'agents' ? 'Agentes' : 'Tarefas'}</span>}
                 </button>
               ))}
             </div>
-            
+
             {leftTab === 'files' && (
               <ExplorerViewInline project={project} onOpen={openFile} width={explorerW} />
             )}
             {leftTab === 'conv' && (
-              <ConversationsPanelInline 
-                project={project} 
-                activeId={activeSession} 
+              <ConversationsPanelInline
+                project={project}
+                activeId={activeSession}
                 nonce={sessionNonce}
-                onLoad={id => { /* handled by parent */ }} 
+                onLoad={id => { onSelectSession?.(id); onView('chat'); }}
               />
             )}
             {leftTab === 'agents' && (
@@ -192,7 +200,7 @@ export default function Sidebar({
         <span className={`status-dot ${connected === true ? 'online' : connected === false ? 'offline' : 'idle'}`} style={{ width: '7px', height: '7px' }} />
         {!collapsed && (
           <span className="text-[10px] text-text-muted flex-1 truncate">
-            {connected === true ? 'Conectado' : connected === false ? 'Sem conexão' : 'Conectando'} · v10.1
+            {connected === true ? 'Conectado' : connected === false ? 'Sem conexão' : 'Conectando'} · {officialVersion}
           </span>
         )}
       </div>
@@ -232,7 +240,7 @@ function ExplorerViewInline({ project, onOpen, width }: { project: string; onOpe
     const isDir = node.type === 'directory';
     const hasChildren = isDir && node.children && node.children.length > 0;
     const isExpanded = expanded.has(node.path);
-    
+
     if (isDir) {
       return (
         <div key={node.path}>
@@ -299,6 +307,7 @@ function ConversationsPanelInline({ project, activeId, nonce, onLoad }: { projec
       finally { if (alive) setLoading(false); }
     };
     load();
+    return () => { alive = false; };
   }, [project, nonce]);
 
   if (loading) return <div className="px-2 py-4 text-center text-text-dim text-sm">Carregando...</div>;
@@ -315,7 +324,7 @@ function ConversationsPanelInline({ project, activeId, nonce, onLoad }: { projec
               activeId === s.id
                 ? 'bg-gradient-to-r from-purple-600/20 to-purple-700/10 text-white border border-purple-500/30'
                 : 'text-text-secondary hover:text-white hover:bg-bg-hover'
-              }`}
+            }`}
             onClick={() => onLoad(s.id)}
             style={{ borderRadius: '8px' }}
           >
@@ -353,8 +362,8 @@ function AgentsPanelInline({ agents, tasks, specs }: { agents: any[]; tasks: any
               </div>
             </div>
             {runningTasks > 0 && (
-              <div className="text-[10px] text-info flex-gap-1">
-                <ZapIcon2 size={10} /> {runningTasks} tarefa(s) ativa(s)
+              <div className="text-[10px] text-info flex items-center gap-1">
+                <Zap size={10} /> {runningTasks} tarefa(s) ativa(s)
               </div>
             )}
           </div>
@@ -379,7 +388,7 @@ function ExecutionPlanInline({ tasks, agents }: { tasks: any[]; agents: any[] })
               <span className="text-xs font-medium text-text-primary truncate flex-1">{task.label || task.currentStep || 'Tarefa'}</span>
             </div>
             <div className="flex items-center gap-2 text-[10px] text-text-dim">
-              {task.agent && <span className="flex-gap-1"><Users size={10} /> {task.agent}</span>}
+              {task.agent && <span className="flex items-center gap-1"><Users size={10} /> {task.agent}</span>}
               {typeof task.progress === 'number' && (
                 <div className="flex-1 h-1.5 bg-bg-base rounded-full overflow-hidden">
                   <div className="h-full bg-purple-500 rounded-full transition-all" style={{ width: `${task.progress}%` }} />

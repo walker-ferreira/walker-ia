@@ -3,39 +3,39 @@
 @tailwind utilities;
 
 :root {
-  --bg-deep: #08080a;
-  --bg-base: #0d0d12;
-  --bg-surface: #13131a;
-  --bg-elevated: #1a1a24;
-  --bg-panel: #1e1e28;
-  --bg-hover: #242430;
-  --bg-active: #2a2a38;
+  --bg-deep: #0B0B10;
+  --bg-base: #14141C;
+  --bg-surface: #1B1B26;
+  --bg-elevated: #222230;
+  --bg-panel: #1B1B26;
+  --bg-hover: #2A2A3B;
+  --bg-active: #323246;
   
-  --border-subtle: #242430;
-  --border-default: #2d2d3a;
-  --border-strong: #383848;
-  --border-focus: #8b5cf6;
-  --border-glow: rgba(139, 92, 246, 0.4);
+  --border-subtle: #242433;
+  --border-default: #2E2E40;
+  --border-strong: #3E3E54;
+  --border-focus: #8B3DE9;
+  --border-glow: rgba(139, 61, 233, 0.45);
   
   --purple-900: #3b0764;
   --purple-800: #4c1d95;
   --purple-700: #6d28d9;
-  --purple-600: #7c3aed;
-  --purple-500: #8b5cf6;
-  --purple-400: #a78bfa;
-  --purple-300: #c4b5fd;
+  --purple-600: #7C3AED;
+  --purple-500: #8B3DE9;
+  --purple-400: #A855F7;
+  --purple-300: #C4B5FD;
   --purple-200: #ddd6fe;
   --purple-100: #ede9fe;
   
-  --violet-500: #a855f7;
+  --violet-500: #A855F7;
   --fuchsia-500: #d946ef;
   
-  --text-pure: #fafafa;
-  --text-primary: #e8e8ed;
-  --text-secondary: #b8b8c8;
-  --text-muted: #888898;
-  --text-dim: #666676;
-  --text-inverse: #08080a;
+  --text-pure: #F5F5F5;
+  --text-primary: #F5F5F5;
+  --text-secondary: #A1A1AA;
+  --text-muted: #9494A3;
+  --text-dim: #6B6B7B;
+  --text-inverse: #0B0B10;
   
   --success: #22c55e;
   --success-dim: rgba(34, 197, 94, 0.15);
@@ -680,4 +680,23 @@ html, body, #root {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+.connection-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.connection-dot.connected {
+  background: var(--success);
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.7);
+}
+.connection-dot.disconnected {
+  background: var(--error);
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.65);
+}
+.connection-dot.idle {
+  background: var(--warning);
 }

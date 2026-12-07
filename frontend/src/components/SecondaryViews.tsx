@@ -1183,3 +1183,91 @@ export function ModelsView() {
     </div>
   );
 }
+
+// ============================================
+// Memory View
+// ============================================
+export function MemoryView({ project }: { project: string }) {
+  const [memory, setMemory] = useState<any>(null);
+  const [shared, setShared] = useState<any>(null);
+
+  useEffect(() => {
+    api<any>(`/api/project/memory?project=${encodeURIComponent(project)}`).then(d => setMemory(d)).catch(() => {});
+    api<any>('/api/shared-memory').then(d => setShared(d)).catch(() => {});
+  }, [project]);
+
+  return (
+    <div className="h-full w-full flex flex-col bg-bg-deep">
+      <div className="p-4 border-b border-border-default bg-bg-elevated shrink-0">
+        <h2 className="font-bold text-text-primary">Memória Contextual e Compartilhada</h2>
+        <p className="text-xs text-text-muted">Contexto persistente do projeto {project}</p>
+      </div>
+      <div className="flex-1 overflow-auto p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="card p-4">
+          <h3 className="font-semibold text-text-primary mb-2">Memória do Projeto</h3>
+          <pre className="text-xs text-text-muted font-mono whitespace-pre-wrap">{memory ? JSON.stringify(memory, null, 2) : 'Sem dados de memória para este projeto.'}</pre>
+        </div>
+        <div className="card p-4">
+          <h3 className="font-semibold text-text-primary mb-2">Memória Compartilhada</h3>
+          <pre className="text-xs text-text-muted font-mono whitespace-pre-wrap">{shared ? JSON.stringify(shared, null, 2) : 'Sem entradas na memória compartilhada.'}</pre>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================
+// Diagnostics View
+// ============================================
+export function DiagnosticsView() {
+  const [data, setData] = useState<Record<string, any>>({});
+  const [loading, setLoading] = useState(false);
+
+  const load = async () => {
+    setLoading(true);
+    const targets = {
+      status: '/api/status',
+      hardware: '/api/hardware',
+      resources: '/api/resources',
+      multimodal: '/api/multimodal/status',
+      studio: '/api/studio/capabilities',
+    };
+    const res = await Promise.allSettled(Object.entries(targets).map(async ([k, url]) => [k, await api<any>(url)] as const));
+    const out: Record<string, any> = {};
+    res.forEach((r, idx) => {
+      const k = Object.keys(targets)[idx];
+      out[k] = r.status === 'fulfilled' ? { ok: true, data: r.value[1] } : { ok: false, error: r.reason?.message || 'Erro' };
+    });
+    setData(out);
+    setLoading(false);
+  };
+
+  useEffect(() => { void load(); }, []);
+
+  return (
+    <div className="h-full w-full flex flex-col bg-bg-deep">
+      <div className="flex items-center justify-between p-4 border-b border-border-default bg-bg-elevated shrink-0">
+        <div>
+          <h2 className="font-bold text-text-primary">Diagnóstico do Sistema</h2>
+          <p className="text-xs text-text-muted">Verificação em tempo real dos subsistemas e hardware</p>
+        </div>
+        <button onClick={() => void load()} disabled={loading} className="btn-secondary btn-sm">
+          <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Reavaliar
+        </button>
+      </div>
+      <div className="flex-1 overflow-auto p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+        {Object.entries(data).map(([k, v]) => (
+          <div key={k} className="card p-4">
+            <div className="flex items-center justify-between mb-2">
+              <span className="font-semibold uppercase text-xs text-purple-300">{k}</span>
+              <span className={`badge ${v.ok ? 'badge-success' : 'badge-error'}`}>{v.ok ? 'OK' : 'Falha'}</span>
+            </div>
+            <pre className="text-xs text-text-muted font-mono whitespace-pre-wrap max-h-60 overflow-auto">
+              {v.ok ? JSON.stringify(v.data, null, 2) : v.error}
+            </pre>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

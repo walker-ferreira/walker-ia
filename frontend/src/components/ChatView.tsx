@@ -373,7 +373,7 @@ function WelcomeScreen({ onPick, onNewSession, onOpenProject }: { onPick: (s: st
       </div>
 
       <div className="mt-4 text-text-dim text-sm flex-gap-2">
-        <span>v10.1</span><span className="text-border-strong">·</span><span className="badge badge-purple">AUTO FREE</span><span className="text-border-strong">·</span><span>Autonomous Intelligence Studio</span>
+        <span>v10.2</span><span className="text-border-strong">·</span><span className="badge badge-purple">AUTO FREE</span><span className="text-border-strong">·</span><span>Autonomous Intelligence Studio</span>
       </div>
     </div>
   );
@@ -518,6 +518,7 @@ function Bubble({ msg, onRetry }: { msg: ChatMessage; onRetry: (preset?: string)
   return (
     <div className={`flex animate-in ${isUser ? 'justify-end' : 'justify-start'}`}>
       <div className={`message-bubble ${isUser ? 'user' : 'assistant'} max-w-[90%] lg:max-w-[75%] xl:max-w-[65%] `} style={{ borderRadius: '12px' }}>
+        <div className="studio-message-label"><span className="studio-message-avatar">{isUser ? 'U' : 'W'}</span><strong>{isUser ? 'Você' : 'WALKER IA'}</strong></div>
         {!isUser && msg.streaming && !msg.text ? (
           <div className="flex items-center gap-2 text-text-muted text-sm">
             <div className="think-dots"><span></span><span></span><span></span></div>
@@ -750,7 +751,7 @@ function Composer({
       )}
 
       <div className="flex flex-col p-4">
-        <div className="flex items-flex-start gap-3">
+        <div className="studio-composer-input flex items-start gap-3">
           <div className="flex-1 min-w-0 relative">
             <textarea
               ref={inputRef}
@@ -761,7 +762,7 @@ function Composer({
               onCompositionEnd={handleCompositionEnd}
               onPaste={handlePaste}
               placeholder="Converse com o WALKER IA... (Enter envia, Shift+Enter quebra linha, clique no ícone de expandir para editor maior)"
-              className="input-lg resize-none bg-transparent placeholder:text-text-dim font-sans text-base w-full" style={{ minHeight: '100px', maxHeight: '320px', fontSize: composerSettings?.fontSize || 14, lineHeight: composerSettings?.lineHeight || 1.6 }}
+              className="input-lg resize-none bg-transparent placeholder:text-text-dim font-sans text-base w-full" style={{ minHeight: '54px', maxHeight: '180px', fontSize: composerSettings?.fontSize || 14, lineHeight: composerSettings?.lineHeight || 1.6 }}
               spellCheck={false}
               aria-label="Mensagem"
               rows={1}

@@ -79,14 +79,15 @@ export default function AgentsPanel({ agents, tasks, specs }: Props) {
         const sb = isActive(b.status) ? 0 : 1;
         if (sa !== sb) return sa - sb;
       }
-      return a[sortBy].localeCompare(b[sortBy]);
+      return String(a[sortBy] || '').localeCompare(String(b[sortBy] || ''));
     });
     return result;
   }, [actual, search, onlyActive, sortBy]);
 
+  const agentKind = (agent: Agent) => String(agent.id || agent.name || '').toLowerCase().replace(/_agent$/, '');
   const getAgentSpec = (agent: Agent) => {
     if (!specs) return null;
-    return specs.find(s => s.name === agent.name || s.id === agent.id);
+    return specs.find(s => s.name === agent.name || s.id === agentKind(agent));
   };
 
   return (
@@ -145,13 +146,14 @@ export default function AgentsPanel({ agents, tasks, specs }: Props) {
             const spec = getAgentSpec(agent);
             const status = agent.status || 'idle';
             const statusColor = getStatusColor(status);
-            const agentIcon = spec ? <span className={`agent-icon ${spec.color}`}>{spec.icon}</span> : AGENT_ICONS[agent.id] ? <span className={`agent-icon ${AGENT_COLORS[agent.id] || 'code'}`}>{AGENT_ICONS[agent.id]}</span> : <span className="agent-icon code"><Brain size={16} /></span>;
+            const kind = agentKind(agent);
+            const agentIcon = <span className={`agent-icon ${AGENT_COLORS[kind] || 'code'}`}>{AGENT_ICONS[kind] || <Brain size={16}/>}</span>;
             const runningTasks = tasks.filter(t => t.agent === agent.id && isActive(t.status)).length;
 
             return (
               <details key={agent.id || agent.name + i} className="agent-card group" style={{ borderRadius: '10px' }}>
                 <summary className="flex items-center gap-3 cursor-pointer list-none p-3">
-                  <span className="flex-shrink-0 w-5 h-5 rounded-full" style={{ backgroundColor: statusColor, opacity: isActive(status) ? 1 : 0.6 }} />
+                  <span className="studio-agent-status flex-shrink-0 rounded-full" style={{ backgroundColor: statusColor, opacity: isActive(status) ? 1 : 0.6 }} />
                   <div className="flex-1 min-w-0 flex items-center gap-2">
                     {agentIcon}
                     <div className="min-w-0">

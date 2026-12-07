@@ -1,13 +1,16 @@
 {
   "name": "walker-ia",
-  "version": "2.0.1",
+  "version": "10.1.0",
   "description": "WALKER IA - Agente Autônomo de Desenvolvimento Multiagente",
   "type": "module",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
     "control-center": "node control_center/server.js",
-    "test": "node --test tests/"
+    "test": "node --test tests/",
+    "test:benchmark": "playwright test tests/benchmark/",
+    "test:benchmark:headed": "playwright test tests/benchmark/ --headed",
+    "test:benchmark:ui": "playwright test tests/benchmark/ --ui"
   },
   "keywords": [
     "walker-ia",
@@ -22,5 +25,9 @@
   "license": "MIT",
   "dependencies": {
     "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.45.0",
+    "playwright": "^1.45.0"
   }
 }

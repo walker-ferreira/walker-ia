@@ -50,6 +50,53 @@ export class NexusOrchestrator {
     
     // Start periodic health checks
     this.ai.startPeriodicHealthChecks(30_000);
+    
+    // Start periodic memory cleanup (every 5 minutes)
+    this._startMemoryCleanup(5 * 60 * 1000);
+    
+    // Start periodic resource monitoring (every 30 seconds)
+    this._startResourceMonitoring(30_000);
+  }
+
+  _startMemoryCleanup(intervalMs) {
+    if (this._memoryCleanupInterval) return;
+    this._memoryCleanupInterval = setInterval(() => {
+      this.memory.cleanup();
+      this.resilience.requestMemoryCleanup();
+    }, intervalMs);
+    this._memoryCleanupInterval.unref();
+  }
+
+  _startResourceMonitoring(intervalMs) {
+    if (this._resourceMonitorInterval) return;
+    this._resourceMonitorInterval = setInterval(() => {
+      const metrics = this.resilience.getResourceMetrics();
+      // Alert if memory pressure is high
+      if (metrics.systemUsedPct > 85) {
+        this.eventBus.emitEvent('system:memory_pressure', { 
+          systemUsedPct: metrics.systemUsedPct,
+          heapUsedMB: metrics.heapUsedMB,
+          processRssMB: metrics.processRssMB 
+        });
+        // Force adaptive concurrency to 1
+        this.resilience.computeAdaptiveConcurrency(1);
+      }
+      this.eventBus.emitEvent('system:resources', metrics);
+    }, intervalMs);
+    this._resourceMonitorInterval.unref();
+  }
+
+  stopPeriodicTasks() {
+    if (this._memoryCleanupInterval) {
+      clearInterval(this._memoryCleanupInterval);
+      this._memoryCleanupInterval = null;
+    }
+    if (this._resourceMonitorInterval) {
+      clearInterval(this._resourceMonitorInterval);
+      this._resourceMonitorInterval = null;
+    }
+    this.ai.stopPeriodicHealthChecks();
+    this.memory.stopPeriodicCleanup();
   }
 
   setModeAndModel({ mode, model }) {
@@ -374,7 +421,7 @@ export class NexusOrchestrator {
 
     // FASE 10.1: Route code-change intents through MASTER_AGENT for full pipeline (review, fix, test)
     if (intent.requiresCodeChanges || intent.requiresPipeline) {
-      this.logStage('master_agent', 'Roteando para MASTER_AGENT pipeline', { intent: intent.intent, mode: resolvedModel });
+      this.logStage('master_agent', 'Roteando para MASTER_AGENT pipeline', { intent: intent.intent, mode: resolvedMode });
       onEvent('progress', { stage: 'master_agent', message: 'Iniciando pipeline multiagente (review, fix, test)...', elapsedMs: Date.now() - this._chatStartTime });
       
       try {

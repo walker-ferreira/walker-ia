@@ -36,6 +36,63 @@ export class MemoryManager {
     this.filePath = filePath;
     this.shortTerm = []; // Últimas interações da sessão atual
     this.data = this.load();
+    this._cleanupInterval = null;
+    this._startPeriodicCleanup();
+  }
+
+  _startPeriodicCleanup(intervalMs = 5 * 60 * 1000) {
+    if (this._cleanupInterval) return;
+    this._cleanupInterval = setInterval(() => {
+      this.cleanup();
+    }, intervalMs);
+    this._cleanupInterval.unref();
+  }
+
+  stopPeriodicCleanup() {
+    if (this._cleanupInterval) {
+      clearInterval(this._cleanupInterval);
+      this._cleanupInterval = null;
+    }
+  }
+
+  /**
+   * Limpa dados antigos para evitar consumo excessivo de memória.
+   * - Mantém últimas 2000 conversas
+   * - Mantém últimas 100 comandos
+   * - Mantém últimos 80 erros/soluções
+   * - Mantém últimas 80 decisões técnicas
+   * - Remove sessões vazias antigas (>30 dias)
+   */
+  cleanup() {
+    const now = Date.now();
+    const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
+
+    if (this.data.conversations.length > 2000) {
+      this.data.conversations = this.data.conversations.slice(-2000);
+    }
+    if (this.data.commands.length > 100) {
+      this.data.commands = this.data.commands.slice(-100);
+    }
+    if (this.data.errorsAndSolutions.length > 80) {
+      this.data.errorsAndSolutions = this.data.errorsAndSolutions.slice(-80);
+    }
+    if (this.data.technicalDecisions.length > 80) {
+      this.data.technicalDecisions = this.data.technicalDecisions.slice(-80);
+    }
+    // Remove sessões antigas sem mensagens
+    if (this.data.conversationSessions) {
+      const counts = {};
+      for (const c of this.data.conversations || []) {
+        if (c.sessionId) counts[c.sessionId] = (counts[c.sessionId] || 0) + 1;
+      }
+      this.data.conversationSessions = this.data.conversationSessions.filter(s => {
+        if (counts[s.id] && counts[s.id] > 0) return true;
+        if (s.pinned) return true;
+        const age = now - new Date(s.createdAt).getTime();
+        return age < thirtyDaysMs;
+      });
+    }
+    this.save();
   }
 
   load() {

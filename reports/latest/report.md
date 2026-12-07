@@ -1,7 +1,7 @@
 # WALKER IA V10.2 — Relatório Consolidado de Diagnóstico e Qualidade
 
-- **Gerado em:** 2026-12-07T04:01:55.561Z
-- **Pontuação de Inteligência & Qualidade:** 98 / 100 (delta vs anterior: +10)
+- **Gerado em:** 2026-12-07T05:04:58.981Z
+- **Pontuação de Inteligência & Qualidade:** 98 / 100 (delta vs anterior: +0)
 - **Arquivos auditados:** 186
 - **Achados estáticos (não necessariamente bugs confirmados):** 66 (Críticos: 0, Altos: 0, Médios: 0, Baixos: 66)
 
@@ -42,9 +42,9 @@
 
 ## Recursos e Desempenho
 - **Host:** 13th Gen Intel(R) Core(TM) i5-13420H (12 threads)
-- **RAM Sistema:** 86.5% de 7.71 GB
-- **RAM do processo de diagnóstico (RSS):** 57.42 MB
-- **Latência API:** 1152 ms
+- **RAM Sistema:** 87.1% de 7.71 GB
+- **RAM do processo de diagnóstico (RSS):** 64.74 MB
+- **Latência API:** 921 ms
 
 ## Top Achados da Auditoria Estática
 - [LOW] `agents/roblox_agent.js:26` (swallowed-error): Bloco catch vazio suprimindo falhas silenciosamente.

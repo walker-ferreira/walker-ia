@@ -72,7 +72,9 @@ export async function runBenchmarks({
 
       if (res.ok) {
         // Default project workspace is at data/workspace
-        const workspaceDir = path.join(rootDir, 'data', 'workspace');
+        // Normalize rootDir to remove trailing slash/backslash
+        const normalizedRootDir = rootDir.replace(/[\\/]+$/, '');
+        const workspaceDir = path.join(normalizedRootDir, 'data', 'workspace');
         // Verify claims based on endpoint type
         if (c.id === 'file_creation' || c.id === 'code_editing' || c.id === 'web_dev' || c.id === 'api_creation') {
           const filePath = body?.path;

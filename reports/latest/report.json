@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-07T04:01:55.561Z",
+  "generatedAt": "2026-12-07T05:04:58.981Z",
   "version": "V10.2",
-  "deltaScore": 10,
+  "deltaScore": 0,
   "score": {
     "totalScore": 98,
     "maxScore": 100,
@@ -79,8 +79,8 @@
     }
   },
   "audit": {
-    "startedAt": "2026-12-07T04:01:18.917Z",
-    "completedAt": "2026-12-07T04:01:31.456Z",
+    "startedAt": "2026-12-07T05:04:29.348Z",
+    "completedAt": "2026-12-07T05:04:38.013Z",
     "rootDir": "C:\\Users\\IZAEL SOUZA\\.gemini\\antigravity\\scratch\\nexus-ai",
     "summary": {
       "critical": 0,
@@ -622,8 +622,8 @@
     ]
   },
   "diagnostics": {
-    "startedAt": "2026-12-07T04:01:31.458Z",
-    "completedAt": "2026-12-07T04:01:35.461Z",
+    "startedAt": "2026-12-07T05:04:38.013Z",
+    "completedAt": "2026-12-07T05:04:39.911Z",
     "backendOnline": true,
     "counts": {
       "funcional": 5,
@@ -858,7 +858,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 2614,
+        "latencyMs": 1729,
         "detail": "Resposta válida recebida"
       },
       {
@@ -867,7 +867,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 2064,
+        "latencyMs": 1612,
         "detail": "Resposta válida recebida"
       },
       {
@@ -876,7 +876,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 3494,
+        "latencyMs": 2317,
         "detail": "Resposta válida recebida"
       },
       {
@@ -885,7 +885,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 10,
+        "latencyMs": 11,
         "detail": "Plano gerado com tarefas"
       },
       {
@@ -894,7 +894,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 3055,
+        "latencyMs": 4210,
         "detail": "Resposta válida recebida"
       },
       {
@@ -903,7 +903,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 3526,
+        "latencyMs": 2941,
         "detail": "Resposta válida recebida"
       },
       {
@@ -912,7 +912,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 8,
+        "latencyMs": 6,
         "detail": "Plano gerado com tarefas"
       },
       {
@@ -921,7 +921,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 200,
+        "latencyMs": 174,
         "detail": "Ferramentas encontradas"
       },
       {
@@ -930,7 +930,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 7,
+        "latencyMs": 6,
         "detail": "Arquivo criado e verificado em disco"
       },
       {
@@ -939,7 +939,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 9,
+        "latencyMs": 11,
         "detail": "Arquivo criado e verificado em disco"
       },
       {
@@ -948,7 +948,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 9,
+        "latencyMs": 8,
         "detail": "Arquivo criado e verificado em disco"
       },
       {
@@ -957,7 +957,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 9,
+        "latencyMs": 8,
         "detail": "Arquivo criado e verificado em disco"
       },
       {
@@ -966,7 +966,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 6,
+        "latencyMs": 5,
         "detail": "Código Luau gerado"
       },
       {
@@ -984,7 +984,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 79,
+        "latencyMs": 89,
         "detail": "Validação executada"
       },
       {
@@ -993,7 +993,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 3344,
+        "latencyMs": 2766,
         "detail": "Resposta válida recebida"
       },
       {
@@ -1002,7 +1002,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 11,
+        "latencyMs": 5,
         "detail": "Endpoint respondendo"
       },
       {
@@ -1011,7 +1011,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 3,
+        "latencyMs": 2,
         "detail": "Endpoint respondendo"
       },
       {
@@ -1020,7 +1020,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 3,
+        "latencyMs": 2,
         "detail": "Endpoint respondendo"
       },
       {
@@ -1029,7 +1029,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 4,
+        "latencyMs": 2,
         "detail": "Endpoint respondendo"
       },
       {
@@ -1038,7 +1038,7 @@
         "status": "sucesso",
         "verified": true,
         "falseSuccess": false,
-        "latencyMs": 5,
+        "latencyMs": 4,
         "detail": "Cancelamento processado"
       }
     ],
@@ -1127,7 +1127,7 @@
     }
   },
   "performance": {
-    "collectedAt": "2026-12-07T04:01:55.543Z",
+    "collectedAt": "2026-12-07T05:04:58.963Z",
     "targetProfile": {
       "model": "Acer Nitro V15",
       "cpu": "Intel Core i5-13420H",
@@ -1142,24 +1142,24 @@
       "cpuThreads": 12,
       "loadAvg1m": 0,
       "totalRamGB": 7.71,
-      "freeRamGB": 1.04,
-      "systemRamUsedPct": 86.5
+      "freeRamGB": 1,
+      "systemRamUsedPct": 87.1
     },
     "walkerProcess": {
       "scope": "diagnostic-cli",
-      "rssMB": 57.42,
-      "heapUsedMB": 13.09,
+      "rssMB": 64.74,
+      "heapUsedMB": 13.04,
       "heapTotalMB": 16.5
     },
     "gpu": {
       "name": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
-      "vramUsedMB": 1019,
+      "vramUsedMB": 0,
       "vramTotalMB": 6144,
-      "gpuUtilPct": 37,
-      "temperatureC": 53.53
+      "gpuUtilPct": 0,
+      "temperatureC": 46.47
     },
     "nodeProcessCount": 2,
-    "apiLatencyMs": 1152,
+    "apiLatencyMs": 921,
     "historyGrowth": {
       "files": 0,
       "bytes": 0
@@ -1168,13 +1168,13 @@
       {
         "severity": "high",
         "area": "RAM (8 GB Target)",
-        "detail": "Uso de RAM do sistema em 86.5% — próximo do limite em notebooks de 8 GB.",
+        "detail": "Uso de RAM do sistema em 87.1% — próximo do limite em notebooks de 8 GB.",
         "recommendation": "Manter lazy loading de Monaco/Three.js/xterm e evitar múltiplos builds Vite simultâneos."
       }
     ]
   },
   "repair": {
-    "executedAt": "2026-12-07T04:01:55.552Z",
+    "executedAt": "2026-12-07T05:04:58.973Z",
     "applySafe": false,
     "authorizeSensitive": false,
     "productionCodeModified": false,

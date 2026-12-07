@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, Suspense, lazy } from 'react';
+import { useEffect, useState, useRef, Suspense, lazy, useCallback } from 'react';
 import { 
   Plus, Image, Box, Video, Music, FileText, Download, Trash2, RefreshCw, ChevronLeft, Settings, Zap, Sparkles, 
   Layers, Palette, Circle, Triangle, Gem, Monitor, Cpu, Globe, Check, GitBranch, Activity, MemoryStick, 
@@ -9,7 +9,8 @@ import {
   Brain, Loader2, Slash, FileCode, Scale, X, History, Grid, List, Music as MusicIcon, RotateCcw as RotateIcon,
   Maximize2 as MaximizeIcon, Minimize2 as MinimizeIcon, FileText as FileTextIcon, Search, Filter,
   MoreHorizontal, ChevronDown, Upload, Link, Hash, Type, Layers3, Wand2, Paintbrush, Palette as PaletteIcon,
-  Save, Minus, Plus as PlusIcon, Copy, Trash, Edit, Move, Crop, ZoomIn, ZoomOut, Fullscreen
+  Save, Minus, Plus as PlusIcon, Copy, Trash, Edit, Move, Crop, ZoomIn, ZoomOut, Fullscreen,
+  LayoutDashboard
 } from 'lucide-react';
 import { api } from '../api';
 
@@ -1285,13 +1286,14 @@ export function DiagnosticsView() {
       
       // Reload data
       await load();
-    } catch (err) {
-      setValidationProgress(`Erro: ${err.message}`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setValidationProgress(`Erro: ${msg}`);
       saveHistory({
         timestamp: new Date().toISOString(),
         score: 0,
         status: 'error',
-        error: err.message
+        error: msg
       });
     } finally {
       setRunningValidation(false);

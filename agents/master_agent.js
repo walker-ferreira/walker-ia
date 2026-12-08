@@ -29,6 +29,13 @@ import { AgentPool } from '../core/agent_pool.js';
 import { validateProject } from '../roblox/project_validator.js';
 import { auditLogger } from '../core/audit_logger.js';
 import { decomposeCommand, resolveDependencies } from '../core/task_decomposer.js';
+import { enhancedTaskDecomposer } from '../core/enhanced_task_decomposer.js';
+import { enhancedAgentPool } from '../core/enhanced_agent_pool.js';
+import { enhancedContextBus } from '../core/enhanced_context_bus.js';
+import { reasoningEngine } from '../core/reasoning_engine.js';
+import { selfCorrectionCycle } from '../core/self_correction_cycle.js';
+import { advancedSecurity } from '../core/advanced_security.js';
+import { hardwareOptimizer } from '../core/hardware_optimizer.js';
 import { interpretCommand } from '../core/command_interpreter.js';
 import { getCapabilitiesSummary } from '../core/studio_capabilities.js';
 import { failureRecovery } from '../core/failure_recovery.js';
@@ -162,10 +169,25 @@ export class MasterAgent extends BaseAgent {
 
     // FASE 4.5: Decomposição de comandos complexos em subtarefas
     const existingFiles = contextBus.getAllFiles().map(f => f.path);
-    const decomposition = decomposeCommand(commandText, { existingFiles });
+    // Phase 3: Use enhanced AI-driven hierarchical decomposition when AI is available
+    let decomposition;
+    if (options.enableAiAnalysis !== false) {
+      try {
+        decomposition = await enhancedTaskDecomposer.decomposeCommand(commandText, { existingFiles });
+        // Ensure backward compatibility - enhanced decomposer should return subtasks
+        if (!decomposition?.subtasks || !Array.isArray(decomposition.subtasks)) {
+          throw new Error('Enhanced decomposer returned invalid format');
+        }
+      } catch (err) {
+        console.warn('[MasterAgent] Enhanced decomposition failed, falling back:', err.message);
+        decomposition = decomposeCommand(commandText, { existingFiles });
+      }
+    } else {
+      decomposition = decomposeCommand(commandText, { existingFiles });
+    }
     const subtasks = resolveDependencies(decomposition.subtasks);
     if (subtasks.length > 1) {
-      auditLogger.log('MASTER_AGENT', 'decompose', 'info', { subtaskCount: subtasks.length, ids: subtasks.map(s => s.id) });
+      auditLogger.log('MASTER_AGENT', 'decompose', 'info', { subtaskCount: subtasks.length, ids: subtasks.map(s => s.id), hierarchical: decomposition.hierarchical });
     }
 
     // FASE 4.5: Seleção inteligente de modelo
@@ -236,6 +258,8 @@ export class MasterAgent extends BaseAgent {
       let stepIndex = 0;
       let lastStepTime = Date.now();
 
+      const onEvent = options.onEvent || (() => {});
+
       const recordStep = (name, agentName, details) => {
         stepIndex += 1;
         const now = Date.now();
@@ -255,6 +279,7 @@ export class MasterAgent extends BaseAgent {
         report.steps.push(step);
         auditLogger.log(agentName, 'step', 'info', { step: name, startTimestamp: stepStart, endTimestamp: stepEnd, durationMs: stepDurationMs, progress });
         eventBus.emitEvent('pipeline:step', step);
+        onEvent('progress', { stage: name, message: details, progress, stepIndex, totalSteps, elapsedMs: now - startTime, agent: agentName });
       };
 
       try {

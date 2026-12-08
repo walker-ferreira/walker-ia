@@ -22,19 +22,10 @@ import { detectToolIntent } from './tool_router.js';
 import { MegaPromptBuilder } from './mega_prompts.js';
 import { getProjectContext, discoverProjectStructure } from './project_detector.js';
 
-const CREATIVE_TOOLS = [
-  'tts', 'screenshot', 'click', 'move', 'type', 'model3d', 'image'
-];
-
-const FILE_TOOLS = [
-  'read_file', 'write_file', 'edit_file', 'list_directory', 'search_code',
-  'apply_patch', 'run_command', 'run_tests', 'git_status', 'git_diff',
-  'git_commit', 'git_log', 'git_branch', 'github_read', 'github_create_branch',
-  'github_create_pull_request', 'file_exists', 'file_info', 'copy_file',
-  'move_file', 'delete_file', 'mkdir', 'find_files', 'read_json', 'write_json'
-];
-
-const ALL_TOOLS = [...FILE_TOOLS, ...CREATIVE_TOOLS];
+const TOOL_CATALOG = ToolRegistry.getToolCatalog();
+const FILE_TOOLS = TOOL_CATALOG.file;
+const CREATIVE_TOOLS = TOOL_CATALOG.creative;
+const ALL_TOOLS = TOOL_CATALOG.all;
 
 const TOOL_DESCRIPTIONS = {
   read_file: 'Lê um arquivo do workspace. Retorna conteúdo e tamanho.',

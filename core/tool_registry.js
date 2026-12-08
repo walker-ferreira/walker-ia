@@ -34,20 +34,142 @@ export class ToolRegistry {
 
   _timeout(ms) { return ms || 30_000; }
 
+  _sanitizeArgs(args) {
+    if (!args || typeof args !== 'object') return {};
+    const sanitized = {};
+    const sensitiveKeys = ['token', 'password', 'secret', 'key', 'auth', 'credential', 'api_key', 'apikey', 'github_token', 'openai_key', 'gemini_key', 'anthropic_key'];
+    for (const [k, v] of Object.entries(args)) {
+      if (sensitiveKeys.some(s => k.toLowerCase().includes(s))) {
+        sanitized[k] = '***REDACTED***';
+      } else if (typeof v === 'string' && v.length > 500) {
+        sanitized[k] = v.slice(0, 500) + '...';
+      } else {
+        sanitized[k] = v;
+      }
+    }
+    return sanitized;
+  }
+
+  _extractAffectedFiles(result, toolName, args) {
+    const files = [];
+    if (result && typeof result === 'object') {
+      if (result.path) files.push(result.path);
+      if (result.files && Array.isArray(result.files)) files.push(...result.files);
+      if (result.entries && Array.isArray(result.entries)) {
+        for (const e of result.entries) if (e.path) files.push(e.path);
+      }
+      if (result.matches && Array.isArray(result.matches)) {
+        for (const m of result.matches) if (m.file) files.push(m.file);
+      }
+    }
+    // Also check args for file paths
+    if (args && typeof args === 'object') {
+      if (args.path) files.push(args.path);
+      if (args.source) files.push(args.source);
+      if (args.dest) files.push(args.dest);
+    }
+    return [...new Set(files)];
+  }
+
   async execute(name, args = {}) {
-    const tool = this.tools[name];
-    if (!tool) return { ok: false, tool: name, error: `Ferramenta desconhecida: ${name}` };
-    const v = tool.validate(args);
-    if (!v.ok) return { ok: false, tool: name, error: `Argumentos inválidos para ${name}: ${v.errors.join('; ')}` };
+    const executionId = `exec_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const startTime = new Date().toISOString();
     const start = Date.now();
+    
+    const tool = this.tools[name];
+    if (!tool) {
+      const endTime = new Date().toISOString();
+      const evidence = {
+        executionId,
+        tool: name,
+        args: this._sanitizeArgs(args),
+        startTime,
+        endTime,
+        durationMs: Date.now() - start,
+        result: null,
+        exitCode: null,
+        affectedFiles: [],
+        verificationStatus: 'failed',
+        failureReason: `Ferramenta desconhecida: ${name}`,
+        ok: false
+      };
+      return { ok: false, tool: name, error: `Ferramenta desconhecida: ${name}`, evidence };
+    }
+    
+    const v = tool.validate(args);
+    if (!v.ok) {
+      const endTime = new Date().toISOString();
+      const evidence = {
+        executionId,
+        tool: name,
+        args: this._sanitizeArgs(args),
+        startTime,
+        endTime,
+        durationMs: Date.now() - start,
+        result: null,
+        exitCode: null,
+        affectedFiles: [],
+        verificationStatus: 'failed',
+        failureReason: `Argumentos inválidos para ${name}: ${v.errors.join('; ')}`,
+        ok: false
+      };
+      return { ok: false, tool: name, error: `Argumentos inválidos para ${name}: ${v.errors.join('; ')}`, evidence };
+    }
+    
     try {
       const result = await Promise.race([
         tool.run.call(this, args),
         new Promise((_, rej) => setTimeout(() => rej(new Error(`Timeout em ${name}`)), this._timeout(args.timeoutMs)))
       ]);
-      return { ok: true, tool: name, durationMs: Date.now() - start, result };
+      const endTime = new Date().toISOString();
+      const durationMs = Date.now() - start;
+      const affectedFiles = this._extractAffectedFiles(result, name, args);
+      
+      // Verification: check if files actually exist on disk for write operations
+      let verificationStatus = 'verified';
+      if (['write_file', 'edit_file', 'apply_patch', 'copy_file', 'move_file', 'mkdir', 'write_json'].includes(name)) {
+        for (const f of affectedFiles) {
+          const fullPath = f.startsWith('/') || /^[A-Za-z]:/.test(f) ? f : path.resolve(this.root, f);
+          if (!fs.existsSync(fullPath)) {
+            verificationStatus = 'unverified';
+            break;
+          }
+        }
+      }
+      
+      const evidence = {
+        executionId,
+        tool: name,
+        args: this._sanitizeArgs(args),
+        startTime,
+        endTime,
+        durationMs,
+        result: result ? (typeof result === 'object' ? JSON.parse(JSON.stringify(result)) : result) : null,
+        exitCode: result?.exitCode ?? null,
+        affectedFiles,
+        verificationStatus,
+        failureReason: null,
+        ok: true
+      };
+      
+      return { ok: true, tool: name, durationMs, result, evidence };
     } catch (err) {
-      return { ok: false, tool: name, durationMs: Date.now() - start, error: err.message };
+      const endTime = new Date().toISOString();
+      const evidence = {
+        executionId,
+        tool: name,
+        args: this._sanitizeArgs(args),
+        startTime,
+        endTime,
+        durationMs: Date.now() - start,
+        result: null,
+        exitCode: null,
+        affectedFiles: [],
+        verificationStatus: 'failed',
+        failureReason: err.message,
+        ok: false
+      };
+      return { ok: false, tool: name, durationMs: Date.now() - start, error: err.message, evidence };
     }
   }
 
@@ -417,6 +539,29 @@ export class ToolRegistry {
 
   list() {
     return Object.entries(this.tools).map(([name, t]) => ({ name, description: t.description }));
+  }
+
+  static getToolCatalog() {
+    return {
+      file: [
+        'read_file', 'write_file', 'edit_file', 'list_directory', 'search_code',
+        'apply_patch', 'run_command', 'run_tests', 'git_status', 'git_diff',
+        'git_commit', 'git_log', 'git_branch', 'github_read', 'github_create_branch',
+        'github_create_pull_request', 'file_exists', 'file_info', 'copy_file',
+        'move_file', 'delete_file', 'mkdir', 'find_files', 'read_json', 'write_json'
+      ],
+      creative: [
+        'tts', 'screenshot', 'click', 'move', 'type', 'model3d', 'image'
+      ],
+      all: [
+        'read_file', 'write_file', 'edit_file', 'list_directory', 'search_code',
+        'apply_patch', 'run_command', 'run_tests', 'git_status', 'git_diff',
+        'git_commit', 'git_log', 'git_branch', 'github_read', 'github_create_branch',
+        'github_create_pull_request', 'file_exists', 'file_info', 'copy_file',
+        'move_file', 'delete_file', 'mkdir', 'find_files', 'read_json', 'write_json',
+        'tts', 'screenshot', 'click', 'move', 'type', 'model3d', 'image'
+      ]
+    };
   }
 }
 

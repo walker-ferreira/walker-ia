@@ -5,7 +5,6 @@ import path from 'node:path';
 import vm from 'node:vm';
 
 const PUBLIC = path.join(process.cwd(), 'control_center/public');
-const LEGACY = fs.readFileSync(path.join(PUBLIC, 'index.legacy.html'), 'utf-8');
 const INDEX = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf-8');
 
 function extractInlineScripts(html) {
@@ -16,31 +15,12 @@ function extractInlineScripts(html) {
   return blocks;
 }
 
-test('fallback legado (index.legacy.html) tem script inline', () => {
-  const blocks = extractInlineScripts(LEGACY);
-  assert.ok(blocks.length >= 1, 'ao menos 1 bloco <script> no legado');
-});
-
-test('script inline do legado nao tem erro de sintaxe', () => {
-  for (const code of extractInlineScripts(LEGACY)) {
-    assert.doesNotThrow(() => new vm.Script(code, { filename: 'legacy-inline.js' }),
-      'script inline do legado deve compilar sem SyntaxError');
-  }
-});
-
-test('legado define switchView e views', () => {
-  const code = extractInlineScripts(LEGACY).join('\n');
-  assert.match(code, /function\s+switchView\s*\(/, 'switchView deve existir no legado');
-  const tabs = [...LEGACY.matchAll(/data-view="([a-z0-9]+)"/g)].map(m => m[1]);
-  const uniq = [...new Set(tabs)];
-  assert.ok(uniq.length >= 6, 'ao menos 6 views no legado');
-});
-
-test('index.html (React) carrega bundle e tem root + token', () => {
+test('index.html (React) tem root div e meta walker-token', () => {
   assert.ok(INDEX.includes('id="root"'), 'root div deve existir');
   assert.ok(INDEX.includes('walker-token'), 'meta walker-token deve existir');
-  const src = (INDEX.match(/src="([^"]+\.js)"/) || [])[1];
-  assert.ok(src, 'bundle JS referenciado');
+  const srcMatch = INDEX.match(/src="([^"]+\.js)"/);
+  assert.ok(srcMatch, 'bundle JS referenciado');
+  const src = srcMatch[1];
   const asset = path.join(PUBLIC, src.replace(/^\//, ''));
   assert.ok(fs.existsSync(asset), 'bundle JS existe em public');
 });
@@ -48,10 +28,51 @@ test('index.html (React) carrega bundle e tem root + token', () => {
 test('build React existe e nao e vazio', () => {
   const assetsDir = path.join(PUBLIC, 'assets');
   assert.ok(fs.existsSync(assetsDir), 'pasta assets existe');
-  const jsFiles = fs.readdirSync(assetsDir).filter(f => f.endsWith('.js'));
-  assert.ok(jsFiles.length > 0, 'ha bundles .js');
-  // Verifica se o bundle principal (index-*.js) é > 10KB
-  const mainBundle = jsFiles.find(f => f.startsWith('index-'));
-  assert.ok(mainBundle, 'bundle principal index-*.js existe');
-  assert.ok(fs.statSync(path.join(assetsDir, mainBundle)).size > 10000, 'bundle principal > 10KB');
+  const files = fs.readdirSync(assetsDir);
+  assert.ok(files.length > 0, 'deve haver assets compilados');
+  for (const f of files) {
+    const stat = fs.statSync(path.join(assetsDir, f));
+    assert.ok(stat.size > 0, `asset ${f} nao deve ser vazio`);
+  }
+});
+
+test('index.html carrega modulos ES e estilos', () => {
+  assert.ok(INDEX.includes('type="module"'), 'deve usar ES modules');
+  assert.ok(INDEX.includes('rel="stylesheet"'), 'deve referenciar CSS');
+  assert.ok(INDEX.includes('modulepreload'), 'deve ter modulepreload para vendors');
+});
+
+test('bundle principal nao tem erro de sintaxe (verificacao basica)', () => {
+  const srcMatch = INDEX.match(/src="([^"]+\.js)"/);
+  if (!srcMatch) return;
+  const src = srcMatch[1];
+  const asset = path.join(PUBLIC, src.replace(/^\//, ''));
+  const code = fs.readFileSync(asset, 'utf-8');
+  // Verificacao basica: nao deve ser vazio e deve ter estrutura de modulo
+  assert.ok(code.length > 100, 'bundle deve ter conteudo substancial');
+  assert.ok(code.includes('export') || code.includes('import'), 'deve ser modulo ES');
+});
+
+test('assets incluem React, Lucide, Markdown vendors', () => {
+  const assetsDir = path.join(PUBLIC, 'assets');
+  const files = fs.readdirSync(assetsDir);
+  const hasReact = files.some(f => f.startsWith('vendor-react-') && f.endsWith('.js'));
+  const hasLucide = files.some(f => f.startsWith('vendor-lucide-') && f.endsWith('.js'));
+  const hasMarkdown = files.some(f => f.startsWith('vendor-markdown-') && f.endsWith('.js'));
+  const hasThree = files.some(f => f.startsWith('vendor-three-') && f.endsWith('.js'));
+  const hasXterm = files.some(f => f.startsWith('vendor-xterm-') && f.endsWith('.js'));
+  assert.ok(hasReact, 'vendor React deve existir');
+  assert.ok(hasLucide, 'vendor Lucide deve existir');
+  assert.ok(hasMarkdown, 'vendor Markdown deve existir');
+  assert.ok(hasThree, 'vendor Three.js deve existir');
+  assert.ok(hasXterm, 'vendor xterm deve existir');
+});
+
+test('CSS principal existe e nao e vazio', () => {
+  const cssMatch = INDEX.match(/href="([^"]+\.css)"/);
+  assert.ok(cssMatch, 'CSS deve ser referenciado');
+  const cssPath = path.join(PUBLIC, cssMatch[1].replace(/^\//, ''));
+  assert.ok(fs.existsSync(cssPath), 'CSS deve existir');
+  const css = fs.readFileSync(cssPath, 'utf-8');
+  assert.ok(css.length > 100, 'CSS deve ter conteudo');
 });

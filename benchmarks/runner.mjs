@@ -43,6 +43,38 @@ export async function runBenchmarks({
     ...(token ? { 'X-Walker-Token': token } : {})
   };
 
+  // Quick health check - if server not reachable, return executed: false
+  let serverReachable = false;
+  try {
+    const healthRes = await fetch(`${baseUrl}/api/health`, { 
+      method: 'GET', 
+      headers, 
+      signal: AbortSignal.timeout(3000) 
+    });
+    serverReachable = healthRes.ok;
+  } catch {
+    serverReachable = false;
+  }
+
+  if (!serverReachable) {
+    return {
+      ok: true,
+      executed: false,
+      reason: 'Servidor Walker não acessível',
+      results: BENCHMARK_CASES.map(c => ({ 
+        id: c.id, 
+        label: c.label, 
+        status: 'não testado', 
+        verified: false, 
+        falseSuccess: false, 
+        latencyMs: 0, 
+        detail: 'Servidor não acessível' 
+      })),
+      summary: { total: BENCHMARK_CASES.length, passed: 0, falseSuccessCount: 0 },
+      score: 0
+    };
+  }
+
   const results = [];
   let passed = 0;
   let falseSuccessCount = 0;

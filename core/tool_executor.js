@@ -10,6 +10,7 @@
  * - Sugestões de fallback baseadas no tipo de erro
  * - Sanitização de argumentos sensíveis no resultado
  * - Tentativa automática de descoberta de caminho correto
+ * - CONTRATO DE EVIDÊNCIAS: toda execução registra detalhes completos
  */
 import path from 'node:path';
 import fs from 'node:fs';
@@ -21,7 +22,7 @@ import { computerUse, isEmergencyActive } from './computer_use.js';
 import { resolveWorkspaceRoot } from './workspace.js';
 import { discoverProjectStructure, findFilesByPattern } from './project_detector.js';
 
-const CREATIVE_TOOLS = new Set(['tts', 'screenshot', 'click', 'move', 'type', 'model3d', 'image']);
+const CREATIVE_TOOLS = new Set(ToolRegistry.getToolCatalog().creative);
 
 function outPath(name, workspaceRoot) {
   const dir = path.join(workspaceRoot, 'generated');
@@ -43,6 +44,25 @@ function sanitizeArgs(args) {
     }
   }
   return sanitized;
+}
+
+function createEvidence(tool, args, startTime, startMs, result, ok, error = null, verificationStatus = 'verified', affectedFiles = []) {
+  const endTime = new Date().toISOString();
+  const durationMs = Date.now() - startMs;
+  return {
+    executionId: `exec_${startMs}_${Math.random().toString(36).slice(2, 8)}`,
+    tool,
+    args: sanitizeArgs(args),
+    startTime,
+    endTime,
+    durationMs,
+    result: result ? (typeof result === 'object' ? JSON.parse(JSON.stringify(result)) : result) : null,
+    exitCode: result?.exitCode ?? null,
+    affectedFiles,
+    verificationStatus,
+    failureReason: error,
+    ok
+  };
 }
 
 function generateRecoverySuggestions(tool, error, workspaceRoot) {
@@ -93,48 +113,67 @@ export async function executeTool(intent, workspaceRoot, options = {}) {
   const { tool, args = {} } = intent;
   
   const resolvedRoot = resolveWorkspaceRoot(workspaceRoot);
-  const startTime = Date.now();
+  const startMs = Date.now();
+  const startTime = new Date().toISOString();
   
   if (CREATIVE_TOOLS.has(tool)) {
     try {
       let result;
+      let affectedFiles = [];
+      let verificationStatus = 'verified';
+      
       switch (tool) {
         case 'tts': {
-          if (!args.text) return { ok: false, error: 'texto ausente', tool, durationMs: Date.now() - startTime };
+          if (!args.text) {
+            return { ok: false, error: 'texto ausente', tool, durationMs: Date.now() - startMs, evidence: createEvidence(tool, args, startTime, startMs, null, false, 'texto ausente', 'failed', []) };
+          }
           const out = outPath(`tts_${Date.now()}.wav`, resolvedRoot);
           const r = synthesizeSpeech(args.text, out);
           if (r.ok) {
             const mgr = new AssetManager();
             mgr.register({ path: r.out, category: 'audio', license: 'ai_generated', tags: ['walker', 'tts'] });
+            affectedFiles = [out];
+            // Verify file exists
+            if (!fs.existsSync(out)) verificationStatus = 'unverified';
           }
           result = { ok: true, tool, out, bytes: r.bytes, durationSec: r.durationSec };
           break;
         }
         case 'screenshot': {
-          if (isEmergencyActive()) return { ok: false, error: 'emergency stop ativo', tool, durationMs: Date.now() - startTime };
+          if (isEmergencyActive()) {
+            return { ok: false, error: 'emergency stop ativo', tool, durationMs: Date.now() - startMs, evidence: createEvidence(tool, args, startTime, startMs, null, false, 'emergency stop ativo', 'failed', []) };
+          }
           const out = outPath(`screenshot_${Date.now()}.png`, resolvedRoot);
           const r = computerUse.screenshot(out);
           if (r.ok) {
             const mgr = new AssetManager();
             mgr.register({ path: r.out, category: 'imagem', license: 'captura', tags: ['walker', 'screenshot'] });
+            affectedFiles = [out];
+            if (!fs.existsSync(out)) verificationStatus = 'unverified';
           }
           result = { ok: true, tool, out, ...r };
           break;
         }
         case 'click': {
-          if (isEmergencyActive()) return { ok: false, error: 'emergency stop ativo', tool, durationMs: Date.now() - startTime };
+          if (isEmergencyActive()) {
+            return { ok: false, error: 'emergency stop ativo', tool, durationMs: Date.now() - startMs, evidence: createEvidence(tool, args, startTime, startMs, null, false, 'emergency stop ativo', 'failed', []) };
+          }
           const r = computerUse.click(args.x, args.y);
           result = { ok: true, tool, ...r };
           break;
         }
         case 'move': {
-          if (isEmergencyActive()) return { ok: false, error: 'emergency stop ativo', tool, durationMs: Date.now() - startTime };
+          if (isEmergencyActive()) {
+            return { ok: false, error: 'emergency stop ativo', tool, durationMs: Date.now() - startMs, evidence: createEvidence(tool, args, startTime, startMs, null, false, 'emergency stop ativo', 'failed', []) };
+          }
           const r = computerUse.move(args.x, args.y);
           result = { ok: true, tool, ...r };
           break;
         }
         case 'type': {
-          if (isEmergencyActive()) return { ok: false, error: 'emergency stop ativo', tool, durationMs: Date.now() - startTime };
+          if (isEmergencyActive()) {
+            return { ok: false, error: 'emergency stop ativo', tool, durationMs: Date.now() - startMs, evidence: createEvidence(tool, args, startTime, startMs, null, false, 'emergency stop ativo', 'failed', []) };
+          }
           const r = computerUse.type(args.text);
           result = { ok: true, tool, ...r };
           break;
@@ -147,6 +186,8 @@ export async function executeTool(intent, workspaceRoot, options = {}) {
           if (r.ok) {
             const mgr = new AssetManager();
             mgr.register({ path: r.out, category: 'modelo_3d', license: 'procedural', tags: ['walker', 'procedural', shape] });
+            affectedFiles = [out];
+            if (!fs.existsSync(out)) verificationStatus = 'unverified';
             result = { ok: true, tool, out, ...r };
           } else {
             result = { ok: false, tool, error: r.reason, shape, out };
@@ -154,11 +195,15 @@ export async function executeTool(intent, workspaceRoot, options = {}) {
           break;
         }
         case 'image': {
-          if (!args.prompt) return { ok: false, error: 'prompt ausente', tool, durationMs: Date.now() - startTime };
+          if (!args.prompt) {
+            return { ok: false, error: 'prompt ausente', tool, durationMs: Date.now() - startMs, evidence: createEvidence(tool, args, startTime, startMs, null, false, 'prompt ausente', 'failed', []) };
+          }
           const r = await generateImage(args.prompt, {});
           if (r.ok) {
             const mgr = new AssetManager();
             mgr.register({ path: r.out, category: 'imagem', license: 'ai_generated', tags: ['walker', 'ai_generated'] });
+            affectedFiles = [r.out];
+            if (r.out && !fs.existsSync(r.out)) verificationStatus = 'unverified';
             result = { ok: true, tool, ...r };
           } else {
             result = { ok: false, tool, error: r.reason };
@@ -166,45 +211,57 @@ export async function executeTool(intent, workspaceRoot, options = {}) {
           break;
         }
         default:
-          return { ok: false, error: `ferramenta criativa desconhecida: ${tool}`, tool, durationMs: Date.now() - startTime };
+          return { ok: false, error: `ferramenta criativa desconhecida: ${tool}`, tool, durationMs: Date.now() - startMs, evidence: createEvidence(tool, args, startTime, startMs, null, false, `ferramenta criativa desconhecida: ${tool}`, 'failed', []) };
       }
-      return { ...result, args: sanitizeArgs(args), durationMs: Date.now() - startTime };
+      
+      const evidence = createEvidence(tool, args, startTime, startMs, result, result.ok, result.error, verificationStatus, affectedFiles);
+      return { ...result, args: sanitizeArgs(args), durationMs: Date.now() - startMs, evidence };
     } catch (err) {
-      return { ok: false, tool, error: err.message, args: sanitizeArgs(args), durationMs: Date.now() - startTime, recovery: generateRecoverySuggestions(tool, err.message, resolvedRoot) };
+      const evidence = createEvidence(tool, args, startTime, startMs, null, false, err.message, 'failed', []);
+      return { ok: false, tool, error: err.message, args: sanitizeArgs(args), durationMs: Date.now() - startMs, evidence, recovery: generateRecoverySuggestions(tool, err.message, resolvedRoot) };
     }
   }
 
   // File/Git/GitHub/Terminal tools via ToolRegistry
   const toolRegistry = new ToolRegistry(resolvedRoot);
   if (typeof toolRegistry.tools[tool] === 'undefined') {
-    return { ok: false, error: `ferramenta desconhecida: ${tool}`, tool, durationMs: Date.now() - startTime };
+    const evidence = createEvidence(tool, args, startTime, startMs, null, false, `ferramenta desconhecida: ${tool}`, 'failed', []);
+    return { ok: false, error: `ferramenta desconhecida: ${tool}`, tool, durationMs: Date.now() - startMs, evidence };
   }
 
   try {
     const result = await toolRegistry.execute(tool, args);
-    return { ...result, tool, args: sanitizeArgs(args), durationMs: Date.now() - startTime };
-  } catch (err) {
-    const errorResult = { ok: false, tool, error: err.message, args: sanitizeArgs(args), durationMs: Date.now() - startTime, recovery: generateRecoverySuggestions(tool, err.message, resolvedRoot) };
+    // ToolRegistry now returns evidence in result.evidence
+    const evidence = result.evidence || createEvidence(tool, args, startTime, startMs, result.result, result.ok, result.error, 'verified', []);
+    let finalResult = { ...result, tool, args: sanitizeArgs(args), durationMs: Date.now() - startMs, evidence };
     
-    // Auto-recovery attempt for file not found
-    if ((err.message.includes('não encontrado') || err.message.includes('not found')) && args.path) {
-      try {
-        // Try to find similar files
-        const pattern = path.basename(args.path).replace(/\.[^.]+$/, '*');
-        const findResult = await toolRegistry.execute('find_files', { pattern: `**/${pattern}`, path: path.dirname(args.path) || '.' });
-        if (findResult.ok && findResult.result.files && findResult.result.files.length > 0) {
-          errorResult.recovery = errorResult.recovery || [];
-          errorResult.recovery.push({
-            tool: 'read_file',
-            args: { path: findResult.result.files[0] },
-            rationale: `Arquivo similar encontrado: ${findResult.result.files[0]}`
-          });
-        }
-      } catch {}
+    // Add recovery suggestions for failed operations
+    if (!result.ok && result.error) {
+      finalResult.recovery = generateRecoverySuggestions(tool, result.error, resolvedRoot);
+      
+      // Auto-recovery attempt for file not found
+      if ((result.error.includes('não encontrado') || result.error.includes('not found')) && args.path) {
+        try {
+          const pattern = path.basename(args.path).replace(/\.[^.]+$/, '*');
+          const findResult = await toolRegistry.execute('find_files', { pattern: `**/${pattern}`, path: path.dirname(args.path) || '.' });
+          if (findResult.ok && findResult.result.files && findResult.result.files.length > 0) {
+            finalResult.recovery = finalResult.recovery || [];
+            finalResult.recovery.push({
+              tool: 'read_file',
+              args: { path: findResult.result.files[0] },
+              rationale: `Arquivo similar encontrado: ${findResult.result.files[0]}`
+            });
+          }
+        } catch {}
+      }
     }
     
+    return finalResult;
+  } catch (err) {
+    const evidence = createEvidence(tool, args, startTime, startMs, null, false, err.message, 'failed', []);
+    const errorResult = { ok: false, tool, error: err.message, args: sanitizeArgs(args), durationMs: Date.now() - startMs, evidence, recovery: generateRecoverySuggestions(tool, err.message, resolvedRoot) };
     return errorResult;
   }
 }
 
-export default { executeTool, sanitizeArgs, generateRecoverySuggestions };
+export default { executeTool, sanitizeArgs, generateRecoverySuggestions, createEvidence };

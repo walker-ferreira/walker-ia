@@ -19,6 +19,13 @@ import { auditLogger } from './audit_logger.js';
 import { VERSION, VERSION_LABEL, getUserAgent } from './version.js';
 import path from 'node:path';
 import { decomposeCommand, resolveDependencies } from './task_decomposer.js';
+import { enhancedTaskDecomposer } from './enhanced_task_decomposer.js';
+import { enhancedAgentPool } from './enhanced_agent_pool.js';
+import { enhancedContextBus } from './enhanced_context_bus.js';
+import { reasoningEngine } from './reasoning_engine.js';
+import { selfCorrectionCycle } from './self_correction_cycle.js';
+import { advancedSecurity } from './advanced_security.js';
+import { hardwareOptimizer } from './hardware_optimizer.js';
 
 export class NexusOrchestrator {
   constructor() {
@@ -47,6 +54,20 @@ export class NexusOrchestrator {
     this.activeModel = 'auto';
     this.currentAbortController = null;
     this.stageLogs = [];
+    
+    // Phase 3: Initialize enhanced modules
+    this.enhancedTaskDecomposer = enhancedTaskDecomposer;
+    this.enhancedAgentPool = enhancedAgentPool;
+    this.enhancedContextBus = enhancedContextBus;
+    this.reasoningEngine = reasoningEngine;
+    this.selfCorrectionCycle = selfCorrectionCycle;
+    this.advancedSecurity = advancedSecurity;
+    this.hardwareOptimizer = hardwareOptimizer;
+    
+    // Initialize hardware optimization for i5-13420H/RTX 3050 6GB/8GB RAM
+    this.hardwareOptimizer.detectAndOptimize().catch(err => {
+      console.warn('[Orchestrator] Hardware optimization init failed:', err.message);
+    });
     
     // Start periodic health checks
     this.ai.startPeriodicHealthChecks(30_000);
@@ -433,18 +454,120 @@ export class NexusOrchestrator {
           signal,
           owner: 'walker-ferreira',
           repo: 'SKY-HATCH-LEGENDS',
-          intent
+          intent,
+          onEvent
         });
         
-        // Convert MASTER_AGENT result to chat format
+        // Convert MASTER_AGENT result to chat format with full evidence
+        const evidenceSteps = [];
+        
+        // Add test results as evidence steps
+        if (masterResult.testSummary) {
+          evidenceSteps.push({
+            tool: 'run_tests',
+            ok: masterResult.testSummary.failed === 0,
+            result: masterResult.testSummary,
+            error: masterResult.testSummary.failed > 0 ? `${masterResult.testSummary.failed} teste(s) falharam` : undefined
+          });
+        }
+        
+        // Add fixes applied as evidence steps
+        if (masterResult.fixesSummary && masterResult.fixesSummary.appliedFixesCount > 0) {
+          evidenceSteps.push({
+            tool: 'apply_fixes',
+            ok: true,
+            result: masterResult.fixesSummary,
+            error: undefined
+          });
+        }
+        
+        // Add security review findings
+        if (masterResult.reviewSummary && masterResult.reviewSummary.totalFindings > 0) {
+          evidenceSteps.push({
+            tool: 'security_review',
+            ok: masterResult.reviewSummary.totalFindings === 0,
+            result: masterResult.reviewSummary,
+            error: masterResult.reviewSummary.totalFindings > 0 ? `${masterResult.reviewSummary.totalFindings} apontamentos de segurança` : undefined
+          });
+        }
+        
+        // Add architecture review
+        if (masterResult.architectSummary) {
+          evidenceSteps.push({
+            tool: 'architecture_review',
+            ok: true,
+            result: masterResult.architectSummary,
+            error: undefined
+          });
+        }
+        
+        // Add validation results
+        if (masterResult.validation) {
+          evidenceSteps.push({
+            tool: 'validation',
+            ok: masterResult.validation.ok,
+            result: masterResult.validation,
+            error: masterResult.validation.ok ? undefined : 'Validação falhou: ' + (masterResult.validation.syntaxErrors?.join('; ') || masterResult.validation.unresolvedCritical?.join('; '))
+          });
+        }
+        
+        // Add self-healing results
+        if (masterResult.selfHealing) {
+          evidenceSteps.push({
+            tool: 'self_healing',
+            ok: masterResult.selfHealing.healed,
+            result: masterResult.selfHealing,
+            error: masterResult.selfHealing.healed ? undefined : `Autocorreção falhou após ${masterResult.selfHealing.attempts} tentativas`
+          });
+        }
+        
+        // Add GitHub sync results
+        if (masterResult.githubSummary) {
+          evidenceSteps.push({
+            tool: 'github_sync',
+            ok: !masterResult.githubSummary.blocked,
+            result: masterResult.githubSummary,
+            error: masterResult.githubSummary.blocked ? masterResult.githubSummary.reason : undefined
+          });
+        }
+        
+        // Add deploy results
+        if (masterResult.deploySummary) {
+          evidenceSteps.push({
+            tool: 'deploy',
+            ok: masterResult.deploySummary.ok !== false,
+            result: masterResult.deploySummary,
+            error: masterResult.deploySummary.ok === false ? masterResult.deploySummary.error : undefined
+          });
+        }
+        
+        // Add Roblox validation
+        if (masterResult.robloxValidation) {
+          evidenceSteps.push({
+            tool: 'roblox_validation',
+            ok: masterResult.robloxValidation.ok,
+            result: masterResult.robloxValidation,
+            error: masterResult.robloxValidation.ok ? undefined : masterResult.robloxValidation.error
+          });
+        }
+
         const toolResult = {
           source: 'master_agent_pipeline',
-          steps: masterResult.taskQueue ? [] : [], // Will be populated from pipeline
+          steps: evidenceSteps,
           finalAnswer: masterResult.aiAnalysis || 'Pipeline concluído.',
           iterations: 1,
           totalDurationMs: masterResult.durationMs || 0,
           taskDecomposition: masterResult.decomposition?.subtasks || taskDecomposition,
-          masterAgentResult: masterResult
+          masterAgentResult: masterResult,
+          evidenceSummary: {
+            testsPassed: masterResult.testSummary?.passed || 0,
+            testsFailed: masterResult.testSummary?.failed || 0,
+            fixesApplied: masterResult.fixesSummary?.appliedFixesCount || 0,
+            securityFindings: masterResult.reviewSummary?.totalFindings || 0,
+            validationOk: masterResult.validation?.ok || false,
+            githubPushed: masterResult.githubSummary?.commitSha ? true : false,
+            selfHealed: masterResult.selfHealing?.healed || false
+          }
         };
         
         // Generate final reply with pipeline summary

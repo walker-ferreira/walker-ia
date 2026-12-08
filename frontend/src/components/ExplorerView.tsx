@@ -3,10 +3,11 @@ import {
   Folder, FileText, ChevronUp, ChevronDown, Search, Filter, 
   RefreshCw, Plus, FolderOpen, File, Code, Image, Terminal,
   Globe, Settings, Download, MoreHorizontal, Copy, Trash2,
-  Edit, FilePlus, FolderPlus, ExternalLink, Box, Database
+  Edit, FilePlus, FolderPlus, ExternalLink, Box, Database,
+  ChevronRight
 } from 'lucide-react';
 import { api } from '../api';
-import type { FsData } from '../types';
+import type { FsData, FsEntry } from '../types';
 
 interface Props { 
   onOpen: (path: string, name: string) => void; 
@@ -75,43 +76,61 @@ function getFileIcon(name: string, isDir: boolean) {
 
 export default function ExplorerView({ onOpen, project, width }: Props) {
   const [path, setPath] = useState('');
-  const [entries, setEntries] = useState<FsData['entries']>([]);
+  const [entries, setEntries] = useState<FsEntry[]>([]);
+  const [childrenMap, setChildrenMap] = useState<Record<string, FsEntry[]>>({});
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState('');
   const [showHidden, setShowHidden] = useState(false);
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const [treeData, setTreeData] = useState<any>(null);
   const [viewMode, setViewMode] = useState<'flat' | 'tree'>('tree');
 
-  const loadTree = useCallback(async () => {
+  const fetchDir = useCallback(async (dirPath: string): Promise<FsEntry[]> => {
+    const q = `path=${encodeURIComponent(dirPath)}&project=${encodeURIComponent(project || 'default')}`;
+    const data = await api<FsData>(`/api/fs?${q}`);
+    if (data.error) throw new Error(data.error);
+    return Array.isArray(data.entries) ? data.entries : [];
+  }, [project]);
+
+  const loadRoot = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/fs/tree?project=${encodeURIComponent(project || 'default')}&depth=4`);
-      if (res.ok) {
-        const data = await res.json();
-        setTreeData(data);
-        setErr('');
+      const list = await fetchDir(path);
+      setEntries(list);
+      if (path === '') {
+        setChildrenMap(prev => ({ ...prev, '': list }));
       }
+      setErr('');
     } catch (e: any) {
-      setErr(e.message);
+      setErr(e?.message || 'Erro ao carregar arquivos');
     } finally {
       setLoading(false);
     }
-  }, [project]);
+  }, [fetchDir, path]);
 
   useEffect(() => {
-    loadTree();
-  }, [loadTree]);
+    void loadRoot();
+  }, [loadRoot]);
 
   const parent = useCallback(() => setPath(p => p.split(/[\\/]/).slice(0, -1).join('/')), []);
 
-  const toggleExpand = (path: string) => {
-    setExpanded(prev => {
-      const next = new Set(prev);
-      if (next.has(path)) next.delete(path); else next.add(path);
-      return next;
-    });
+  const toggleExpand = async (dirPath: string) => {
+    const next = new Set(expanded);
+    if (next.has(dirPath)) {
+      next.delete(dirPath);
+      setExpanded(next);
+      return;
+    }
+    next.add(dirPath);
+    setExpanded(next);
+    if (!childrenMap[dirPath]) {
+      try {
+        const sub = await fetchDir(dirPath);
+        setChildrenMap(prev => ({ ...prev, [dirPath]: sub }));
+      } catch (e: any) {
+        setErr(e?.message || 'Erro ao abrir pasta');
+      }
+    }
   };
 
   const filteredEntries = entries.filter(e => 
@@ -119,13 +138,15 @@ export default function ExplorerView({ onOpen, project, width }: Props) {
     (showHidden || !e.name.startsWith('.'))
   );
 
+  const getChildren = (dirPath: string) => childrenMap[dirPath] || [];
+
   return (
     <div className="flex flex-col h-full w-full bg-bg-surface border-r border-border-default" style={{ minWidth: '240px' }}>
       {/* Toolbar */}
       <div className="flex items-center gap-1 px-2 h-9 border-b border-border-default bg-bg-elevated shrink-0">
         <div className="flex items-center gap-1 flex-1 min-w-0">
           <button onClick={parent} disabled={!path} title="Voltar" className="toolbar-btn"><ChevronUp size={12} /></button>
-          <button onClick={loadTree} disabled={loading} title="Atualizar" className="toolbar-btn"><RefreshCw size={12} className={loading ? 'animate-spin' : ''} /></button>
+          <button onClick={loadRoot} disabled={loading} title="Atualizar" className="toolbar-btn"><RefreshCw size={12} className={loading ? 'animate-spin' : ''} /></button>
           <button onClick={() => { /* new file */ }} title="Novo arquivo" className="toolbar-btn"><FilePlus size={12} /></button>
           <button onClick={() => { /* new folder */ }} title="Nova pasta" className="toolbar-btn"><FolderPlus size={12} /></button>
           <div className="divider-v h-4 mx-1" />
@@ -164,18 +185,20 @@ export default function ExplorerView({ onOpen, project, width }: Props) {
         {err && (
           <div className="p-3 text-xs text-error border-b border-border-default">
             Erro: {err}
-            <button onClick={loadTree} className="ml-2 text-purple-400 hover:underline text-xs">Tentar novamente</button>
+            <button onClick={loadRoot} className="ml-2 text-purple-400 hover:underline text-xs">Tentar novamente</button>
           </div>
         )}
 
         {viewMode === 'tree' ? (
           <TreeView 
-            tree={treeData} 
-            expanded={expanded} 
+            entries={entries}
+            childrenMap={childrenMap}
+            expanded={expanded}
             onToggle={toggleExpand}
             onOpen={onOpen}
-            project={project}
             loading={loading}
+            filter={filter}
+            showHidden={showHidden}
           />
         ) : (
           <FlatView 
@@ -193,21 +216,27 @@ export default function ExplorerView({ onOpen, project, width }: Props) {
 }
 
 function TreeView({ 
-  tree, expanded, onToggle, onOpen, project, loading 
+  entries, childrenMap, expanded, onToggle, onOpen, loading, filter, showHidden
 }: { 
-  tree: any; 
-  expanded: Set<string>; 
+  entries: FsEntry[];
+  childrenMap: Record<string, FsEntry[]>;
+  expanded: Set<string>;
   onToggle: (path: string) => void;
   onOpen: (path: string, name: string) => void;
-  project: string | undefined;
   loading: boolean;
+  filter: string;
+  showHidden: boolean;
 }) {
   if (loading) return <div className="p-4 text-center text-text-dim text-sm">Carregando...</div>;
-  if (!tree) return <div className="p-4 text-center text-text-dim text-sm">Projeto não registrado</div>;
 
-  const renderNode = (node: any, depth = 0): React.ReactNode => {
-    const isDir = node.type === 'directory';
-    const hasChildren = isDir && node.children && node.children.length > 0;
+  const filtered = entries.filter(e => 
+    (!filter || e.name.toLowerCase().includes(filter.toLowerCase())) &&
+    (showHidden || !e.name.startsWith('.'))
+  );
+
+  const renderNode = (node: FsEntry, depth = 0): React.ReactNode => {
+    const isDir = node.dir === true;
+    const hasChildren = isDir && (childrenMap[node.path]?.length ?? 0) > 0;
     const isExpanded = expanded.has(node.path);
     const indent = depth * 16;
 
@@ -229,7 +258,7 @@ function TreeView({
             <span className="truncate flex-1">{node.name}</span>
           </button>
           {isExpanded && hasChildren && (
-            <div>{node.children?.map((child: any) => renderNode(child, depth + 1))}</div>
+            <div>{(childrenMap[node.path] || []).filter(e => showHidden || !e.name.startsWith('.')).map((child: FsEntry) => renderNode(child, depth + 1))}</div>
           )}
         </div>
       );
@@ -250,39 +279,7 @@ function TreeView({
 
   return (
     <div className="p-1">
-      {renderNode(tree)}
-    </div>
-  );
-}
-
-function FlatView({ 
-  entries, onOpen, onNavigate, path, empty, loading 
-}: { 
-  entries: any[]; 
-  onOpen: (path: string, name: string) => void;
-  onNavigate: (path: string) => void;
-  path: string;
-  empty: boolean;
-  loading: boolean;
-}) {
-  if (loading) return <div className="p-4 text-center text-text-dim text-sm">Carregando...</div>;
-
-  return (
-    <div className="p-1">
-      {entries.length === 0 && empty && (
-        <div className="px-3 py-8 text-center text-text-dim text-sm">(vazio)</div>
-      )}
-      {entries.map(entry => (
-        <button
-          key={entry.path}
-          onClick={() => entry.dir ? onNavigate(entry.path) : onOpen(entry.path, entry.name)}
-          className="w-full flex items-center gap-2 px-2 py-1.5 rounded text-sm text-left text-text-muted hover:bg-bg-hover hover:text-white transition-colors"
-          style={{ borderRadius: '6px' }}
-        >
-          {getFileIcon(entry.name, entry.dir)}
-          <span className="truncate flex-1">{entry.name}</span>
-        </button>
-      ))}
+      {filtered.map(e => renderNode(e))}
     </div>
   );
 }

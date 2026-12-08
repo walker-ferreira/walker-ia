@@ -248,35 +248,61 @@ export default function Sidebar({
 
 // Inline components for sidebar explorer tabs
 function ExplorerViewInline({ project, onOpen, width }: { project: string; onOpen: (path: string, name: string) => void; width: number }) {
-  const [tree, setTree] = useState<any>(null);
+  const [entries, setEntries] = useState<FsEntry[]>([]);
+  const [childrenMap, setChildrenMap] = useState<Record<string, FsEntry[]>>({});
+  const [expanded, setExpanded] = useState<Set<string>>(new Set(['']));
   const [loading, setLoading] = useState(true);
-  const [expanded, setExpanded] = useState<Set<string>>(new Set(['.']));
+  const [err, setErr] = useState('');
+
+  const fetchDir = useCallback(async (dirPath: string): Promise<FsEntry[]> => {
+    const q = `path=${encodeURIComponent(dirPath)}&project=${encodeURIComponent(project)}`;
+    const data = await api<FsData>(`/api/fs?${q}`);
+    if (data.error) throw new Error(data.error);
+    return Array.isArray(data.entries) ? data.entries : [];
+  }, [project]);
 
   useEffect(() => {
     let alive = true;
     const load = async () => {
       try {
-        const res = await fetch(`/api/fs/tree?project=${encodeURIComponent(project)}&depth=3`);
-        if (res.ok) {
-          const data = await res.json();
-          if (alive) setTree(data);
+        const list = await fetchDir('');
+        if (alive) {
+          setEntries(list);
+          setChildrenMap(prev => ({ ...prev, '': list }));
+          setErr('');
         }
-      } catch {}
-      finally { if (alive) setLoading(false); }
+      } catch (e: any) {
+        if (alive) setErr(e?.message || 'Erro ao carregar arquivos');
+      } finally {
+        if (alive) setLoading(false);
+      }
     };
     load();
     return () => { alive = false; };
-  }, [project]);
+  }, [fetchDir, project]);
 
-  const toggle = (path: string) => setExpanded(prev => {
-    const next = new Set(prev);
-    if (next.has(path)) next.delete(path); else next.add(path);
-    return next;
-  });
+  const toggle = async (dirPath: string) => {
+    const next = new Set(expanded);
+    if (next.has(dirPath)) {
+      next.delete(dirPath);
+      setExpanded(next);
+      return;
+    }
+    next.add(dirPath);
+    setExpanded(next);
+    if (!childrenMap[dirPath]) {
+      try {
+        const sub = await fetchDir(dirPath);
+        setChildrenMap(prev => ({ ...prev, [dirPath]: sub }));
+      } catch (e: any) {
+        setErr(e?.message || 'Erro ao abrir pasta');
+      }
+    }
+  };
 
-  const renderNode = (node: any, depth = 0): React.ReactNode => {
-    const isDir = node.type === 'directory';
-    const hasChildren = isDir && node.children && node.children.length > 0;
+  const renderNode = (node: FsEntry, depth = 0): React.ReactNode => {
+    const isDir = node.dir === true;
+    const hasChildren = isDir && (childrenMap[node.path]?.length ?? 0) > 0;
     const isExpanded = expanded.has(node.path);
 
     if (isDir) {
@@ -297,7 +323,7 @@ function ExplorerViewInline({ project, onOpen, width }: { project: string; onOpe
             <span className="truncate flex-1">{node.name}</span>
           </button>
           {isExpanded && hasChildren && (
-            <div>{node.children?.map((child: any) => renderNode(child, depth + 1))}</div>
+            <div>{(childrenMap[node.path] || []).map((child: FsEntry) => renderNode(child, depth + 1))}</div>
           )}
         </div>
       );
@@ -317,11 +343,11 @@ function ExplorerViewInline({ project, onOpen, width }: { project: string; onOpe
   };
 
   if (loading) return <div className="px-2 py-4 text-center text-text-dim text-sm">Carregando...</div>;
-  if (!tree) return <div className="px-2 py-4 text-center text-text-dim text-sm">Projeto não registrado</div>;
+  if (err) return <div className="px-2 py-4 text-center text-error text-sm">{err}</div>;
 
   return (
     <div className="h-[calc(100%-60px)] overflow-auto scrollbar-thin">
-      {renderNode(tree)}
+      {entries.map(e => renderNode(e))}
     </div>
   );
 }

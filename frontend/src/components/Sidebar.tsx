@@ -2,11 +2,11 @@ import {
   Home, MessageSquare, FolderTree, FileCode, Code, Users, Zap, Terminal, Globe,
   Monitor, Cpu, GitBranch, Brain, Network, ScrollText, Settings,
   ChevronLeft, ChevronRight, BarChart3, Sparkles, Activity, Database,
-  FolderOpen, Pin, Archive, ListChecks, Layers, Shield, TestTube,
-  Wrench, Server, GitMerge, MemoryStick, Palette, Joystick
+  FolderOpen, Pin, Archive, ListChecks
 } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
-import type { ReactNode } from 'react';
+import { api } from '../api';
+import type { FsData, FsEntry } from '../types';
 
 export type ViewId =
   | 'home' | 'chat' | 'projects' | 'files' | 'editor'
@@ -17,48 +17,44 @@ export type ViewId =
 
 const NAV_GROUPS = [
   {
-    id: 'workspace',
     title: 'WORKSPACE',
     items: [
-      { id: 'home', label: 'Visão Geral', icon: <Home size={16} />, shortcut: '1' },
-      { id: 'chat', label: 'Conversas', icon: <MessageSquare size={16} />, shortcut: '2' },
-      { id: 'projects', label: 'Projetos', icon: <FolderTree size={16} />, shortcut: '3' },
-      { id: 'files', label: 'Arquivos', icon: <FileCode size={16} />, shortcut: '4' },
-      { id: 'editor', label: 'Editor', icon: <Code size={16} />, shortcut: '5' },
+      { id: 'home', label: 'Visão geral', icon: <Home size={16} /> },
+      { id: 'chat', label: 'Chat', icon: <MessageSquare size={16} /> },
+      { id: 'projects', label: 'Projetos', icon: <FolderTree size={16} /> },
+      { id: 'files', label: 'Arquivos', icon: <FileCode size={16} /> },
+      { id: 'editor', label: 'Editor', icon: <Code size={16} /> },
     ]
   },
   {
-    id: 'intelligence',
     title: 'INTELIGÊNCIA',
     items: [
-      { id: 'agents', label: 'Agentes', icon: <Users size={16} />, shortcut: 'A' },
-      { id: 'tasks', label: 'Plano de Execução', icon: <ListChecks size={16} />, shortcut: 'T' },
-      { id: 'autonomous', label: 'Autônomo', icon: <Brain size={16} /> },
-      { id: 'execution', label: 'Execução', icon: <Zap size={16} /> },
-      { id: 'dashboard', label: 'Dashboard', icon: <BarChart3 size={16} />, shortcut: 'D' },
+      { id: 'agents', label: 'Agentes', icon: <Users size={16} /> },
+      { id: 'execution', label: 'Plano de execução', icon: <Zap size={16} /> },
+      { id: 'autonomous', label: 'Autonomia', icon: <Brain size={16} /> },
+      { id: 'tasks', label: 'Tarefas', icon: <ListChecks size={16} /> },
       { id: 'models', label: 'Modelos e APIs', icon: <Network size={16} /> },
       { id: 'memory', label: 'Memória', icon: <Database size={16} /> },
+      { id: 'dashboard', label: 'Monitoramento', icon: <BarChart3 size={16} /> },
     ]
   },
   {
-    id: 'development',
     title: 'DESENVOLVIMENTO',
     items: [
       { id: 'terminal', label: 'Terminal', icon: <Terminal size={16} /> },
-      { id: 'game', label: 'Game Studio', icon: <Joystick size={16} /> },
-      { id: 'creative', label: 'Creative Studio', icon: <Palette size={16} /> },
+      { id: 'game', label: 'Game Studio', icon: <Monitor size={16} /> },
+      { id: 'creative', label: 'Creative Studio', icon: <Sparkles size={16} /> },
       { id: 'browser', label: 'Navegador', icon: <Globe size={16} /> },
       { id: 'computer', label: 'Computer Use', icon: <Cpu size={16} /> },
       { id: 'github', label: 'GitHub', icon: <GitBranch size={16} /> },
-      { id: 'audit', label: 'Auditoria', icon: <ScrollText size={16} /> },
-      { id: 'settings', label: 'Configurações', icon: <Settings size={16} /> },
     ]
   },
   {
-    id: 'system',
     title: 'SISTEMA',
     items: [
       { id: 'diagnostics', label: 'Diagnóstico', icon: <Activity size={16} /> },
+      { id: 'audit', label: 'Auditoria', icon: <ScrollText size={16} /> },
+      { id: 'settings', label: 'Configurações', icon: <Settings size={16} /> },
     ]
   }
 ];
@@ -86,49 +82,26 @@ interface Props {
 
 export default function Sidebar({
   version, view, onView, collapsed, onToggle, connected,
-  leftTab, setLeftTab, explorerW, setExplorerW,
-  project, openFile, activeSession, onSelectSession, sessionNonce,
+  leftTab, setLeftTab, project, openFile, activeSession, onSelectSession, sessionNonce,
   specs, agents, tasks
 }: Props) {
-  const [hoveredGroup, setHoveredGroup] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const officialVersion = version || 'V10.2';
-
-  const handleNavClick = (id: ViewId) => {
-    if (id === 'chat' && !activeSession) {
-      onView(id);
-      return;
-    }
-    onView(id);
-  };
-
-  const getActiveGroup = () => {
-    for (const group of NAV_GROUPS) {
-      if (group.items.some(item => item.id === view)) return group.id;
-    }
-    return 'workspace';
-  };
+  const officialVersion = version || 'V10.1';
 
   return (
     <nav
-      className={`flex flex-col h-full overflow-hidden ${collapsed ? 'is-collapsed' : ''}`}
+      className={`flex flex-col h-full bg-bg-surface border-r border-border-default rounded-xl overflow-hidden transition-all duration-200 ${collapsed ? 'w-[56px]' : 'w-[260px]'}`}
       aria-label="Navegação principal"
-      style={{ minWidth: collapsed ? '56px' : '280px', width: collapsed ? '56px' : '280px' }}
+      style={{ minWidth: collapsed ? '56px' : '260px' }}
     >
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 h-[var(--topbar-height)] px-3 border-b border-border-default bg-bg-elevated/50 flex-shrink-0">
+      <div className="flex items-center justify-between gap-2 h-12 px-3 border-b border-border-default bg-bg-elevated/50 flex-shrink-0">
         {!collapsed && (
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="logo-tech flex-shrink-0" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-              </svg>
-            </div>
-            <div className="min-w-0">
-              <div className="wordmark-walker text-sm leading-tight">WALKER IA</div>
-              <span className="text-[10px] text-text-dim font-mono">{officialVersion}</span>
-            </div>
-          </div>
+          <span className="font-semibold text-xs text-text-muted tracking-wider uppercase flex items-center gap-1.5">
+            <span className="text-purple-400">WALKER</span>
+            <span className="text-text-secondary">IA</span>
+            <span className="text-purple-300 font-mono text-[10px]">{officialVersion}</span>
+          </span>
         )}
         <button
           onClick={onToggle}
@@ -142,60 +115,46 @@ export default function Sidebar({
 
       {/* Navigation */}
       <div className="flex-1 min-h-0 overflow-auto px-2 py-2 scrollbar-thin" ref={scrollRef}>
-        {NAV_GROUPS.map((group, groupIndex) => (
-          <section
-            key={group.id}
-            className={`mb-3 ${hoveredGroup === group.id ? 'group-hovered' : ''}`}
-            onMouseEnter={() => !collapsed && setHoveredGroup(group.id)}
-            onMouseLeave={() => setHoveredGroup(null)}
-          >
+        {NAV_GROUPS.map(group => (
+          <section key={group.title} className="mb-3">
             {!collapsed && (
-              <div className="flex items-center gap-2 px-2 py-1.5">
-                <h2 className="text-[10px] font-semibold text-text-dim tracking-wider uppercase flex-1">
-                  {group.title}
-                </h2>
-                <span className="divider" />
-              </div>
+              <h2 className="px-2 py-1 text-[10px] font-semibold text-text-dim tracking-wider uppercase flex items-center gap-2">
+                <span>{group.title}</span>
+                <span className="flex-1 divider" />
+              </h2>
             )}
-            <div className="space-y-1">
-              {group.items.map(item => {
-                const isActive = view === item.id;
-                return (
+            <div className="space-y-0.5">
+              {group.items.map(item => (
                 <button
                   key={item.id}
-                  title={collapsed ? (item.shortcut ? `${item.label} (${item.shortcut})` : item.label) : ''}
-                  aria-label={item.shortcut ? `${item.label} (${item.shortcut})` : item.label}
-                  aria-current={isActive ? 'page' : undefined}
-                  className={`sidebar-nav-item w-full ${collapsed ? 'justify-center' : 'justify-start'} ${isActive ? 'active' : ''}`}
-                  onClick={() => handleNavClick(item.id as ViewId)}
-                  style={{ borderRadius: 'var(--radius-sm)' }}
+                  title={collapsed ? item.label : ''}
+                  aria-label={item.label}
+                  aria-current={view === item.id ? 'page' : undefined}
+                  className={`w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-xs transition-all duration-150 ${collapsed ? 'justify-center' : ''} ${
+                    view === item.id
+                      ? 'bg-gradient-to-r from-purple-600/20 to-purple-700/10 text-white border border-purple-500/30 shadow-[0_0_12px_rgba(139,61,233,0.15)]'
+                      : 'text-text-secondary hover:text-white hover:bg-bg-hover border border-transparent'
+                  }`}
+                  onClick={() => onView(item.id as ViewId)}
                 >
-                  <span className="icon" style={{ width: '20px', height: '20px', flexShrink: 0 }}>{item.icon}</span>
-                  {!collapsed && (
-                    <span className="truncate flex-1 text-left">{item.label}</span>
-                  )}
-                  {!collapsed && item.shortcut && (
-                    <kbd className="px-1.5 py-0.5 bg-bg-input border border-border-default rounded text-[9px] text-text-dim font-mono flex-shrink-0 ml-auto">
-                      {item.shortcut}
-                    </kbd>
-                  )}
+                  <span className="flex-shrink-0 flex items-center justify-center w-5 h-5">{item.icon}</span>
+                  {!collapsed && <span className="truncate flex-1 text-left">{item.label}</span>}
                 </button>
-                );
-              })}
+              ))}
             </div>
           </section>
         ))}
 
         {/* Explorer Tabs when in files view */}
-        {!collapsed && view === 'files' && (
-          <section className="mt-4 pt-4 border-t border-border-subtle">
+        {view === 'files' && !collapsed && (
+          <section className="mt-3 pt-3 border-t border-border-default">
             <div className="flex items-center gap-1 px-1 mb-2">
               {(['files', 'conv', 'agents', 'tasks'] as const).map(tab => (
                 <button
                   key={tab}
-                  className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-medium transition-all ${
+                  className={`flex-1 py-1.5 px-1.5 rounded-lg text-[11px] font-medium transition-all ${
                     leftTab === tab
-                      ? 'text-purple-300 bg-purple-600/10 border border-purple-500/15'
+                      ? 'text-purple-300 bg-purple-600/15 border border-purple-500/20'
                       : 'text-text-muted hover:text-white hover:bg-bg-hover'
                   }`}
                   onClick={() => setLeftTab(tab)}
@@ -204,14 +163,12 @@ export default function Sidebar({
                   {tab === 'files' && <FolderOpen size={13} className="mx-auto" />}
                   {tab === 'conv' && <MessageSquare size={13} className="mx-auto" />}
                   {tab === 'agents' && <Users size={13} className="mx-auto" />}
-                  {tab === 'tasks' && <ListChecks size={13} className="mx-auto" />}
+                  {tab === 'tasks' && <Zap size={13} className="mx-auto" />}
                 </button>
               ))}
             </div>
 
-            {leftTab === 'files' && (
-              <ExplorerViewInline project={project} onOpen={openFile} width={explorerW} />
-            )}
+            {leftTab === 'files' && <ExplorerViewInline project={project} onOpen={openFile} />}
             {leftTab === 'conv' && (
               <ConversationsPanelInline
                 project={project}
@@ -220,24 +177,17 @@ export default function Sidebar({
                 onLoad={id => { onSelectSession?.(id); onView('chat'); }}
               />
             )}
-            {leftTab === 'agents' && (
-              <AgentsPanelInline agents={agents} tasks={tasks} specs={specs} />
-            )}
-            {leftTab === 'tasks' && (
-              <ExecutionPlanInline tasks={tasks} agents={agents} />
-            )}
+            {leftTab === 'agents' && <AgentsPanelInline agents={agents} tasks={tasks} specs={specs} />}
+            {leftTab === 'tasks' && <ExecutionPlanInline tasks={tasks} />}
           </section>
         )}
       </div>
 
       {/* Footer */}
-      <div className="flex items-center gap-2 px-3 py-2 border-t border-border-subtle bg-bg-elevated/50 flex-shrink-0">
-        <span
-          className={`status-dot ${connected === true ? 'online' : connected === false ? 'offline' : 'idle'}`}
-          style={{ width: '7px', height: '7px' }}
-        />
+      <div className="flex items-center gap-2 px-3 py-2 border-t border-border-default bg-bg-elevated/50 flex-shrink-0">
+        <span className={`status-dot ${connected === true ? 'online' : connected === false ? 'offline' : 'idle'}`} style={{ width: '7px', height: '7px' }} />
         {!collapsed && (
-          <span className="text-[10px] text-text-dim flex-1 truncate">
+          <span className="text-[10px] text-text-muted flex-1 truncate">
             {connected === true ? 'Conectado' : connected === false ? 'Sem conexão' : 'Conectando'} · {officialVersion}
           </span>
         )}
@@ -246,40 +196,21 @@ export default function Sidebar({
   );
 }
 
-// Inline components for sidebar explorer tabs
-function ExplorerViewInline({ project, onOpen, width }: { project: string; onOpen: (path: string, name: string) => void; width: number }) {
+function ExplorerViewInline({ project, onOpen }: { project: string; onOpen: (path: string, name: string) => void }) {
   const [entries, setEntries] = useState<FsEntry[]>([]);
   const [childrenMap, setChildrenMap] = useState<Record<string, FsEntry[]>>({});
-  const [expanded, setExpanded] = useState<Set<string>>(new Set(['']));
   const [loading, setLoading] = useState(true);
-  const [err, setErr] = useState('');
-
-  const fetchDir = useCallback(async (dirPath: string): Promise<FsEntry[]> => {
-    const q = `path=${encodeURIComponent(dirPath)}&project=${encodeURIComponent(project)}`;
-    const data = await api<FsData>(`/api/fs?${q}`);
-    if (data.error) throw new Error(data.error);
-    return Array.isArray(data.entries) ? data.entries : [];
-  }, [project]);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     let alive = true;
-    const load = async () => {
-      try {
-        const list = await fetchDir('');
-        if (alive) {
-          setEntries(list);
-          setChildrenMap(prev => ({ ...prev, '': list }));
-          setErr('');
-        }
-      } catch (e: any) {
-        if (alive) setErr(e?.message || 'Erro ao carregar arquivos');
-      } finally {
-        if (alive) setLoading(false);
-      }
-    };
-    load();
+    setLoading(true);
+    api<FsData>(`/api/fs?path=&project=${encodeURIComponent(project)}`)
+      .then(d => { if (alive) setEntries(Array.isArray(d.entries) ? d.entries : []); })
+      .catch(() => { if (alive) setEntries([]); })
+      .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
-  }, [fetchDir, project]);
+  }, [project]);
 
   const toggle = async (dirPath: string) => {
     const next = new Set(expanded);
@@ -292,64 +223,52 @@ function ExplorerViewInline({ project, onOpen, width }: { project: string; onOpe
     setExpanded(next);
     if (!childrenMap[dirPath]) {
       try {
-        const sub = await fetchDir(dirPath);
-        setChildrenMap(prev => ({ ...prev, [dirPath]: sub }));
-      } catch (e: any) {
-        setErr(e?.message || 'Erro ao abrir pasta');
-      }
+        const d = await api<FsData>(`/api/fs?path=${encodeURIComponent(dirPath)}&project=${encodeURIComponent(project)}`);
+        setChildrenMap(prev => ({ ...prev, [dirPath]: Array.isArray(d.entries) ? d.entries : [] }));
+      } catch {}
     }
   };
 
-  const renderNode = (node: FsEntry, depth = 0): React.ReactNode => {
-    const isDir = node.dir === true;
-    const hasChildren = isDir && (childrenMap[node.path]?.length ?? 0) > 0;
-    const isExpanded = expanded.has(node.path);
-
-    if (isDir) {
-      return (
-        <div key={node.path}>
-          <button
-            className="w-full flex items-center gap-1 px-1 py-1 rounded text-sm text-left hover:bg-bg-hover transition-colors"
-            style={{ paddingLeft: `${8 + depth * 12}px` }}
-            onClick={() => hasChildren && toggle(node.path)}
-          >
-            {hasChildren && (
+  const renderNodes = (list: FsEntry[], depth = 0): React.ReactNode =>
+    list.map(node => {
+      const isExpanded = expanded.has(node.path);
+      if (node.dir) {
+        return (
+          <div key={node.path}>
+            <button
+              className="w-full flex items-center gap-1.5 px-1 py-1 rounded text-xs text-left hover:bg-bg-hover transition-colors"
+              style={{ paddingLeft: `${8 + depth * 12}px` }}
+              onClick={() => void toggle(node.path)}
+            >
               <span className={`flex-shrink-0 text-text-dim transition-transform duration-150 ${isExpanded ? 'rotate-90' : ''}`}>
                 <ChevronRight size={10} />
               </span>
+              <FolderOpen size={13} className="text-amber-400 flex-shrink-0" />
+              <span className="truncate flex-1">{node.name}</span>
+            </button>
+            {isExpanded && childrenMap[node.path] && (
+              <div>{renderNodes(childrenMap[node.path], depth + 1)}</div>
             )}
-            {!hasChildren && <span className="flex-shrink-0 w-4" />}
-            <FolderOpen size={13} className="text-amber-400 flex-shrink-0" />
-            <span className="truncate flex-1">{node.name}</span>
-          </button>
-          {isExpanded && hasChildren && (
-            <div>{(childrenMap[node.path] || []).map((child: FsEntry) => renderNode(child, depth + 1))}</div>
-          )}
-        </div>
+          </div>
+        );
+      }
+      return (
+        <button
+          key={node.path}
+          className="w-full flex items-center gap-1.5 px-1 py-1 rounded text-xs text-left hover:bg-bg-hover transition-colors"
+          style={{ paddingLeft: `${20 + depth * 12}px` }}
+          onClick={() => onOpen(node.path, node.name)}
+        >
+          <FileCode size={13} className="text-text-muted flex-shrink-0" />
+          <span className="truncate flex-1">{node.name}</span>
+        </button>
       );
-    }
-    return (
-      <button
-        key={node.path}
-        className="w-full flex items-center gap-1 px-1 py-1 rounded text-sm text-left hover:bg-bg-hover transition-colors"
-        style={{ paddingLeft: `${8 + depth * 12}px` }}
-        onClick={() => onOpen(node.path, node.name)}
-      >
-        <span className="flex-shrink-0 w-4" />
-        <FileCode size={13} className="text-text-muted flex-shrink-0" />
-        <span className="truncate flex-1">{node.name}</span>
-      </button>
-    );
-  };
+    });
 
-  if (loading) return <div className="px-2 py-4 text-center text-text-dim text-sm">Carregando...</div>;
-  if (err) return <div className="px-2 py-4 text-center text-error text-sm">{err}</div>;
+  if (loading) return <div className="px-2 py-4 text-center text-text-dim text-xs">Carregando...</div>;
+  if (entries.length === 0) return <div className="px-2 py-4 text-center text-text-dim text-xs">Nenhum arquivo encontrado</div>;
 
-  return (
-    <div className="h-[calc(100%-60px)] overflow-auto scrollbar-thin">
-      {entries.map(e => renderNode(e))}
-    </div>
-  );
+  return <div className="max-h-64 overflow-auto scrollbar-thin">{renderNodes(entries)}</div>;
 }
 
 function ConversationsPanelInline({ project, activeId, nonce, onLoad }: { project: string; activeId: string | null; nonce: number; onLoad: (id: string) => void }) {
@@ -358,46 +277,37 @@ function ConversationsPanelInline({ project, activeId, nonce, onLoad }: { projec
 
   useEffect(() => {
     let alive = true;
-    const load = async () => {
-      try {
-        const token = (document.querySelector('meta[name="walker-token"]')?.getAttribute('content') || '').trim();
-        const res = await fetch(`/api/conversations/sessions?project=${encodeURIComponent(project)}`, {
-          headers: { 'X-Walker-Token': token }
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (alive) setSessions(data.sessions || []);
-        }
-      } catch {}
-      finally { if (alive) setLoading(false); }
-    };
-    load();
+    api<{ sessions?: any[] }>(`/api/conversations/sessions?project=${encodeURIComponent(project)}`)
+      .then(d => { if (alive) setSessions(d.sessions || []); })
+      .catch(() => {})
+      .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [project, nonce]);
 
-  if (loading) return <div className="px-2 py-4 text-center text-text-dim text-sm">Carregando...</div>;
+  if (loading) return <div className="px-2 py-4 text-center text-text-dim text-xs">Carregando...</div>;
 
   return (
-    <div className="h-[calc(100%-60px)] overflow-auto scrollbar-thin space-y-1">
+    <div className="max-h-64 overflow-auto scrollbar-thin space-y-1">
       {sessions.length === 0 ? (
-        <div className="px-2 py-4 text-center text-text-dim text-sm">Nenhuma conversa</div>
+        <div className="px-2 py-4 text-center text-text-dim text-xs">Nenhuma conversa</div>
       ) : (
         sessions.map(s => (
           <button
             key={s.id}
-            className={`conversation-item w-full ${activeId === s.id ? 'active' : ''}`}
+            className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-left transition-colors ${
+              activeId === s.id
+                ? 'bg-gradient-to-r from-purple-600/20 to-purple-700/10 text-white border border-purple-500/30'
+                : 'text-text-secondary hover:text-white hover:bg-bg-hover'
+            }`}
             onClick={() => onLoad(s.id)}
-            style={{ borderRadius: 'var(--radius-sm)' }}
           >
-            <div className="avatar bg-purple-600/20 text-purple-400">
-              <MessageSquare size={14} />
+            <MessageSquare size={13} className={activeId === s.id ? 'text-purple-300' : 'text-text-muted'} />
+            <div className="flex-1 min-w-0 flex flex-col">
+              <span className="truncate font-medium">{s.title || 'Sem título'}</span>
+              <span className="text-[10px] text-text-dim truncate">{s.messages} msgs</span>
             </div>
-            <div className="content">
-              <span className="title">{s.title || 'Sem título'}</span>
-              <span className="meta">{s.messages} mensagens · {new Date(s.updatedAt).toLocaleString()}</span>
-            </div>
-            {s.pinned && <Pin size={12} className="text-amber-400 flex-shrink-0" />}
-            {s.archived && <Archive size={12} className="text-text-dim flex-shrink-0" />}
+            {s.pinned && <Pin size={10} className="text-amber-400" />}
+            {s.archived && <Archive size={10} className="text-text-dim" />}
           </button>
         ))
       )}
@@ -406,31 +316,30 @@ function ConversationsPanelInline({ project, activeId, nonce, onLoad }: { projec
 }
 
 function AgentsPanelInline({ agents, tasks, specs }: { agents: any[]; tasks: any[]; specs: any[] }) {
-  const isActive = (s: string) => ['working', 'running', 'busy'].includes(s);
-
   return (
-    <div className="h-[calc(100%-60px)] overflow-auto scrollbar-thin space-y-1">
+    <div className="max-h-64 overflow-auto scrollbar-thin space-y-1">
       {specs.map(spec => {
         const agent = agents.find(a => a.name === spec.name || a.id === spec.id);
         const status = agent?.status || 'idle';
-        const runningTasks = tasks.filter(t => t.agent === spec.id && isActive(t.status)).length;
-        const kind = (spec.id || '').toLowerCase();
+        const runningTasks = tasks.filter(t => t.agent === spec.id && t.status === 'running').length;
+        const IconComp = spec.icon;
         return (
-          <div key={spec.id} className="agent-card">
-            <div className="agent-card-header">
-              <span className={`status-dot ${isActive(status) ? 'busy' : status === 'error' || status === 'failed' ? 'error' : 'idle'}`} style={{ width: '7px', height: '7px' }} />
-              <span className={`agent-icon ${kind}`}>{spec.icon}</span>
-              <div className="info">
+          <div key={spec.id} className="p-2 rounded-lg bg-bg-elevated/50 border border-border-default/50">
+            <div className="flex items-center gap-2">
+              <span className={`agent-icon ${spec.color}`}>
+                {typeof IconComp === 'function' ? <IconComp size={14} /> : IconComp}
+              </span>
+              <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1">
-                  <span className="name">{spec.name}</span>
-                  <span className={`status-dot ${isActive(status) ? 'busy' : status === 'error' ? 'error' : 'idle'}`} style={{ width: '6px', height: '6px' }} />
+                  <span className="font-medium text-xs truncate">{spec.name}</span>
+                  <span className={`status-dot ${status === 'running' || status === 'working' || status === 'busy' ? 'busy' : status === 'error' ? 'error' : 'idle'}`} style={{ width: '6px', height: '6px' }} />
                 </div>
-                <div className="role">{spec.role}</div>
+                <div className="text-[10px] text-text-dim truncate">{spec.role}</div>
               </div>
             </div>
             {runningTasks > 0 && (
-              <div className="details flex items-center gap-1 text-info">
-                <Zap size={10} /> {runningTasks} ativa(s)
+              <div className="text-[10px] text-info flex items-center gap-1 mt-1">
+                <Zap size={10} /> {runningTasks} tarefa(s) ativa(s)
               </div>
             )}
           </div>
@@ -440,30 +349,25 @@ function AgentsPanelInline({ agents, tasks, specs }: { agents: any[]; tasks: any
   );
 }
 
-function ExecutionPlanInline({ tasks, agents }: { tasks: any[]; agents: any[] }) {
-  const isActive = (s: string) => ['working', 'running', 'busy'].includes(s);
-
+function ExecutionPlanInline({ tasks }: { tasks: any[] }) {
   return (
-    <div className="h-[calc(100%-60px)] overflow-auto scrollbar-thin space-y-1">
+    <div className="max-h-64 overflow-auto scrollbar-thin space-y-1">
       {tasks.length === 0 ? (
-        <div className="px-2 py-4 text-center text-text-dim text-sm">Nenhuma tarefa registrada</div>
+        <div className="px-2 py-4 text-center text-text-dim text-xs">Nenhuma tarefa registrada</div>
       ) : (
         tasks.map((task, i) => (
-          <div key={i} className="agent-card">
-            <div className="agent-card-header">
-              <span className={`badge ${isActive(task.status) ? 'badge-running' : task.status === 'completed' || task.status === 'success' || task.status === 'done' ? 'badge-success' : task.status === 'error' || task.status === 'failed' ? 'badge-error' : 'badge-neutral'}`}>
+          <div key={i} className="p-2 rounded-lg bg-bg-elevated/50 border border-border-default/50">
+            <div className="flex items-center gap-2 mb-1">
+              <span className={`badge ${task.status === 'running' ? 'badge-running' : task.status === 'completed' ? 'badge-success' : task.status === 'error' ? 'badge-error' : 'badge-neutral'}`}>
                 {task.status}
               </span>
-              <span className="name truncate flex-1">{task.label || task.currentStep || 'Tarefa'}</span>
+              <span className="text-xs font-medium text-text-primary truncate flex-1">{task.label || task.currentStep || 'Tarefa'}</span>
             </div>
-            <div className="details flex items-center gap-2 text-[10px] text-text-dim">
-              {task.agent && <span className="flex items-center gap-1"><Users size={10} /> {task.agent}</span>}
-              {typeof task.progress === 'number' && (
-                <div className="flex-1 h-1.5 bg-bg-input rounded-full overflow-hidden">
-                  <div className="h-full bg-purple-500 rounded-full transition-all" style={{ width: `${Math.max(0, Math.min(100, task.progress))}%` }} />
-                </div>
-              )}
-            </div>
+            {typeof task.progress === 'number' && (
+              <div className="h-1.5 bg-bg-base rounded-full overflow-hidden">
+                <div className="h-full bg-purple-500 rounded-full transition-all" style={{ width: `${task.progress}%` }} />
+              </div>
+            )}
           </div>
         ))
       )}

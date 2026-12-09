@@ -133,19 +133,26 @@ export default function Topbar({
   return (
     <header
       ref={headerRef}
-      className="h-[var(--topbar-height)] min-h-[var(--topbar-height)] flex items-center gap-2.5 px-3 bg-bg-base/95 backdrop-blur-sm border-b border-border-default flex-shrink-0 z-30"
+      className="h-[48px] min-h-[48px] flex items-center gap-2.5 px-3 bg-bg-base/95 backdrop-blur-sm border-b border-border-default flex-shrink-0 z-30"
     >
       {/* Brand + Official Version */}
       <div className="flex items-center gap-2.5 flex-shrink-0">
-        <div className="logo-tech flex-shrink-0" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-          </svg>
+        <div
+          className="w-8 h-8 rounded-lg flex items-center justify-center text-white font-black text-base"
+          style={{
+            background: 'linear-gradient(155deg, #A855F7, #8B3DE9 70%, #4C1D95)',
+            border: '1px solid rgba(196, 181, 253, 0.35)',
+            boxShadow: '0 0 14px rgba(139, 61, 233, 0.3)'
+          }}
+        >
+          W
         </div>
         <div className="hidden sm:block leading-tight">
           <div className="flex items-center gap-1.5">
             <strong className="wordmark-walker">WALKER IA</strong>
-            <span className="badge badge-purple text-[10px]">{version || 'V10.2'}</span>
+            <span className="px-1.5 py-0.5 rounded bg-bg-surface border border-border-default text-[10px] font-mono text-purple-300">
+              {version || 'V10.1'}
+            </span>
           </div>
           <small className="text-[9px] text-text-muted tracking-wider uppercase block">
             Autonomous Intelligence Studio
@@ -255,7 +262,6 @@ export default function Topbar({
           <button
             onClick={() => toggleMenu('mode')}
             className="flex items-center gap-1.5 px-2.5 py-1.5 bg-bg-surface border border-border-default rounded-lg text-xs text-text-secondary hover:border-purple-500/50 hover:text-white transition-all"
-            style={{ borderRadius: 'var(--radius-md)' }}
           >
             <Zap size={13} className="text-amber-400 flex-shrink-0" />
             <span className="truncate font-medium">{mode === 'AUTOFREE' ? 'AUTO FREE' : mode}</span>
@@ -276,7 +282,6 @@ export default function Topbar({
           <button
             onClick={() => toggleMenu('model')}
             className="flex items-center gap-1.5 px-2.5 py-1.5 bg-bg-surface border border-border-default rounded-lg text-xs text-text-secondary hover:border-purple-500/50 hover:text-white transition-all max-w-[170px]"
-            style={{ borderRadius: 'var(--radius-md)' }}
           >
             <Brain size={13} className="text-purple-400 flex-shrink-0" />
             <span className="truncate flex-1">{model === 'auto' ? 'Automático' : model}</span>
@@ -302,7 +307,6 @@ export default function Topbar({
           <button
             onClick={() => toggleMenu('autonomy')}
             className="flex items-center gap-1.5 px-2.5 py-1.5 bg-bg-surface border border-border-default rounded-lg text-xs text-text-secondary hover:border-purple-500/50 hover:text-white transition-all"
-            style={{ borderRadius: 'var(--radius-md)' }}
           >
             <Shield size={13} className="text-info flex-shrink-0" />
             <span className="truncate font-medium capitalize">{autonomy || 'balanced'}</span>

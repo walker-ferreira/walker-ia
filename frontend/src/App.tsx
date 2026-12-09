@@ -10,7 +10,6 @@ import ExplorerView from './components/ExplorerView';
 import ConversationsPanel from './components/ConversationsPanel';
 import AgentsPanel from './components/AgentsPanel';
 import BottomPanel from './components/BottomPanel';
-import CreateProjectForm from './components/CreateProjectForm';
 import { api } from './api';
 import type { StatusData } from './types';
 
@@ -53,6 +52,11 @@ const LAYOUTS: { id: LayoutMode; label: string; icon: React.ReactNode; desc: str
   { id: 'execution', label: 'Execução', icon: <ZapIcon size={16} />, desc: 'Plano e monitoramento', shortcut: '6' },
 ];
 
+const PROJECTS = [
+  { id: 'walker-ferreira/SKY-HATCH-LEGENDS', name: 'SKY-HATCH-LEGENDS', icon: <Monitor size={13} /> },
+  { id: 'default', name: 'Projeto Padrão', icon: <FolderTree size={13} /> },
+];
+
 const AGENT_SPECS = [
   { id: 'master', name: 'Master', role: 'Coordenador Geral', icon: Brain, color: 'purple', category: 'core' },
   { id: 'code', name: 'Code Agent', role: 'Desenvolvedor', icon: Code, color: 'code', category: 'dev' },
@@ -86,7 +90,6 @@ export default function App() {
   const [connected, setConnected] = useState<boolean | null>(null);
   const [showExplorer, setShowExplorer] = useState(true);
   const [showAgents, setShowAgents] = useState(true);
-  const [showConversations, setShowConversations] = useState(true);
   const [showBottom, setShowBottom] = useState(false);
   const [mode, setMode] = useState('AUTOFREE');
   const [model, setModel] = useState('auto');
@@ -114,38 +117,12 @@ export default function App() {
   const [saveState, setSaveState] = useState<'saved' | 'dirty' | 'saving'>('saved');
   const [explorerW, setExplorerW] = useState(280);
   const [agentsW, setAgentsW] = useState(320);
-  const [conversationsW, setConversationsW] = useState(300);
   const [bottomH, setBottomH] = useState(240);
-  const [leftTab, setLeftTab] = useState<'files' | 'conv' | 'agents' | 'tasks'>('conv');
+  const [leftTab, setLeftTab] = useState<'files' | 'conv' | 'agents' | 'tasks'>('files');
   const [activeSession, setActiveSession] = useState<string | null>(null);
   const [sessionNonce, setSessionNonce] = useState(0);
   const [initialPrompt, setInitialPrompt] = useState('');
   const [sessionError, setSessionError] = useState('');
-  const [projectsList, setProjectsList] = useState<Array<{id: string; name: string; permissions: any; grantedAt: string}>>([]);
-  const [projectsLoading, setProjectsLoading] = useState(true);
-  const [projectsError, setProjectsError] = useState<string | null>(null);
-  const [showCreateProject, setShowCreateProject] = useState(false);
-
-  const loadProjects = useCallback(async () => {
-    try {
-      setProjectsLoading(true);
-      setProjectsError(null);
-      const data = await api<{projects: any[]; current: string}>('/api/projects');
-      setProjectsList(data.projects || []);
-      if (data.current && !projectRef.current) {
-        projectRef.current = data.current;
-        setProject(data.current);
-      }
-    } catch (e) {
-      setProjectsError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setProjectsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadProjects();
-  }, [loadProjects]);
 
   useEffect(() => {
     try {
@@ -164,7 +141,6 @@ export default function App() {
       if (raw) {
         const l = JSON.parse(raw);
         if (l.explorerW) setExplorerW(l.explorerW);
-        if (l.conversationsW) setConversationsW(l.conversationsW);
         if (l.agentsW) setAgentsW(l.agentsW);
         if (l.bottomH) setBottomH(l.bottomH);
         if (l.collapsed != null) setCollapsed(l.collapsed);
@@ -174,8 +150,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    try { localStorage.setItem('walker:layout', JSON.stringify({ explorerW, conversationsW, agentsW, bottomH, collapsed, layout })); } catch {}
-  }, [explorerW, conversationsW, agentsW, bottomH, collapsed, layout]);
+    try { localStorage.setItem('walker:layout', JSON.stringify({ explorerW, agentsW, bottomH, collapsed, layout })); } catch {}
+  }, [explorerW, agentsW, bottomH, collapsed, layout]);
 
   const newSession = useCallback(async (prompt = '') => {
     try {
@@ -198,23 +174,23 @@ export default function App() {
     setLayout(newLayout);
     switch (newLayout) {
       case 'chat':
-        setExplorerW(280); setConversationsW(300); setAgentsW(320); setBottomH(200); setShowExplorer(true); setShowConversations(true); setShowBottom(false); setLeftTab('conv'); 
+        setExplorerW(280); setAgentsW(320); setBottomH(200); setShowExplorer(true); setShowBottom(false); setLeftTab('conv'); 
         if (activeSession) setView('chat'); else void newSession();
         break;
       case 'dev':
-        setExplorerW(280); setConversationsW(280); setAgentsW(300); setBottomH(280); setShowExplorer(true); setShowAgents(true); setShowConversations(false); setShowBottom(true); setLeftTab('files'); setView('editor');
+        setExplorerW(280); setAgentsW(300); setBottomH(280); setShowExplorer(true); setShowAgents(true); setShowBottom(true); setLeftTab('files'); setView('editor');
         break;
       case 'multiagent':
-        setExplorerW(220); setConversationsW(260); setAgentsW(420); setBottomH(260); setShowConversations(false); setLeftTab('agents'); setView('autonomous');
+        setExplorerW(220); setAgentsW(420); setBottomH(260); setLeftTab('agents'); setView('autonomous');
         break;
       case 'dashboard':
-        setExplorerW(220); setConversationsW(280); setAgentsW(320); setBottomH(160); setLeftTab('files'); setView('dashboard');
+        setExplorerW(220); setAgentsW(320); setBottomH(160); setLeftTab('files'); setView('dashboard');
         break;
       case 'creative':
-        setExplorerW(300); setConversationsW(300); setAgentsW(320); setBottomH(220); setLeftTab('files'); setView('creative');
+        setExplorerW(300); setAgentsW(320); setBottomH(220); setLeftTab('files'); setView('creative');
         break;
       case 'execution':
-        setExplorerW(240); setConversationsW(280); setAgentsW(360); setBottomH(300); setLeftTab('tasks'); setView('execution');
+        setExplorerW(240); setAgentsW(360); setBottomH(300); setLeftTab('tasks'); setView('execution');
         break;
     }
     setLayoutMenuOpen(false);
@@ -223,12 +199,10 @@ export default function App() {
   const resetLayout = useCallback(() => {
     try { localStorage.removeItem('walker:layout'); } catch {}
     setExplorerW(260);
-    setConversationsW(300);
     setAgentsW(320);
     setBottomH(240);
     setCollapsed(false);
     setShowExplorer(true);
-    setShowConversations(true);
     setShowAgents(true);
     setShowBottom(false);
     setLayout('chat');
@@ -350,66 +324,19 @@ export default function App() {
       );
       case 'projects': return (
         <div className="p-6 overflow-auto h-full">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-lg font-semibold flex-gap-2"><FolderTree size={18} className="text-purple-400" /> Projetos</h2>
-            <button onClick={() => setShowCreateProject(true)} className="btn-primary">
-              <Plus size={14} className="mr-1" /> Novo Projeto
-            </button>
-          </div>
-          {projectsLoading ? (
-            <div className="flex-center h-64 text-text-dim">Carregando projetos...</div>
-          ) : projectsError ? (
-            <div className="p-4 bg-destructive/10 border border-destructive/30 rounded-lg text-destructive flex-gap-2">
-              <AlertTriangle size={18} /> Falha ao carregar: {projectsError}
-              <button onClick={loadProjects} className="btn-ghost btn-sm ml-4">Tentar novamente</button>
-            </div>
-          ) : projectsList.length === 0 ? (
-            <div className="p-8 text-center text-text-muted">
-              <FolderOpen size={48} className="mx-auto mb-3 text-text-dim" />
-              <p className="text-lg font-medium mb-1">Nenhum projeto encontrado</p>
-              <p className="text-sm mb-4">Clique em "Novo Projeto" para criar seu primeiro workspace</p>
-              <button onClick={() => setShowCreateProject(true)} className="btn-primary">
-                <Plus size={14} className="mr-1" /> Criar Projeto
-              </button>
-            </div>
-          ) : (
-            <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
-              {projectsList.map(p => (
-                <div key={p.id} className="card-hover p-4 flex flex-col gap-3 group border border-border-default/50">
-                  <div className="flex items-start gap-3">
-                    <div className="w-12 h-12 rounded-xl flex-center bg-gradient-to-br from-purple-600/20 to-purple-700/20 group-hover:scale-110 transition-transform text-purple-400">
-                      <FolderTree size={20} />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <h3 className="font-semibold text-text truncate">{p.name || p.id}</h3>
-                      <p className="text-sm text-text-muted truncate">{p.id}</p>
-                      <p className="text-xs text-text-dim mt-1">{new Date(p.grantedAt).toLocaleString()}</p>
-                    </div>
-                    <span className={`badge ${project === p.id ? 'badge-success' : 'badge-neutral'}`}>
-                      {project === p.id ? 'Ativo' : 'Selecionar'}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 pt-2 border-t border-border-default/50">
-                    <button 
-                      onClick={() => selectProject(p.id)} 
-                      disabled={project === p.id}
-                      className="flex-1 btn-primary btn-sm"
-                    >
-                      {project === p.id ? 'Projeto Ativo' : 'Selecionar'}
-                    </button>
-                    <button 
-                      onClick={async () => { if (window.confirm(`Excluir projeto ${p.id}?`)) { await api(`/api/projects/${encodeURIComponent(p.id)}`, { method: 'DELETE' }); loadProjects(); }}}
-                      disabled={project === p.id}
-                      className="btn-ghost btn-sm text-destructive hover:bg-destructive/10"
-                      title="Excluir projeto"
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
+          <h2 className="text-lg font-semibold mb-4 flex-gap-2"><FolderTree size={18} className="text-purple-400" /> Projetos Disponíveis</h2>
+          <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
+            {PROJECTS.map(p => (
+              <button key={p.id} onClick={() => { if (selectProject(p.id)) setView('home'); }} className="card-hover p-4 flex-gap-3 group">
+                <div className="w-12 h-12 rounded-xl flex-center bg-gradient-to-br from-purple-600/20 to-purple-700/20 group-hover:scale-110 transition-transform text-purple-400">{p.icon}</div>
+                <div className="flex-1 min-w-0">
+                  <h3 className="font-semibold text-text truncate">{p.name}</h3>
+                  <p className="text-sm text-text-muted truncate">{p.id}</p>
                 </div>
-              ))}
-            </div>
-          )}
+                <span className={`badge ${project === p.id ? 'badge-success' : 'badge-neutral'}`}>{project === p.id ? 'Ativo' : 'Selecionar'}</span>
+              </button>
+            ))}
+          </div>
         </div>
       );
       case 'files': return <ExplorerView onOpen={openFile} project={project} />;
@@ -488,9 +415,9 @@ export default function App() {
   };
 
   return (
-    <div className="walker-studio h-full w-full flex flex-col bg-bg-deep text-text-primary font-sans" style={{ fontSize: '13px' }}>
+    <div className="h-full w-full flex flex-col bg-bg-deep text-text-primary font-sans" style={{ fontSize: '13px' }}>
       <Topbar
-        version={status.version || 'V10.2'}
+        version={status.version || 'V10.1'}
         branch={status.branch || 'N/D'}
         onView={setView}
         onResetLayout={resetLayout}
@@ -521,9 +448,9 @@ export default function App() {
         setCollapsed={setCollapsed}
       />
       
-      <div className="studio-workbench flex-1 min-h-0 flex overflow-hidden">
+      <div className="flex-1 min-h-0 flex overflow-hidden" style={{ padding: '6px' }}>
         <Sidebar 
-          version={status.version || 'V10.2'}
+          version={status.version || 'V10.1'}
           onSelectSession={id => setActiveSession(id)}
           connected={connected}
           view={view as any}
@@ -543,35 +470,16 @@ export default function App() {
           tasks={status.tasks}
         />
         
-        {showExplorer && <aside className="studio-explorer" style={{width: explorerW}}>
-          <div className="studio-panel-title"><FolderTree size={14}/><strong>WORKSPACE</strong><button className="toolbar-btn" title="Fechar painel" onClick={()=>setShowExplorer(false)}><X size={14}/></button></div>
-          <div className="studio-panel-tabs">
-            <button aria-pressed={leftTab==='files'} onClick={()=>setLeftTab('files')}><FolderOpen size={14}/> Arquivos</button>
-            <button aria-pressed={leftTab==='tasks'} onClick={()=>setLeftTab('tasks')}><Zap size={14}/> Plano</button>
-          </div>
-          <div className="studio-panel-content">
-            {leftTab==='files' ? <ExplorerView project={project} onOpen={openFile}/> : <AgentsPanel agents={status.agents} tasks={status.tasks} specs={AGENT_SPECS}/>}
-          </div>
-        </aside>}
-        {showExplorer && <div className="studio-explorer-divider splitter-v" onMouseDown={e=>startDrag(e,'v',dx=>setExplorerW(w=>clamp(w+dx,200,420)))}/>}
+        <div className="splitter-v" onMouseDown={e => startDrag(e, 'v', dx => setExplorerW(w => clamp(w + dx, 200, 520)))} />
         
-        {showConversations && <aside className="studio-conversations" style={{width: conversationsW}}>
-          <div className="studio-panel-title"><MessageSquare size={14}/><strong>HISTÓRICO</strong><button className="toolbar-btn" title="Fechar histórico" onClick={()=>setShowConversations(false)}><X size={14}/></button></div>
-          <div className="studio-panel-content">
-            <ConversationsPanel key={project+':'+sessionNonce} activeId={activeSession} onLoad={id=>{setInitialPrompt('');setActiveSession(id);setSessionNonce(n=>n+1);setView('chat')}}/>
-          </div>
-        </aside>}
-        {showConversations && <div className="studio-conversations-divider splitter-v" onMouseDown={e=>startDrag(e,'v',dx=>setConversationsW(w=>clamp(w+dx,240,480)))}/>}
-
-        <main className="studio-main flex-1 min-w-0 flex flex-col overflow-hidden" style={{ borderRadius: '12px', border: '1px solid var(--border-default)', background: 'linear-gradient(150deg, var(--bg-surface), var(--bg-base) 65%)' }}>
-          <div className="studio-workbar">
+        <main className="flex-1 min-w-0 flex flex-col overflow-hidden" style={{ borderRadius: '12px', border: '1px solid var(--border-default)', background: 'linear-gradient(150deg, var(--bg-surface), var(--bg-base) 65%)' }}>
+          <div className="h-10 min-h-[38px] flex items-center justify-between gap-3 border-b border-border-default px-3 bg-bg-surface/80 backdrop-blur-sm flex-shrink-0">
             <div className="flex-gap-2 text-xs text-text-muted">
               <span>Workspace</span><span className="text-border-strong">/</span>
               <strong className="text-text-primary capitalize">{view === 'home' ? 'Visão geral' : view === 'chat' ? 'Conversa' : view === 'editor' ? 'Editor' : view === 'dashboard' ? 'Dashboard' : view === 'creative' ? 'Creative Studio' : view === 'execution' ? 'Execução' : view === 'autonomous' ? 'Autônomo' : view}</strong>
             </div>
-            <div className="studio-work-actions">
+            <div className="flex-gap-1">
               <button onClick={() => setShowExplorer(v => !v)} className="toolbar-btn" aria-pressed={showExplorer} title="Alternar explorador"><FolderTree size={14} /><span className="hidden sm:inline">Arquivos</span></button>
-              <button onClick={() => setShowConversations(v => !v)} className="toolbar-btn" aria-pressed={showConversations} title="Alternar histórico"><MessageSquare size={14} /><span className="hidden sm:inline">Histórico</span></button>
               <button onClick={() => setShowAgents(v => !v)} className="toolbar-btn" aria-pressed={showAgents} title="Alternar agentes"><Users size={14} /><span className="hidden sm:inline">Agentes</span></button>
               <button onClick={() => setShowBottom(v => !v)} className="toolbar-btn" aria-pressed={showBottom} title="Alternar terminal/painel inferior"><Terminal size={14} /><span className="hidden sm:inline">Terminal</span></button>
               <button onClick={() => void newSession()} className="toolbar-btn" title="Nova conversa"><Plus size={14} /></button>
@@ -591,17 +499,17 @@ export default function App() {
         
         {showAgents && agentsW > 0 && <div className="splitter-v" onMouseDown={e => startDrag(e, 'v', dx => setAgentsW(w => clamp(w - dx, 260, 580)))} />}
         
-        <div style={{ width: showAgents ? agentsW : 0, display: showAgents && agentsW > 0 ? 'flex' : 'none' }} className="studio-agent-dock flex-col flex-shrink-0 overflow-hidden">
-          {showAgents && <AgentsPanel agents={status.agents} tasks={status.tasks} specs={AGENT_SPECS} />}
+        <div style={{ width: showAgents ? agentsW : 0, display: showAgents && agentsW > 0 ? 'flex' : 'none' }} className="hidden xl:flex flex-col border-l border-border-default flex-shrink-0 min-w-[260px] max-w-[580px] bg-bg-surface/50 rounded-r-xl overflow-hidden">
+          <AgentsPanel agents={status.agents} tasks={status.tasks} specs={AGENT_SPECS} />
         </div>
       </div>
       
-      <footer className="studio-statusbar h-[28px] min-h-[28px] flex items-center gap-3 px-3 bg-bg-elevated border-t border-border-default flex-shrink-0 overflow-hidden text-xs" style={{ background: 'linear-gradient(180deg, var(--bg-elevated), var(--bg-surface))' }}>
+      <footer className="h-[28px] min-h-[28px] flex items-center gap-3 px-3 bg-bg-elevated border-t border-border-default flex-shrink-0 overflow-hidden text-xs" style={{ background: 'linear-gradient(180deg, var(--bg-elevated), var(--bg-surface))' }}>
         <span className="flex-gap-2">
           <span className={`status-dot ${connected === true ? 'online' : connected === false ? 'offline' : 'idle'}`} />
-          <span className="wordmark-walker-sm">WALKER IA {status.version || 'V10.2'}</span>
+          <span className="wordmark-walker-sm">WALKER IA {status.version || 'V10.1'}</span>
         </span>
-        <span className="text-text-muted flex-gap-2"><span className="status-secondary">Projeto:</span><strong className="text-text-secondary">{projectsList.find(p => p.id === project)?.name || project}</strong></span>
+        <span className="text-text-muted flex-gap-2"><span className="status-secondary">Projeto:</span><strong className="text-text-secondary">{PROJECTS.find(p => p.id === project)?.name || project}</strong></span>
         <span className="text-text-muted flex-gap-2"><span className="status-secondary">Modo:</span><strong className="text-text-secondary">{mode === 'AUTOFREE' ? 'AUTO FREE' : mode}</strong></span>
         <span className="text-text-muted flex-gap-2"><span className="status-secondary">Modelo:</span><strong className="text-text-secondary">{model === 'auto' ? 'Automático' : model}</strong></span>
         <span className="flex-1 min-w-0" />
@@ -609,20 +517,6 @@ export default function App() {
         <span className="text-text-muted flex-gap-2"><span className="status-secondary">Tarefas:</span><strong className="text-text-secondary">{connected === true ? (status.tasks || []).filter(t => t.status === 'running').length : '—'}</strong></span>
         <span className="text-text-dim flex-gap-2">{connected === true ? (status.running ? 'Em execução' : 'Conectado') : connected === false ? 'Offline' : 'Conectando'}</span>
       </footer>
-      
-      {showCreateProject && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setShowCreateProject(false)}>
-          <div className="bg-bg-surface border border-border-default rounded-xl p-6 w-full max-w-md mx-4 shadow-2xl" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold">Novo Projeto</h3>
-              <button onClick={() => setShowCreateProject(false)} className="text-text-muted hover:text-white p-1 rounded">
-                <X size={20} />
-              </button>
-            </div>
-            <CreateProjectForm onClose={() => setShowCreateProject(false)} onCreated={loadProjects} />
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -631,12 +525,12 @@ function clamp(v: number, lo: number, hi: number) { return Math.max(lo, Math.min
 
 function startDrag(e: React.MouseEvent, orientation: 'v' | 'h', onDrag: (d: number) => void) {
   e.preventDefault();
-  let lastPos = orientation === 'v' ? e.clientX : e.clientY;
+  const startPos = orientation === 'v' ? e.clientX : e.clientY;
   const target = e.currentTarget;
   target.classList.add('dragging');
   const move = (ev: MouseEvent) => {
     const cur = orientation === 'v' ? ev.clientX : ev.clientY;
-    onDrag(cur - lastPos); lastPos = cur;
+    onDrag(cur - startPos);
   };
   const up = () => { target.classList.remove('dragging'); window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); };
   window.addEventListener('mousemove', move);
@@ -748,7 +642,7 @@ function HomeView({ onNewSession, onOpenProject, layout, applyLayout, setView, m
       </div>
 
       <div className="mt-4 text-text-dim text-sm flex-gap-2">
-        <span>v10.2</span><span className="text-border-strong">·</span><span className="badge badge-purple">AUTO FREE</span><span className="text-border-strong">·</span><span>Autonomous Intelligence Studio</span>
+        <span>v10.1</span><span className="text-border-strong">·</span><span className="badge badge-purple">AUTO FREE</span><span className="text-border-strong">·</span><span>Autonomous Intelligence Studio</span>
       </div>
     </div>
   );

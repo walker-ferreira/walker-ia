@@ -1,4 +1,4 @@
-import{r as _a}from"./vendor-lucide-CHMtGrdf.js";var Co={exports:{}},ve={},xo={exports:{}},_o={};/**
+import{r as _a}from"./vendor-lucide-BwRBkEtk.js";var Co={exports:{}},ve={},xo={exports:{}},_o={};/**
  * @license React
  * scheduler.production.min.js
  *

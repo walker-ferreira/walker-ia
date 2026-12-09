@@ -56,8 +56,8 @@ test.describe('WALKER IA — Testes E2E Reais da Interface', () => {
     await page.getByRole('button', { name: 'Arquivos' }).first().click();
     await page.getByRole('button', { name: 'Editor' }).first().click();
     await page.getByRole('button', { name: 'Terminal' }).first().click();
-    await page.getByRole('button', { name: 'Dashboard' }).first().click();
-    await expect(page.getByText(/Central de Monitoramento|Dashboard/i).first()).toBeVisible({ timeout: 10000 });
+    await page.getByRole('button', { name: 'Monitoramento' }).first().click();
+    await expect(page.getByText(/Central de Monitoramento|Monitoramento/i).first()).toBeVisible({ timeout: 10000 });
     await page.getByRole('button', { name: 'Agentes' }).first().click();
     await page.getByRole('button', { name: 'Plano de execução' }).first().click();
   });

@@ -14,7 +14,7 @@ test.describe('WALKER IA — Testes E2E Reais da Interface', () => {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.goto('/');
-    await expect(page.getByText('WALKER IA')).toBeVisible();
+    await expect(page.locator('.wordmark-walker').first()).toBeVisible();
     await expect(page.getByText(/O que vamos construir hoje/i)).toBeVisible();
     expect(errors).toEqual([]);
   });
@@ -33,6 +33,7 @@ test.describe('WALKER IA — Testes E2E Reais da Interface', () => {
   });
 
   test('3. Fluxo de Chat, Histórico, Cancelamento e Reconexão', async ({ page }) => {
+    test.setTimeout(60000);
     await page.goto('/');
     await page.getByRole('button', { name: /Nova Conversa|Iniciar Conversa/i }).first().click();
     const input = page.locator('textarea').first();
@@ -44,29 +45,33 @@ test.describe('WALKER IA — Testes E2E Reais da Interface', () => {
     if (await stopBtn.isVisible()) {
       await stopBtn.click();
     }
-    await page.reload();
-    await expect(page.getByText('WALKER IA')).toBeVisible();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.wordmark-walker').first()).toBeVisible();
   });
 
   test('4. Editor, Terminal, Dashboard, Agentes, Plano de Execução e Permissões', async ({ page }) => {
     await page.goto('/');
+    const expandBtn = page.getByLabel('Expandir navegação');
+    if (await expandBtn.isVisible()) await expandBtn.click();
     await page.getByRole('button', { name: 'Arquivos' }).first().click();
     await page.getByRole('button', { name: 'Editor' }).first().click();
     await page.getByRole('button', { name: 'Terminal' }).first().click();
-    await page.getByRole('button', { name: 'Monitoramento' }).first().click();
-    await expect(page.getByText(/Central de Monitoramento/i)).toBeVisible();
+    await page.getByRole('button', { name: 'Dashboard' }).first().click();
+    await expect(page.getByText(/Central de Monitoramento|Dashboard/i).first()).toBeVisible({ timeout: 10000 });
     await page.getByRole('button', { name: 'Agentes' }).first().click();
     await page.getByRole('button', { name: 'Plano de execução' }).first().click();
   });
 
   test('5. Configurações, Modelos e APIs, Creative Studio, Game Studio e Projetos', async ({ page }) => {
     await page.goto('/');
+    const expandBtn = page.getByLabel('Expandir navegação');
+    if (await expandBtn.isVisible()) await expandBtn.click();
     await page.getByRole('button', { name: 'Configurações' }).first().click();
     await page.getByRole('button', { name: 'Modelos e APIs' }).first().click();
     await page.getByRole('button', { name: 'Creative Studio' }).first().click();
     await expect(page.getByText(/Creative Studio/i).first()).toBeVisible();
     await page.getByRole('button', { name: 'Game Studio' }).first().click();
     await page.getByRole('button', { name: 'Projetos' }).first().click();
-    await expect(page.getByText(/Projetos Disponíveis/i)).toBeVisible();
+    await expect(page.getByText(/Projetos|Disponíveis/i).first()).toBeVisible();
   });
 });

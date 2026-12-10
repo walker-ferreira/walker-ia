@@ -17,3 +17,10 @@ coverage/
 
 # Logs
 *.log
+
+# Temporários e saídas locais
+tmp_pr8_*
+tmp_*/
+test_out.txt
+aic.txt
+sa4.txt

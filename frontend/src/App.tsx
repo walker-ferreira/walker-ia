@@ -88,6 +88,7 @@ export default function App() {
   const [view, setView] = useState<ExtendedViewId>('home');
   const [collapsed, setCollapsed] = useState(true);
   const [connected, setConnected] = useState<boolean | null>(null);
+  const [connectionError, setConnectionError] = useState('');
   const [showExplorer, setShowExplorer] = useState(true);
   const [showAgents, setShowAgents] = useState(true);
   const [showBottom, setShowBottom] = useState(false);
@@ -237,8 +238,8 @@ export default function App() {
       if (inFlight) return;
       inFlight = true;
       api<StatusData & { autonomyLevel?: string }>('/api/status')
-        .then(d => { if (alive) { setStatus(d); setConnected(true); if (d.autonomyLevel) setAutonomy(d.autonomyLevel); } })
-        .catch(() => { if (alive) setConnected(false); })
+        .then(d => { if (alive) { setStatus(d); setConnected(true); setConnectionError(''); if (d.autonomyLevel) setAutonomy(d.autonomyLevel); } })
+        .catch((e: unknown) => { if (alive) { setConnected(false); setConnectionError(e instanceof Error ? e.message : 'Falha ao consultar /api/status'); } })
         .finally(() => { inFlight = false; });
     };
     tick();
@@ -247,13 +248,13 @@ export default function App() {
   }, []);
 
   const applyMode = useCallback((m: string, md: string) => {
-    api('/api/mode', { method: 'POST', body: JSON.stringify({ mode: m, model: md }) }).catch(() => {});
+    api('/api/mode', { method: 'POST', body: JSON.stringify({ mode: m, model: md }) }).catch(e => setSessionError(e instanceof Error ? e.message : String(e)));
   }, []);
 
   const handleRun = useCallback(() => { if (activeSession) { setView('chat'); setLeftTab('conv'); } else void newSession(); }, [activeSession, newSession]);
 
-  const handlePause = useCallback(async () => { await api('/api/tasks/pause', { method: 'POST' }).catch(() => {}); }, []);
-  const handleStop = useCallback(async () => { await api('/api/stop', { method: 'POST' }).catch(() => {}); }, []);
+  const handlePause = useCallback(async () => { await api('/api/tasks/pause', { method: 'POST' }).catch(e => setSessionError(e instanceof Error ? e.message : String(e))); }, []);
+  const handleStop = useCallback(async () => { await api('/api/stop', { method: 'POST' }).catch(e => setSessionError(e instanceof Error ? e.message : String(e))); }, []);
 
   const openFile = useCallback((path: string, name: string) => {
     const ext = (name.split('.').pop() || '').toLowerCase();
@@ -487,6 +488,8 @@ export default function App() {
           </div>
           
           <div className="flex-1 min-h-0 relative overflow-hidden">
+            {connected === false && <div role="alert" className="px-3 py-2 text-sm text-error border-b border-border-default">Falha de comunicação com /api/status: {connectionError || 'sem resposta válida'}</div>}
+            {sessionError && <div role="alert" className="flex items-center justify-between gap-2 px-3 py-2 text-sm text-error border-b border-border-default"><span className="break-words min-w-0">{sessionError}</span><button type="button" className="toolbar-btn" onClick={() => setSessionError('')} aria-label="Dispensar erro"><X size={14} /></button></div>}
             {renderView()}
           </div>
           
